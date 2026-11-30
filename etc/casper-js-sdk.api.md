@@ -3445,6 +3445,7 @@ export class PrepaymentKind {
 // @public
 export class PricingMode {
     fixed?: FixedMode;
+    static fromJSON(json: unknown): PricingMode;
     paymentLimited?: PaymentLimitedMode;
     prepaid?: PrepaidMode;
     toBytes(): Uint8Array;
@@ -4410,6 +4411,7 @@ export class TransactionInvocationTarget {
     byPackageHash?: ByPackageHashInvocationTarget;
     byPackageName?: ByPackageNameInvocationTarget;
     static fromBytes(bytes: Uint8Array): TransactionInvocationTarget;
+    static fromJSON(json: unknown): TransactionInvocationTarget;
     // (undocumented)
     toBytes(): Uint8Array;
 }
