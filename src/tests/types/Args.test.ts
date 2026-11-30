@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { TypedJSON } from 'typedjson';
 
-import { Args, CLValue, NamedArg } from '../../types';
+import {
+  Args,
+  CLValue,
+  CLValueParser,
+  NamedArg,
+  deserializeArgs,
+  serializeArgs
+} from '../../types';
 import { expectJsonRoundTrip } from '../roundtrip';
 
 describe('Args', () => {
@@ -101,5 +108,88 @@ describe('Args', () => {
       );
       expect([...parsed.args.keys()]).to.deep.equal(['a', 'bb']);
     });
+  });
+});
+
+const u512 = (n: number) => CLValueParser.toJSON(CLValue.newCLUInt512(n));
+const u8 = (n: number) => CLValueParser.toJSON(CLValue.newCLUint8(n));
+const AMOUNT_BYTES = [97, 109, 111, 117, 110, 116];
+
+describe('arg names', () => {
+  it('rejects a byte-array name that encodes to an existing name (ticket repro)', () => {
+    expect(() =>
+      deserializeArgs([
+        [AMOUNT_BYTES, u512(999)],
+        ['amount', u512(1)]
+      ])
+    ).toThrow(/^Invalid arg name: expected a string, got object$/);
+  });
+
+  it('rejects an array-wrapped name', () => {
+    expect(() => deserializeArgs([[['amount'], u512(1)]])).toThrow(
+      'Invalid arg name: expected a string, got object'
+    );
+  });
+
+  it('rejects number and null names', () => {
+    expect(() => deserializeArgs([[1, u8(1)]])).toThrow(
+      'Invalid arg name: expected a string, got number'
+    );
+    expect(() => deserializeArgs([[null, u8(1)]])).toThrow(
+      'Invalid arg name: expected a string, got object'
+    );
+  });
+
+  it('rejects duplicate string names', () => {
+    expect(() =>
+      deserializeArgs([
+        ['amount', u512(1)],
+        ['amount', u512(2)]
+      ])
+    ).toThrow('Duplicate arg name: "amount"');
+  });
+
+  it('rejects a name with a lone surrogate', () => {
+    expect(() => deserializeArgs([['a\uD800', u8(1)]])).toThrow(
+      'Invalid arg name: not well-formed UTF-16'
+    );
+  });
+
+  it('rejects two lone-surrogate names that would encode to the same bytes', () => {
+    expect(() =>
+      deserializeArgs([
+        ['a\uD800', u8(1)],
+        ['a\uDBFF', u8(2)]
+      ])
+    ).toThrow('Invalid arg name: not well-formed UTF-16');
+  });
+
+  it.each(['é', '\uFEFFx', '😀', ''])(
+    'accepts %j and round-trips it byte-identically',
+    name => {
+      const parsed = deserializeArgs([[name, u8(1)]])!;
+      expect(parsed.getByName(name)).toBeDefined();
+      const again = deserializeArgs(serializeArgs(parsed, false) as any)!;
+      expect(Buffer.from(again.toBytes()).toString('hex')).toBe(
+        Buffer.from(parsed.toBytes()).toString('hex')
+      );
+    }
+  );
+
+  it('Args.toBytes() refuses a non-string key built in code', () => {
+    const args = new Args(
+      new Map([[AMOUNT_BYTES as any, CLValue.newCLUInt512(1)]])
+    );
+    expect(() => args.toBytes()).toThrow(
+      'Invalid arg name: expected a string, got object'
+    );
+  });
+
+  it('NamedArg.toBytesWithNamedArg() refuses a non-string name', () => {
+    expect(() =>
+      NamedArg.toBytesWithNamedArg(
+        new NamedArg(['amount'] as any, CLValue.newCLUint8(1))
+      )
+    ).toThrow('Invalid arg name: expected a string, got object');
   });
 });

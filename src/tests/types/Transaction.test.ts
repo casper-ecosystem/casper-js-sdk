@@ -29,6 +29,22 @@ import {
 import txWithKeys from '../data/transaction/transaction_with_keys.json';
 
 describe('Test Transaction', () => {
+  it('TransactionV1.fromJSON rejects a duplicated arg name (CSDK-274)', () => {
+    const pk = PrivateKey.generate(KeyAlgorithm.ED25519).publicKey;
+    const tx = new NativeTransferBuilder()
+      .from(pk)
+      .target(pk)
+      .amount('25000000000')
+      .chainName('casper-test')
+      .payment(100_000_000)
+      .build();
+    const json: any = TransactionV1.toJSON(tx.getTransactionV1()!);
+    const named = json.payload.fields.args.Named;
+    named.push(named[0]);
+
+    expect(() => TransactionV1.fromJSON(json)).toThrow(/Duplicate arg name: /);
+  });
+
   it('should create a TransactionV1 with correct payload instance', async () => {
     const keys = PrivateKey.generate(KeyAlgorithm.ED25519);
     const paymentAmount = 20000000000000;
