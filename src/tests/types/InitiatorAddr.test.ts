@@ -1,7 +1,13 @@
 import { TypedJSON, jsonMember, jsonObject } from 'typedjson';
 import { assert, expect } from 'vitest';
 
-import { InitiatorAddr } from '../../types';
+import {
+  AccountHash,
+  InitiatorAddr,
+  PublicKey,
+  TransactionV1
+} from '../../types';
+import txWithKeys from '../data/transaction/transaction_with_keys.json';
 
 @jsonObject
 class UnderTest {
@@ -43,5 +49,56 @@ describe('InitiatorAddr', () => {
     } else {
       assert.fail('InitiatorAddr is undefined');
     }
+  });
+  describe('single-variant JSON', () => {
+    const pkHex = (txWithKeys as any).transaction.Version1.payload
+      .initiator_addr.PublicKey;
+    const ah = `account-hash-${'ab'.repeat(32)}`;
+
+    it('parses PublicKey', () => {
+      const a = InitiatorAddr.fromJSON({ PublicKey: pkHex });
+      expect(a.publicKey?.toHex()).toBe(pkHex);
+      expect(a.accountHash).toBeUndefined();
+    });
+
+    it('parses AccountHash', () => {
+      const a = InitiatorAddr.fromJSON({ AccountHash: ah });
+      expect(a.accountHash?.toPrefixedString()).toBe(ah);
+      expect(a.publicKey).toBeUndefined();
+    });
+
+    it('rejects an empty object', () => {
+      expect(() => InitiatorAddr.fromJSON({})).toThrow(/exactly one variant/);
+    });
+
+    it('rejects both variants', () => {
+      expect(() =>
+        InitiatorAddr.fromJSON({ PublicKey: pkHex, AccountHash: ah })
+      ).toThrow(/exactly one variant/);
+    });
+
+    it.each([['publicKey'], ['accountHash']])(
+      'rejects lowercase key %s',
+      key => {
+        const value = key === 'publicKey' ? pkHex : ah;
+        expect(() => InitiatorAddr.fromJSON({ [key]: value })).toThrow(
+          /exactly one variant/
+        );
+      }
+    );
+
+    it('is rejected through TransactionV1.fromJSON when empty', () => {
+      const j = structuredClone(txWithKeys) as any;
+      j.transaction.Version1.payload.initiator_addr = {};
+      expect(() => TransactionV1.fromJSON(j)).toThrow(/exactly one variant/);
+    });
+
+    it('toBytes throws when both are set in code', () => {
+      const a = new InitiatorAddr(
+        PublicKey.fromHex(pkHex),
+        AccountHash.fromString(ah)
+      );
+      expect(() => a.toBytes()).toThrow(/exactly one variant/);
+    });
   });
 });

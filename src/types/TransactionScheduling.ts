@@ -4,6 +4,7 @@ import { Timestamp } from './Time';
 import { CLValue } from './clvalue';
 import { CalltableSerialization } from './CalltableSerialization';
 import { fromBytesU64, toBytesU64 } from './ByteConverters';
+import { exactlyOne, singleVariantKey } from './variant';
 
 /**
  * Enum representing the scheduling tags for transaction scheduling types.
@@ -158,6 +159,11 @@ export class TransactionScheduling {
    * @returns A `Uint8Array` representing the transaction scheduling.
    */
   toBytes(): Uint8Array {
+    exactlyOne(
+      [this.standard, this.futureEra, this.futureTimestamp],
+      'TransactionScheduling'
+    );
+
     if (this.standard) {
       const calltableSerialization = new CalltableSerialization();
       calltableSerialization.addField(0, Uint8Array.of(0));
@@ -182,22 +188,24 @@ export class TransactionScheduling {
     if (json === 'Standard') {
       return new TransactionScheduling({});
     }
-    if (typeof json === 'object') {
-      if ('FutureEra' in json) {
-        return new TransactionScheduling(
+    const key = singleVariantKey(
+      json,
+      ['FutureEra', 'FutureTimestamp'],
+      'TransactionScheduling'
+    );
+
+    return key === 'FutureEra'
+      ? new TransactionScheduling(
           undefined,
           new FutureEraScheduling(json.FutureEra)
-        );
-      }
-      if ('FutureTimestamp' in json) {
-        return new TransactionScheduling(
+        )
+      : new TransactionScheduling(
           undefined,
           undefined,
-          new FutureTimestampScheduling(json.FutureEra)
+          new FutureTimestampScheduling(
+            Timestamp.fromJSON(json.FutureTimestamp)
+          )
         );
-      }
-    }
-    throw new Error('Invalid JSON format for TransactionScheduling');
   }
 
   /**
