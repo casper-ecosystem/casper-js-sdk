@@ -241,3 +241,32 @@ describe('fromBytes strictness', () => {
     expect(() => Args.fromBytes(cat(u32(2), one))).toThrow();
   });
 });
+
+describe('fromNamedArgs', () => {
+  it('keeps a "__proto__" name as an entry', () => {
+    const args = Args.fromNamedArgs([
+      new NamedArg('__proto__', CLValue.newCLUint8(1))
+    ]);
+    expect(args.args.size).toBe(1);
+    expect(args.getByName('__proto__')).toBeDefined();
+  });
+
+  it('keeps insertion order for integer-like names', () => {
+    const v = CLValue.newCLUint8(1);
+    const args = Args.fromNamedArgs([
+      new NamedArg('b', v),
+      new NamedArg('1', v),
+      new NamedArg('a', v)
+    ]);
+    expect(Array.from(args.args.keys())).toEqual(['b', '1', 'a']);
+  });
+
+  it('keeps the last value for a duplicate name', () => {
+    const args = Args.fromNamedArgs([
+      new NamedArg('a', CLValue.newCLUint8(1)),
+      new NamedArg('a', CLValue.newCLUint8(2))
+    ]);
+    expect(args.args.size).toBe(1);
+    expect(args.getByName('a')).toEqual(CLValue.newCLUint8(2));
+  });
+});

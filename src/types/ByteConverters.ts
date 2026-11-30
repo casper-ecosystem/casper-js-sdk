@@ -126,13 +126,20 @@ export function toBytesString(str: string): Uint8Array {
   return concat([toBytesU32(arr.byteLength), arr]);
 }
 
+// ignoreBOM keeps a leading BOM in the decoded string.
+const STRICT_UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
 /**
  * Deserializes a byte array into a string.
  * @param byte - `Uint8Array` representing the serialized string.
  * @returns The deserialized string.
  */
 export const fromBytesString = (byte: Uint8Array): string => {
-  return Buffer.from(byte).toString();
+  try {
+    return STRICT_UTF8.decode(byte);
+  } catch {
+    throw new Error('Invalid UTF-8 string');
+  }
 };
 
 /**

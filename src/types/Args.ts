@@ -211,11 +211,9 @@ export class Args {
    * @returns A new `Args` instance.
    */
   public static fromNamedArgs(namedArgs: NamedArg[]): Args {
-    const args = namedArgs.reduce<Record<string, CLValue>>((pre, cur) => {
-      pre[cur.name] = cur.value;
-      return pre;
-    }, {});
-    return this.fromMap(args);
+    const map = new Map<string, CLValue>();
+    for (const { name, value } of namedArgs) map.set(name, value);
+    return new Args(map);
   }
 
   /**
