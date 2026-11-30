@@ -44,6 +44,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `InitiatorAddr.fromJSON()` accepted `{}` and lowercase keys
 - `CalltableSerialization.fromBytes()` accepted non-canonical layouts
 - `TransactionV1.fromJSON()` hid the underlying parse error
+- `Args` JSON accepted non-string arg names, which could serialize as a duplicate of another name
+- `Args` JSON with a duplicate or non-well-formed arg name did not throw; `deserializeArgs()` returned `undefined`
+- `Args.fromBytes()` kept the last of duplicate arg names and ignored trailing bytes
+- `NamedArg.fromBytes()` decoded invalid UTF-8 and dropped a leading BOM from arg names
+- `Args.fromNamedArgs()` dropped an arg named `__proto__` and reordered integer-like names
+- `CLValueString` decoding replaced invalid UTF-8 with U+FFFD instead of throwing
 
 ### [5.3.1] - 2026-11-02
 
