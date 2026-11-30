@@ -36,10 +36,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `Key.fromBytes()` rejected a `ChainspecRegistry` key at the end of the input
 - Credit `BidAddr` read and wrote the era as `u32`, did not consume it in `fromBytes()`, and threw in `toBytes()` for era 0
 - `fromBytesU64()` mutated its input
-- TransactionV1 `target`, invocation target, `pricing_mode`, `initiator_addr` and `scheduling` with more than one variant were accepted; parsing and `toBytes()` now throw
+- TransactionV1 `target`, invocation target, `pricing_mode`, `initiator_addr` and `scheduling` accepted more than one variant
 - Package invocation target `version: 0` and `protocolVersionMajor: 0` serialized as absent
 - `TransactionInvocationTarget.fromBytes()` threw on a package target without a version
-- `TransactionScheduling.fromJSON()` dropped the `FutureTimestamp` value and accepted a non-ISO one
+- `TransactionScheduling.fromJSON()` dropped the `FutureTimestamp` value
 - `InitiatorAddr.fromJSON()` accepted `{}` and lowercase keys
 - `CalltableSerialization.fromBytes()` accepted non-canonical layouts
 - `TransactionV1.fromJSON()` hid the underlying parse error
