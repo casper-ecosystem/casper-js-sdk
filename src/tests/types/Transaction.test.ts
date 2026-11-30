@@ -275,6 +275,8 @@ describe('TransactionEntryPoint', () => {
 
 const v1 = () => structuredClone(txWithKeys) as any;
 const fields = (j: any) => j.transaction.Version1.payload.fields;
+// The prefix marks a parse-time rejection; validate() re-checks toBytes with the same phrase but no prefix.
+const PARSE_REJECTED = /^Serialization error: .*exactly one variant/;
 
 describe('TransactionV1.fromJSON single-variant unions', () => {
   it('parses the unmodified fixture', () => {
@@ -290,19 +292,19 @@ describe('TransactionV1.fromJSON single-variant unions', () => {
   ])('rejects ByHash together with %s', (key, value) => {
     const j = v1();
     fields(j).target.Stored.id[key] = value;
-    expect(() => TransactionV1.fromJSON(j)).toThrow(/exactly one variant/);
+    expect(() => TransactionV1.fromJSON(j)).toThrow(PARSE_REJECTED);
   });
 
   it.each([[{}], [{ ByFoo: 'x' }]])('rejects invocation target %j', id => {
     const j = v1();
     fields(j).target.Stored.id = id;
-    expect(() => TransactionV1.fromJSON(j)).toThrow(/exactly one variant/);
+    expect(() => TransactionV1.fromJSON(j)).toThrow(PARSE_REJECTED);
   });
 
   it.each([['Foo'], [{}]])('rejects target %j', target => {
     const j = v1();
     fields(j).target = target;
-    expect(() => TransactionV1.fromJSON(j)).toThrow(/exactly one variant/);
+    expect(() => TransactionV1.fromJSON(j)).toThrow(PARSE_REJECTED);
   });
 
   it('rejects Stored together with Session', () => {
@@ -312,7 +314,7 @@ describe('TransactionV1.fromJSON single-variant unions', () => {
       runtime: 'VmCasperV1',
       is_install_upgrade: false
     };
-    expect(() => TransactionV1.fromJSON(j)).toThrow(/exactly one variant/);
+    expect(() => TransactionV1.fromJSON(j)).toThrow(PARSE_REJECTED);
   });
 
   it.each([
@@ -321,12 +323,12 @@ describe('TransactionV1.fromJSON single-variant unions', () => {
   ])('rejects PaymentLimited together with %s', (key, value) => {
     const j = v1();
     j.transaction.Version1.payload.pricing_mode[key] = value;
-    expect(() => TransactionV1.fromJSON(j)).toThrow(/exactly one variant/);
+    expect(() => TransactionV1.fromJSON(j)).toThrow(PARSE_REJECTED);
   });
 
   it.each([[{}], [{ PaymentLimited: null }]])('rejects pricing_mode %j', pm => {
     const j = v1();
     j.transaction.Version1.payload.pricing_mode = pm;
-    expect(() => TransactionV1.fromJSON(j)).toThrow(/exactly one variant/);
+    expect(() => TransactionV1.fromJSON(j)).toThrow(PARSE_REJECTED);
   });
 });

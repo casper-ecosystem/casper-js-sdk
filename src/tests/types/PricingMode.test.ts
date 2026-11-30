@@ -113,6 +113,24 @@ describe('PricingMode', () => {
     expect(pm.toBytes()).toEqual(pm.fixed!.toBytes());
   });
 
+  it.each([
+    [
+      {
+        PaymentLimited: {
+          gas_price_tolerance: 1,
+          payment_amount: 100,
+          standard_payment: true
+        },
+        Fixed: { gas_price_tolerance: 1, additional_computation_factor: 0 }
+      }
+    ],
+    [{}],
+    [{ PaymentLimited: null }],
+    [{ paymentLimited: {} }]
+  ])('fromJSON rejects %j', json => {
+    expect(() => PricingMode.fromJSON(json)).toThrow(/exactly one variant/);
+  });
+
   it('toBytes throws when two variants are set', () => {
     const pm = PricingMode.fromJSON({
       Fixed: { gas_price_tolerance: 2, additional_computation_factor: 1 }

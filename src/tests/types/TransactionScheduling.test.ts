@@ -42,6 +42,15 @@ describe('TransactionScheduling', () => {
     );
   });
 
+  it.each([[null], [123], ['garbage'], [{}]])(
+    'rejects FutureTimestamp %j',
+    value => {
+      expect(() =>
+        TransactionScheduling.fromJSON({ FutureTimestamp: value })
+      ).toThrow(/FutureTimestamp must be an ISO 8601 string/);
+    }
+  );
+
   it('toBytes throws when two are set in code', () => {
     const s = new TransactionScheduling({}, new FutureEraScheduling(1));
     expect(() => s.toBytes()).toThrow(/exactly one variant/);

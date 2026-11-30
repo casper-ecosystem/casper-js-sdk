@@ -73,11 +73,11 @@ const pkgHash = (version?: number | null, pvm: number | null = null) => {
   t.byPackageHash = p;
   return t;
 };
-const pkgName = (version?: number) => {
+const pkgName = (version?: number | null, pvm: number | null = null) => {
   const p = new ByPackageNameInvocationTarget();
   p.name = 'pkg';
-  p.version = version;
-  p.protocolVersionMajor = null;
+  p.version = version as number | undefined;
+  p.protocolVersionMajor = pvm;
   const t = new TransactionInvocationTarget();
   t.byPackageName = p;
   return t;
@@ -99,14 +99,40 @@ describe('TransactionInvocationTarget variants', () => {
     expect(hex(table.getField(2)!)).toBe(expected);
   });
 
-  it('encodes protocolVersionMajor 0 as a present field', () => {
-    const table = CalltableSerialization.fromBytes(pkgHash(1, 0).toBytes());
+  it.each([
+    ['ByPackageHash', pkgHash],
+    ['ByPackageName', pkgName]
+  ])('%s encodes protocolVersionMajor 0 as a present field', (_, build) => {
+    const table = CalltableSerialization.fromBytes(build(1, 0).toBytes());
     expect(hex(table.getField(3)!)).toBe('00000000');
   });
 
-  it('omits protocolVersionMajor when null', () => {
-    const table = CalltableSerialization.fromBytes(pkgHash(1, null).toBytes());
+  it.each([
+    ['ByPackageHash', pkgHash],
+    ['ByPackageName', pkgName]
+  ])('%s omits protocolVersionMajor when null', (_, build) => {
+    const table = CalltableSerialization.fromBytes(build(1, null).toBytes());
     expect(table.getField(3)).toBeUndefined();
+  });
+
+  it.each([
+    [{ ByHash: 'ab'.repeat(32), ByPackageHash: { addr: 'cc'.repeat(32) } }],
+    [{}],
+    [{ ByFoo: 'x' }],
+    [{ ByName: null }],
+    ['ByName']
+  ])('fromJSON rejects %j', json => {
+    expect(() => TransactionInvocationTarget.fromJSON(json)).toThrow(
+      /exactly one variant/
+    );
+  });
+});
+
+describe('TransactionTarget.fromJSON', () => {
+  it.each([[{}], ['Foo'], [null], [{ Native: {} }]])('rejects %j', json => {
+    expect(() => TransactionTarget.fromJSON(json)).toThrow(
+      /exactly one variant/
+    );
   });
 
   it.each([[undefined], [0], [7]])('round-trips package version %s', v => {

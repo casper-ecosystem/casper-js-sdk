@@ -39,7 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - TransactionV1 `target`, invocation target, `pricing_mode`, `initiator_addr` and `scheduling` with more than one variant were accepted; parsing and `toBytes()` now throw
 - Package invocation target `version: 0` and `protocolVersionMajor: 0` serialized as absent
 - `TransactionInvocationTarget.fromBytes()` threw on a package target without a version
-- `TransactionScheduling.fromJSON()` dropped the `FutureTimestamp` value
+- `TransactionScheduling.fromJSON()` dropped the `FutureTimestamp` value and accepted a non-ISO one
 - `InitiatorAddr.fromJSON()` accepted `{}` and lowercase keys
 - `CalltableSerialization.fromBytes()` accepted non-canonical layouts
 - `TransactionV1.fromJSON()` hid the underlying parse error

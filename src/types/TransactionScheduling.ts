@@ -194,18 +194,25 @@ export class TransactionScheduling {
       'TransactionScheduling'
     );
 
-    return key === 'FutureEra'
-      ? new TransactionScheduling(
-          undefined,
-          new FutureEraScheduling(json.FutureEra)
-        )
-      : new TransactionScheduling(
-          undefined,
-          undefined,
-          new FutureTimestampScheduling(
-            Timestamp.fromJSON(json.FutureTimestamp)
-          )
-        );
+    if (key === 'FutureEra') {
+      return new TransactionScheduling(
+        undefined,
+        new FutureEraScheduling(json.FutureEra)
+      );
+    }
+
+    const timestamp = json.FutureTimestamp;
+    if (typeof timestamp !== 'string' || Number.isNaN(Date.parse(timestamp))) {
+      throw new Error(
+        'TransactionScheduling FutureTimestamp must be an ISO 8601 string'
+      );
+    }
+
+    return new TransactionScheduling(
+      undefined,
+      undefined,
+      new FutureTimestampScheduling(Timestamp.fromJSON(timestamp))
+    );
   }
 
   /**
