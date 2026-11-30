@@ -414,7 +414,11 @@ export class TransactionV1 {
         throw ErrTransactionV1FromJson;
       }
 
-      const serializer = new TypedJSON(TransactionV1);
+      const serializer = new TypedJSON(TransactionV1, {
+        errorHandler: error => {
+          throw error;
+        }
+      });
       tx = serializer.parse(txData);
 
       if (!tx) {

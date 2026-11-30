@@ -26,6 +26,7 @@ import {
   Hash,
   TransactionHash
 } from '../../types';
+import txWithKeys from '../data/transaction/transaction_with_keys.json';
 
 describe('Test Transaction', () => {
   it('should create a TransactionV1 with correct payload instance', async () => {
@@ -269,5 +270,48 @@ describe('TransactionEntryPoint', () => {
     expect(TransactionEntryPoint.fromBytes(entryPoint.toBytes()).type).to.equal(
       TransactionEntryPointEnum.Burn
     );
+  });
+});
+
+const v1 = () => structuredClone(txWithKeys) as any;
+const fields = (j: any) => j.transaction.Version1.payload.fields;
+
+describe('TransactionV1.fromJSON single-variant unions', () => {
+  it('parses the unmodified fixture', () => {
+    const tx = TransactionV1.fromJSON(v1());
+    expect(tx.payload.fields.target.stored?.id.byHash).toBeDefined();
+    expect(tx.payload.fields.target.toJSON()).toEqual(fields(v1()).target);
+  });
+
+  it.each([
+    ['ByPackageHash', { addr: 'cc'.repeat(32), version: null }],
+    ['ByPackageName', { name: 'trusted_token', version: null }],
+    ['ByName', 'x']
+  ])('rejects ByHash together with %s', (key, value) => {
+    const j = v1();
+    fields(j).target.Stored.id[key] = value;
+    expect(() => TransactionV1.fromJSON(j)).toThrow(/exactly one variant/);
+  });
+
+  it.each([[{}], [{ ByFoo: 'x' }]])('rejects invocation target %j', id => {
+    const j = v1();
+    fields(j).target.Stored.id = id;
+    expect(() => TransactionV1.fromJSON(j)).toThrow(/exactly one variant/);
+  });
+
+  it.each([['Foo'], [{}]])('rejects target %j', target => {
+    const j = v1();
+    fields(j).target = target;
+    expect(() => TransactionV1.fromJSON(j)).toThrow(/exactly one variant/);
+  });
+
+  it('rejects Stored together with Session', () => {
+    const j = v1();
+    fields(j).target.Session = {
+      module_bytes: '',
+      runtime: 'VmCasperV1',
+      is_install_upgrade: false
+    };
+    expect(() => TransactionV1.fromJSON(j)).toThrow(/exactly one variant/);
   });
 });

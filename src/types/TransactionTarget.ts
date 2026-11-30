@@ -18,6 +18,18 @@ import {
   byteArrayJsonSerializer
 } from './SerializationUtils';
 import { isNull } from '../utils';
+import { exactlyOne, singleVariantKey } from './variant';
+
+const rethrow = (error: Error): never => {
+  throw error;
+};
+
+const INVOCATION_TARGET_JSON_NAMES = [
+  'ByHash',
+  'ByName',
+  'ByPackageHash',
+  'ByPackageName'
+] as const;
 
 /**
  * Represents a runtime environment for Casper transactions.
@@ -147,17 +159,21 @@ export class ByPackageHashInvocationTarget {
   public toBytes(): Uint8Array {
     const calltableSerialization = new CalltableSerialization();
 
-    const versionBytes = this.version
-      ? CLValue.newCLOption(
-          CLValue.newCLUInt32(BigNumber.from(this.version))
-        ).bytes()
-      : new CLValueOption(null, new CLTypeOption(CLTypeUInt32)).bytes();
+    const versionBytes =
+      this.version !== undefined && this.version !== null
+        ? CLValue.newCLOption(
+            CLValue.newCLUInt32(BigNumber.from(this.version))
+          ).bytes()
+        : new CLValueOption(null, new CLTypeOption(CLTypeUInt32)).bytes();
 
     calltableSerialization.addField(0, Uint8Array.of(2));
     calltableSerialization.addField(1, this.addr.toBytes());
     calltableSerialization.addField(2, versionBytes);
 
-    if (this.protocolVersionMajor) {
+    if (
+      this.protocolVersionMajor !== undefined &&
+      this.protocolVersionMajor !== null
+    ) {
       calltableSerialization.addField(
         3,
         CLValue.newCLUInt32(BigNumber.from(this.protocolVersionMajor)).bytes()
@@ -196,17 +212,21 @@ export class ByPackageNameInvocationTarget {
   public toBytes(): Uint8Array {
     const calltableSerialization = new CalltableSerialization();
 
-    const versionBytes = this.version
-      ? CLValue.newCLOption(
-          CLValue.newCLUInt32(BigNumber.from(this.version))
-        ).bytes()
-      : new CLValueOption(null, new CLTypeOption(CLTypeUInt32)).bytes();
+    const versionBytes =
+      this.version !== undefined && this.version !== null
+        ? CLValue.newCLOption(
+            CLValue.newCLUInt32(BigNumber.from(this.version))
+          ).bytes()
+        : new CLValueOption(null, new CLTypeOption(CLTypeUInt32)).bytes();
 
     calltableSerialization.addField(0, Uint8Array.of(3));
     calltableSerialization.addField(1, CLValue.newCLString(this.name).bytes());
     calltableSerialization.addField(2, versionBytes);
 
-    if (this.protocolVersionMajor) {
+    if (
+      this.protocolVersionMajor !== undefined &&
+      this.protocolVersionMajor !== null
+    ) {
       calltableSerialization.addField(
         3,
         CLValue.newCLUInt32(BigNumber.from(this.protocolVersionMajor)).bytes()
@@ -270,26 +290,56 @@ export class TransactionInvocationTarget {
   })
   byPackageName?: ByPackageNameInvocationTarget;
 
+  /**
+   * Parses the node's JSON form, which holds exactly one of `ByHash`, `ByName`,
+   * `ByPackageHash` or `ByPackageName`.
+   * @throws Error if the JSON does not hold exactly one known variant.
+   */
+  static fromJSON(json: unknown): TransactionInvocationTarget {
+    singleVariantKey(
+      json,
+      INVOCATION_TARGET_JSON_NAMES,
+      'TransactionInvocationTarget'
+    );
+
+    const target = new TypedJSON(TransactionInvocationTarget, {
+      errorHandler: rethrow
+    }).parse(json as object);
+
+    if (!target) {
+      throw new Error('Failed to parse TransactionInvocationTarget JSON');
+    }
+    target.variant();
+
+    return target;
+  }
+
+  private variant() {
+    return exactlyOne<unknown>(
+      [this.byHash, this.byName, this.byPackageHash, this.byPackageName],
+      'TransactionInvocationTarget'
+    );
+  }
+
   public toBytes(): Uint8Array {
+    this.variant();
+
     if (this.byHash) {
       const calltableSerializer = new CalltableSerialization();
       calltableSerializer.addField(0, Uint8Array.of(0));
       calltableSerializer.addField(1, this.byHash.toBytes());
       return calltableSerializer.toBytes();
-    } else if (this.byName) {
+    }
+    if (this.byName !== undefined && this.byName !== null) {
       const calltableSerializer = new CalltableSerialization();
       calltableSerializer.addField(0, Uint8Array.of(1));
       calltableSerializer.addField(1, CLValue.newCLString(this.byName).bytes());
       return calltableSerializer.toBytes();
-    } else if (this.byPackageHash) {
-      return this.byPackageHash.toBytes();
-    } else if (this.byPackageName) {
-      return this.byPackageName.toBytes();
     }
-
-    throw new Error(
-      'Can not convert TransactionInvocationTarget to bytes. Missing values from initialization'
-    );
+    if (this.byPackageHash) {
+      return this.byPackageHash.toBytes();
+    }
+    return this.byPackageName!.toBytes();
   }
 
   /**
@@ -369,7 +419,9 @@ export class TransactionInvocationTarget {
         ).result.toString();
         const byPackageHash = new ByPackageHashInvocationTarget();
         byPackageHash.addr = packageHash.result;
-        byPackageHash.version = BigNumber.from(version).toNumber();
+        byPackageHash.version = version
+          ? BigNumber.from(version).toNumber()
+          : undefined;
         byPackageHash.protocolVersionMajor = protocolVersionMajor;
         invocationTarget.byPackageHash = byPackageHash;
         return invocationTarget;
@@ -397,7 +449,9 @@ export class TransactionInvocationTarget {
           new CLTypeOption(CLTypeUInt32)
         ).result.toString();
         const byPackageName = new ByPackageNameInvocationTarget();
-        byPackageName.version = BigNumber.from(version).toNumber();
+        byPackageName.version = version
+          ? BigNumber.from(version).toNumber()
+          : undefined;
         byPackageName.name = name;
         byPackageName.protocolVersionMajor = protocolVersionMajor;
         invocationTarget.byPackageName = byPackageName;
@@ -418,7 +472,11 @@ export class StoredTarget {
   /**
    * The invocation target for the stored transaction.
    */
-  @jsonMember({ name: 'id', constructor: TransactionInvocationTarget })
+  @jsonMember({
+    name: 'id',
+    constructor: TransactionInvocationTarget,
+    deserializer: json => TransactionInvocationTarget.fromJSON(json)
+  })
   id: TransactionInvocationTarget;
 
   /**
@@ -547,20 +605,21 @@ export class TransactionTarget {
    * @returns A `Uint8Array` representing the serialized transaction target.
    */
   toBytes(): Uint8Array {
+    exactlyOne<unknown>(
+      [this.native, this.stored, this.session],
+      'TransactionTarget'
+    );
+
     if (this.native) {
       const calltableSerializer = new CalltableSerialization();
       calltableSerializer.addField(0, Uint8Array.of(0));
 
       return calltableSerializer.toBytes();
-    } else if (this.stored) {
-      return this.stored.toBytes();
-    } else if (this.session) {
-      return this.session.toBytes();
     }
-
-    throw new Error(
-      'Can not convert TransactionTarget to bytes. Missing values ( native | stored | session ) from initialization'
-    );
+    if (this.stored) {
+      return this.stored.toBytes();
+    }
+    return this.session!.toBytes();
   }
 
   /**
@@ -568,19 +627,33 @@ export class TransactionTarget {
    *
    * @param json The JSON object to deserialize.
    * @returns A `TransactionTarget` instance.
-   * @throws Error if the JSON object format is invalid.
+   * @throws Error if the JSON does not hold exactly one of `Native`, `Stored` or `Session`.
    */
   static fromJSON(json: any): TransactionTarget {
     const target = new TransactionTarget();
 
-    if (typeof json === 'string' && json === 'Native') {
+    if (json === 'Native') {
       target.native = {};
-    } else if (json.Stored) {
-      const serializer = new TypedJSON(StoredTarget);
-      target.stored = serializer.parse(json.Stored);
-    } else if (json.Session) {
-      const serializer = new TypedJSON(SessionTarget);
-      target.session = serializer.parse(json.Session);
+      return target;
+    }
+
+    const key = singleVariantKey(
+      json,
+      ['Stored', 'Session'],
+      'TransactionTarget'
+    );
+    const options = { errorHandler: rethrow };
+
+    if (key === 'Stored') {
+      target.stored = new TypedJSON(StoredTarget, options).parse(json.Stored);
+    } else {
+      target.session = new TypedJSON(SessionTarget, options).parse(
+        json.Session
+      );
+    }
+
+    if (!target.stored && !target.session) {
+      throw new Error(`Failed to parse TransactionTarget ${key} JSON`);
     }
 
     return target;
