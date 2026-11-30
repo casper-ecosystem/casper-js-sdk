@@ -193,3 +193,51 @@ describe('arg names', () => {
     ).toThrow('Invalid arg name: expected a string, got object');
   });
 });
+
+describe('fromBytes strictness', () => {
+  const u32 = (n: number) => {
+    const b = new Uint8Array(4);
+    new DataView(b.buffer).setUint32(0, n, true);
+    return b;
+  };
+  const cat = (...parts: Uint8Array[]) =>
+    Uint8Array.from(parts.flatMap(p => Array.from(p)));
+
+  it('rejects duplicate names', () => {
+    const one = new NamedArg('amount', CLValue.newCLUInt512(1)).toBytes();
+    const two = new NamedArg('amount', CLValue.newCLUInt512(2)).toBytes();
+    expect(() => Args.fromBytes(cat(u32(2), one, two))).toThrow(
+      'Duplicate arg name: "amount"'
+    );
+  });
+
+  it('rejects trailing bytes', () => {
+    const bytes = Args.fromMap({ a: CLValue.newCLUint8(1) }).toBytes();
+    expect(() => Args.fromBytes(cat(bytes, Uint8Array.of(0)))).toThrow(
+      'Args.fromBytes: 1 trailing byte(s)'
+    );
+  });
+
+  it('rejects a name length past the end of input', () => {
+    expect(() =>
+      NamedArg.fromBytes(cat(u32(100), Uint8Array.of(97, 98)))
+    ).toThrow('NamedArg.fromBytes: name length 100 exceeds input');
+  });
+
+  it('rejects a name that is not valid UTF-8', () => {
+    const value = CLValueParser.toBytesWithType(CLValue.newCLUint8(1));
+    expect(() =>
+      NamedArg.fromBytes(cat(u32(1), Uint8Array.of(0xff), value))
+    ).toThrow('Invalid arg name: not valid UTF-8');
+  });
+
+  it('keeps a leading BOM in the name', () => {
+    const bytes = new NamedArg('\uFEFFamount', CLValue.newCLUint8(1)).toBytes();
+    expect(NamedArg.fromBytes(bytes).name).toBe('\uFEFFamount');
+  });
+
+  it('rejects a count larger than the content', () => {
+    const one = new NamedArg('a', CLValue.newCLUint8(1)).toBytes();
+    expect(() => Args.fromBytes(cat(u32(2), one))).toThrow();
+  });
+});

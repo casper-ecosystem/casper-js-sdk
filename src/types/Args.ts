@@ -33,6 +33,34 @@ function assertArgName(name: unknown): asserts name is string {
   }
 }
 
+// `ignoreBOM: true` keeps a leading U+FEFF; `fatal` rejects invalid UTF-8.
+const NAME_DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
+function readNamedArg(bytes: Uint8Array): { arg: NamedArg; rest: Uint8Array } {
+  if (bytes.length < 4) {
+    throw new Error('NamedArg.fromBytes: input shorter than name length');
+  }
+  const nameLength = new DataView(
+    bytes.buffer,
+    bytes.byteOffset,
+    bytes.byteLength
+  ).getUint32(0, true);
+  if (4 + nameLength > bytes.length) {
+    throw new Error(
+      `NamedArg.fromBytes: name length ${nameLength} exceeds input`
+    );
+  }
+  let name: string;
+  try {
+    name = NAME_DECODER.decode(bytes.subarray(4, 4 + nameLength));
+  } catch {
+    throw new Error('Invalid arg name: not valid UTF-8');
+  }
+  assertArgName(name);
+  const value = CLValueParser.fromBytesWithType(bytes.subarray(4 + nameLength));
+  return { arg: new NamedArg(name, value.result), rest: value.bytes };
+}
+
 /**
  * Represents a named argument with a name and associated `CLValue`, which can be serialized to bytes.
  */
@@ -107,22 +135,7 @@ export class NamedArg {
    * @returns A `NamedArg` instance.
    */
   public static fromBytes(bytes: Uint8Array): NamedArg {
-    let offset = 0;
-
-    const nameLength = new DataView(
-      bytes.buffer,
-      bytes.byteOffset,
-      bytes.byteLength
-    ).getUint32(offset, true);
-    offset += 4;
-    const nameBytes = bytes.slice(offset, offset + nameLength);
-    offset += nameLength;
-    const name = new TextDecoder().decode(nameBytes);
-
-    const valueBytes = bytes.slice(offset);
-    const value = CLValueParser.fromBytesWithType(valueBytes);
-
-    return new NamedArg(name, value.result);
+    return readNamedArg(bytes).arg;
   }
 }
 
@@ -235,32 +248,29 @@ export class Args {
    * @returns An `Args` instance.
    */
   public static fromBytes(bytes: Uint8Array): Args {
-    let offset = 0;
-
+    if (bytes.length < 4) {
+      throw new Error('Args.fromBytes: input shorter than argument count');
+    }
     const numArgs = new DataView(
       bytes.buffer,
       bytes.byteOffset,
       bytes.byteLength
-    ).getUint32(offset, true);
-    offset += 4;
+    ).getUint32(0, true);
+    let rest = bytes.subarray(4);
 
     const args = new Map<string, CLValue>();
 
     for (let i = 0; i < numArgs; i++) {
-      const namedArgBytes = bytes.slice(offset);
-      const namedArg = NamedArg.fromBytes(namedArgBytes);
+      const read = readNamedArg(rest);
+      if (args.has(read.arg.name)) {
+        throw new Error(`Duplicate arg name: ${JSON.stringify(read.arg.name)}`);
+      }
+      args.set(read.arg.name, read.arg.value);
+      rest = read.rest;
+    }
 
-      const nameLength = new DataView(
-        namedArgBytes.buffer,
-        namedArgBytes.byteOffset,
-        namedArgBytes.byteLength
-      ).getUint32(0, true);
-      const valueBytes = CLValueParser.toBytesWithType(namedArg.value);
-      const consumedBytes = 4 + nameLength + valueBytes.length;
-
-      offset += consumedBytes;
-
-      args.set(namedArg.name, namedArg.value);
+    if (rest.length > 0) {
+      throw new Error(`Args.fromBytes: ${rest.length} trailing byte(s)`);
     }
 
     return new Args(args);
