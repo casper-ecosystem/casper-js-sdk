@@ -314,4 +314,19 @@ describe('TransactionV1.fromJSON single-variant unions', () => {
     };
     expect(() => TransactionV1.fromJSON(j)).toThrow(/exactly one variant/);
   });
+
+  it.each([
+    ['Fixed', { gas_price_tolerance: 1, additional_computation_factor: 0 }],
+    ['Prepaid', { receipt: 'ab'.repeat(32) }]
+  ])('rejects PaymentLimited together with %s', (key, value) => {
+    const j = v1();
+    j.transaction.Version1.payload.pricing_mode[key] = value;
+    expect(() => TransactionV1.fromJSON(j)).toThrow(/exactly one variant/);
+  });
+
+  it.each([[{}], [{ PaymentLimited: null }]])('rejects pricing_mode %j', pm => {
+    const j = v1();
+    j.transaction.Version1.payload.pricing_mode = pm;
+    expect(() => TransactionV1.fromJSON(j)).toThrow(/exactly one variant/);
+  });
 });

@@ -1,7 +1,12 @@
-import { jsonObject, jsonMember } from 'typedjson';
+import { jsonObject, jsonMember, TypedJSON } from 'typedjson';
 import { Hash } from './key';
 import { CLValue } from './clvalue';
 import { CalltableSerialization } from './CalltableSerialization';
+import { exactlyOne, singleVariantKey } from './variant';
+
+const rethrow = (error: Error): never => {
+  throw error;
+};
 
 /**
  * Represents the payment limited ( classic before ) pricing mode, including parameters for gas price tolerance,
@@ -155,14 +160,39 @@ export class PricingMode {
    * @returns A `Uint8Array` representing the serialized pricing mode.
    */
   toBytes(): Uint8Array {
-    if (this.paymentLimited) {
-      return this.paymentLimited.toBytes();
-    } else if (this.fixed) {
-      return this.fixed.toBytes();
-    } else if (this.prepaid) {
-      return this.prepaid.toBytes();
+    const variants = [this.paymentLimited, this.fixed, this.prepaid];
+    if (!variants.some(Boolean)) {
+      throw new Error(
+        'Unable to serialize PricingMode: it must hold exactly one variant, got 0'
+      );
     }
 
-    throw new Error('Unable to serialize PricingMode');
+    return exactlyOne<{ toBytes(): Uint8Array }>(
+      variants,
+      'PricingMode'
+    ).toBytes();
+  }
+
+  /**
+   * Parses the node's JSON form, which must hold exactly one of `PaymentLimited`, `Fixed` or `Prepaid`.
+   *
+   * @throws Error if the JSON holds zero or several variants, or a variant fails to parse.
+   */
+  static fromJSON(json: unknown): PricingMode {
+    singleVariantKey(
+      json,
+      ['PaymentLimited', 'Fixed', 'Prepaid'],
+      'PricingMode'
+    );
+
+    const mode = new TypedJSON(PricingMode, { errorHandler: rethrow }).parse(
+      json as object
+    );
+    if (!mode) {
+      throw new Error('Failed to parse PricingMode JSON');
+    }
+    exactlyOne([mode.paymentLimited, mode.fixed, mode.prepaid], 'PricingMode');
+
+    return mode;
   }
 }
