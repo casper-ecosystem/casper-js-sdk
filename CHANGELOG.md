@@ -15,8 +15,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### [Unreleased]
 
+### Added
+
+- `ExecutableDeployItem.fromJSON()`
+
 ### Fixed
 
+- Deploy `payment` and `session` with more than one variant were accepted; parsing and `ExecutableDeployItem.bytes()` / `getArgs()` now throw
+- `ExecutableDeployItem.bytes()` serialized an item with no variant, or with missing `args`, instead of throwing
+- Contract package `version: 0` serialized as `None` in `StoredVersionedContractByHash` and `StoredVersionedContractByName`
+- `Deploy.newTransactionFromDeploy()` parsed the payment amount with `parseInt`; a non-decimal or unsafe-integer `amount` now gives 0
+- `Deploy.fromJSON()` hid the underlying parse error
+- `Deploy.getDeploySizeInBytes()` under-counted approvals
+- `PaymentLimited` without a boolean `standard_payment` parsed as `false`
 - `Era.fromBytes()`, `NamedArg.fromBytes()` and `Args.fromBytes()` ignored the input's `byteOffset`
 - `Era.fromBytes()` read the era as `u32` instead of `u64`
 - `Key.fromBytes()` consumed 1 byte of an `EraId` key instead of 8
