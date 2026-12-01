@@ -95,7 +95,7 @@ describe('Deploy', () => {
     assert.deepEqual(deploy.approvals[1].signer, recipientKey.publicKey);
   });
 
-  it('fromJSON rejects a transfer whose args smuggle a second "amount" (CSDK-274)', () => {
+  it('fromJSON rejects a transfer whose non-string arg name encodes as "amount"', () => {
     const sender = PrivateKey.generate(KeyAlgorithm.ED25519);
     const recipient = PrivateKey.generate(KeyAlgorithm.ED25519);
     const session = new ExecutableDeployItem();

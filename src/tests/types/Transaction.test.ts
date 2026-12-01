@@ -29,7 +29,7 @@ import {
 import txWithKeys from '../data/transaction/transaction_with_keys.json';
 
 describe('Test Transaction', () => {
-  it('TransactionV1.fromJSON rejects a duplicated arg name (CSDK-274)', () => {
+  it('TransactionV1.fromJSON rejects a duplicated arg name', () => {
     const pk = PrivateKey.generate(KeyAlgorithm.ED25519).publicKey;
     const tx = new NativeTransferBuilder()
       .from(pk)
