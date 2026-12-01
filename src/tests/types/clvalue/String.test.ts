@@ -42,4 +42,31 @@ describe('CLString', () => {
       '\uFEFFx'
     );
   });
+
+  const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
+
+  it.each([
+    ['é', '02000000c3a9'],
+    ['😀', '04000000f09f9880'],
+    ['ABC-DEF', '070000004142432d444546'],
+    ['', '00000000']
+  ])('bytes() of %j prefixes the UTF-8 byte length', (value, expected) => {
+    expect(hex(CLValue.newCLString(value).bytes())).toBe(expected);
+  });
+
+  it('round-trips a non-ASCII string', () => {
+    const bytes = CLValueParser.toBytesWithType(CLValue.newCLString('é😀x'));
+    const parsed = CLValueParser.fromBytesWithType(bytes);
+    expect(parsed.result.toString()).toBe('é😀x');
+    expect(parsed.bytes.length).toBe(0);
+  });
+
+  it('re-encodes a String-keyed Map to the bytes it was parsed from', () => {
+    const bytes = '010000000c000000c3a9c3a9c3a9c3a9057f7f7f0105';
+    const value = CLValueParser.fromJSON({
+      cl_type: { Map: { key: 'String', value: 'U512' } },
+      bytes
+    } as any);
+    expect(hex(value.bytes())).toBe(bytes);
+  });
 });

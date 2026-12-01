@@ -287,6 +287,29 @@ describe('TransactionEntryPoint', () => {
       TransactionEntryPointEnum.Burn
     );
   });
+
+  it('custom entry point round-trips a non-ASCII name', () => {
+    const ep = new TransactionEntryPoint(TransactionEntryPointEnum.Custom, 'é');
+    const bytes = ep.toBytes();
+    expect(Buffer.from(bytes).toString('hex')).toContain('02000000c3a9');
+    expect(TransactionEntryPoint.fromBytes(bytes).customEntryPoint).toBe('é');
+  });
+
+  it('decodes a node-layout custom entry point from a hex literal', () => {
+    // calltable: 2 fields; field 0 = tag 1 (Custom), field 1 = bytesrepr String 'é'
+    const hexBytes =
+      '02000000' + // field count
+      '0000' +
+      '00000000' + // field 0 at offset 0
+      '0100' +
+      '01000000' + // field 1 at offset 1
+      '07000000' + // payload size
+      '01' + // tag
+      '02000000c3a9'; // 'é'
+    const ep = TransactionEntryPoint.fromBytes(Buffer.from(hexBytes, 'hex'));
+    expect(ep.type).toBe(TransactionEntryPointEnum.Custom);
+    expect(ep.customEntryPoint).toBe('é');
+  });
 });
 
 const v1 = () => structuredClone(txWithKeys) as any;
