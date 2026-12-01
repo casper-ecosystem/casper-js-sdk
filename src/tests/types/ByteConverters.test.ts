@@ -196,4 +196,32 @@ describe('module load', () => {
     vi.resetModules();
     await expect(import('../../types')).resolves.toBeDefined();
   });
+
+  it('decodes strings strictly when TextDecoder rejects `fatal`', async () => {
+    vi.stubGlobal(
+      'TextDecoder',
+      class {
+        constructor(_label?: string, options?: { fatal?: boolean }) {
+          if (options?.fatal) throw new RangeError('fatal is unsupported');
+        }
+      }
+    );
+    vi.resetModules();
+    const { CLValue, CLValueParser, NamedArg } = await import('../../types');
+
+    const str = CLValue.newCLString('\uFEFFé😀');
+    const decoded = CLValueParser.fromBytesWithType(
+      CLValueParser.toBytesWithType(str)
+    );
+    expect(decoded.result.toString()).toBe('\uFEFFé😀');
+
+    const arg = new NamedArg('amount', CLValue.newCLUint8(1));
+    expect(NamedArg.fromBytes(arg.toBytes()).name).toBe('amount');
+
+    expect(() =>
+      CLValueParser.fromBytesWithType(
+        Buffer.from('0500000001000000ff0a', 'hex')
+      )
+    ).toThrow('Invalid UTF-8 string');
+  });
 });

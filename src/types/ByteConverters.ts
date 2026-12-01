@@ -126,10 +126,6 @@ export function toBytesString(str: string): Uint8Array {
   return concat([toBytesU32(arr.byteLength), arr]);
 }
 
-// Built on first use: some React Native TextDecoder polyfills throw on `fatal`,
-// and that must not fail the SDK's import. ignoreBOM keeps a leading BOM.
-let strictUtf8: TextDecoder | undefined;
-
 /**
  * Deserializes a byte array into a string.
  * @param byte - `Uint8Array` representing the serialized string.
@@ -137,15 +133,14 @@ let strictUtf8: TextDecoder | undefined;
  * @throws Error if the bytes are not valid UTF-8.
  */
 export const fromBytesString = (byte: Uint8Array): string => {
-  const decoder = (strictUtf8 ??= new TextDecoder('utf-8', {
-    fatal: true,
-    ignoreBOM: true
-  }));
-  try {
-    return decoder.decode(byte);
-  } catch {
+  // Buffer substitutes U+FFFD for invalid input, so a lossless round trip proves
+  // the bytes were valid UTF-8 without relying on TextDecoder's `fatal` (missing in RN polyfills).
+  const bytes = Buffer.from(byte.buffer, byte.byteOffset, byte.byteLength);
+  const str = bytes.toString('utf8');
+  if (!Buffer.from(str, 'utf8').equals(bytes)) {
     throw new Error('Invalid UTF-8 string');
   }
+  return str;
 };
 
 /**
