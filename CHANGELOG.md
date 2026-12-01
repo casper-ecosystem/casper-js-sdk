@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `ExecutableDeployItem.fromJSON()`
 - `TransactionInvocationTarget.fromJSON()`
 - `PricingMode.fromJSON()`
+- `PrivateKey.toJSON()`
 
 ### Fixed
 
@@ -53,6 +54,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `CLValueString.bytes()` wrote the UTF-16 length instead of the UTF-8 byte length
 - `CLValueString.fromBytes()` accepted a length prefix longer than the input
 - `TransactionEntryPoint.fromBytes()` failed to decode custom entry points
+- secp256k1 `PublicKey.fromPem()` kept uncompressed points without compressing or validating them
+- Ed25519 `PublicKey.fromPem()` and `PrivateKey.fromPem()` accepted truncated bodies, the other key type and secp256k1 keys
+- `PublicKey.fromHex()`, `fromBytes()`, `fromBuffer()` and `newPublicKey()` accepted wrong lengths and points off the curve
+- `PrivateKey` exposed its key bytes to `JSON.stringify` and `util.inspect`, and `toBytes()` returned the internal buffer
+- `PublicKey.verifySignature()` ignored the signature's algorithm byte and accepted DER secp256k1 signatures
+- `PrivateKey.fromHex()` echoed input characters in its error and accepted non-hex Ed25519 input
 
 ### Changed
 
