@@ -1057,6 +1057,31 @@ describe('RpcClient — method table (request method, param marshalling, typed r
   }
 });
 
+describe('RpcClient — getDeploy rejects a deploy whose args cannot be represented', () => {
+  const withSessionArgs = (args: unknown[]) => {
+    const json = JSON.parse(JSON.stringify(infoGetDeployJson));
+    json.deploy.session.StoredContractByHash.args = args;
+    return json;
+  };
+  const amount = infoGetDeployJson.deploy.session.StoredContractByHash.args[1];
+
+  it.each([
+    ['a duplicate arg name', [amount, amount]],
+    [
+      'an arg type the SDK does not know',
+      [['amount', { bytes: '00', parsed: null, cl_type: 'SomeFutureType' }]]
+    ]
+  ])('fails the whole response for %s', async (_, args) => {
+    const { handler } = createHandler({
+      ...baseResults,
+      [Method.GetDeploy]: withSessionArgs(args)
+    });
+    await expect(new RpcClient(handler).getDeploy(HASH_HEX)).rejects.toThrow(
+      'Error parsing InfoGetDeployResult response data'
+    );
+  });
+});
+
 describe('RpcClient — PurseIdentifier variants', () => {
   it.each([
     [

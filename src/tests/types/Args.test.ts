@@ -164,6 +164,15 @@ describe('arg names', () => {
     ).toThrow('Invalid arg name: not well-formed UTF-16');
   });
 
+  it.each(['a\uDC00', '\uDC00a', 'a\uDFFF'])(
+    'rejects %j, a lone low surrogate',
+    name => {
+      expect(() => deserializeArgs([[name, u8(1)]])).toThrow(
+        'Invalid arg name: not well-formed UTF-16'
+      );
+    }
+  );
+
   it.each(['é', '\uFEFFx', '😀', ''])(
     'accepts %j and round-trips it byte-identically',
     name => {
@@ -183,6 +192,21 @@ describe('arg names', () => {
     expect(() => args.toBytes()).toThrow(
       'Invalid arg name: expected a string, got object'
     );
+  });
+
+  it('Args.toBytes() refuses a lone-surrogate name built in code', () => {
+    const args = Args.fromMap({ 'a\uD800': CLValue.newCLUint8(1) });
+    expect(() => args.toBytes()).toThrow(
+      'Invalid arg name: not well-formed UTF-16'
+    );
+  });
+
+  it('NamedArg.toBytesWithNamedArg() refuses a lone-surrogate name', () => {
+    expect(() =>
+      NamedArg.toBytesWithNamedArg(
+        new NamedArg('a\uD800', CLValue.newCLUint8(1))
+      )
+    ).toThrow('Invalid arg name: not well-formed UTF-16');
   });
 
   it('NamedArg.toBytesWithNamedArg() refuses a non-string name', () => {
@@ -234,6 +258,25 @@ describe('fromBytes strictness', () => {
   it('keeps a leading BOM in the name', () => {
     const bytes = new NamedArg('\uFEFFamount', CLValue.newCLUint8(1)).toBytes();
     expect(NamedArg.fromBytes(bytes).name).toBe('\uFEFFamount');
+  });
+
+  it('Args.fromBytes() result does not share memory with its input', () => {
+    const bytes = Args.fromMap({
+      b: CLValue.newCLByteArray(Uint8Array.of(1, 2, 3, 4))
+    }).toBytes();
+    const args = Args.fromBytes(bytes);
+    bytes.fill(0xff);
+    expect(args.getByName('b')!.toString()).toBe('01020304');
+  });
+
+  it('NamedArg.fromBytes() result does not share memory with its input', () => {
+    const bytes = new NamedArg(
+      'b',
+      CLValue.newCLByteArray(Uint8Array.of(1, 2, 3, 4))
+    ).toBytes();
+    const arg = NamedArg.fromBytes(bytes);
+    bytes.fill(0xff);
+    expect(arg.value.toString()).toBe('01020304');
   });
 
   it('rejects a count larger than the content', () => {

@@ -4,6 +4,7 @@ import { jsonMapMember, jsonObject } from 'typedjson';
 import { CLValue, CLValueParser } from './clvalue';
 import {
   expandBuffer,
+  fromBytesString,
   toBytesString,
   toBytesU32,
   writeInteger
@@ -33,9 +34,6 @@ function assertArgName(name: unknown): asserts name is string {
   }
 }
 
-// `ignoreBOM: true` keeps a leading U+FEFF; `fatal` rejects invalid UTF-8.
-const NAME_DECODER = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
-
 function readNamedArg(bytes: Uint8Array): { arg: NamedArg; rest: Uint8Array } {
   if (bytes.length < 4) {
     throw new Error('NamedArg.fromBytes: input shorter than name length');
@@ -52,7 +50,7 @@ function readNamedArg(bytes: Uint8Array): { arg: NamedArg; rest: Uint8Array } {
   }
   let name: string;
   try {
-    name = NAME_DECODER.decode(bytes.subarray(4, 4 + nameLength));
+    name = fromBytesString(bytes.subarray(4, 4 + nameLength));
   } catch {
     throw new Error('Invalid arg name: not valid UTF-8');
   }
@@ -135,7 +133,7 @@ export class NamedArg {
    * @returns A `NamedArg` instance.
    */
   public static fromBytes(bytes: Uint8Array): NamedArg {
-    return readNamedArg(bytes).arg;
+    return readNamedArg(bytes.slice()).arg;
   }
 }
 
@@ -254,7 +252,8 @@ export class Args {
       bytes.byteOffset,
       bytes.byteLength
     ).getUint32(0, true);
-    let rest = bytes.subarray(4);
+    // Copied so values that keep views (ByteArray, Hash) do not alias the caller's buffer.
+    let rest: Uint8Array = bytes.slice(4);
 
     const args = new Map<string, CLValue>();
 

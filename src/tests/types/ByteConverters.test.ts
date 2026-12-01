@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { BigNumber } from '@ethersproject/bignumber';
 
 import {
@@ -174,5 +174,26 @@ describe('ByteConverters', () => {
         'out-of-bounds'
       );
     });
+  });
+});
+
+describe('module load', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  // React Native polyfills such as fast-text-encoding throw on `fatal: true`.
+  it('does not construct a TextDecoder while the SDK is imported', async () => {
+    vi.stubGlobal(
+      'TextDecoder',
+      class {
+        constructor() {
+          throw new Error('TextDecoder constructed at import');
+        }
+      }
+    );
+    vi.resetModules();
+    await expect(import('../../types')).resolves.toBeDefined();
   });
 });
