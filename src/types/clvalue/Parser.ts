@@ -109,7 +109,14 @@ export class CLValueParser {
       clType
     );
 
-    return clEntity?.result;
+    const result = clEntity?.result;
+    if (result && normalized !== json) {
+      // The bytes decode with the List<U8> layout, but the declared type is
+      // what the node hashed.
+      result.type = CLTypeParser.fromInterface(json.cl_type);
+    }
+
+    return result;
   }
 
   /**
