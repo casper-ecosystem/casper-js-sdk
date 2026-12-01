@@ -17,6 +17,7 @@ import {
   CLValue,
   Transaction
 } from '../../types';
+import { transactionWithListU8 } from '../data/transaction';
 
 describe('Deploy', () => {
   it('should stringify/parse DeployHeader correctly', async function () {
@@ -347,4 +348,10 @@ describe('Deploy', () => {
       );
     }
   );
+
+  it('parses a genuine deploy whose List<List<U8>> args hold List<U8> bytes', () => {
+    const json = transactionWithListU8.transaction.Deploy;
+    const deploy = Deploy.fromJSON(json);
+    expect(deploy.hash.toHex()).toBe(json.hash);
+  });
 });
