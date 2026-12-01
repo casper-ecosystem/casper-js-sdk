@@ -69,4 +69,42 @@ describe('CLString', () => {
     } as any);
     expect(hex(value.bytes())).toBe(bytes);
   });
+
+  const fromHex = (h: string) => Uint8Array.from(Buffer.from(h, 'hex'));
+
+  it.each([
+    ['ffffffff61', 4294967295],
+    ['0200000061', 2]
+  ])(
+    'fromBytes(%s) rejects a length prefix longer than the input',
+    (h, size) => {
+      expect(() => CLValueString.fromBytes(fromHex(h))).toThrow(
+        `CLValueString.fromBytes: string length ${size} exceeds input`
+      );
+    }
+  );
+
+  it('fromBytes reads an exact-length payload', () => {
+    const { result, bytes } = CLValueString.fromBytes(fromHex('02000000c3a9'));
+    expect(result.toString()).toBe('é');
+    expect(bytes.length).toBe(0);
+  });
+
+  it('fromBytes leaves trailing bytes in the remainder', () => {
+    const { result, bytes } = CLValueString.fromBytes(fromHex('010000006162'));
+    expect(result.toString()).toBe('a');
+    expect(Buffer.from(bytes).toString('hex')).toBe('62');
+  });
+
+  it('fromBytes rejects a truncated length prefix', () => {
+    expect(() => CLValueString.fromBytes(Uint8Array.of(1, 0))).toThrow(
+      'Buffer size is too small for UInt32'
+    );
+  });
+
+  it('CLValueParser.fromJSON rejects a short String payload', () => {
+    expect(() =>
+      CLValueParser.fromJSON({ cl_type: 'String', bytes: 'ffffffff61' } as any)
+    ).toThrow('exceeds input');
+  });
 });
