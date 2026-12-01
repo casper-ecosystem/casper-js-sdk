@@ -176,6 +176,20 @@ describe('SpeculativeClient — response parsing', () => {
     expect(result.executionResultV1?.success?.cost).to.equal(100000000);
   });
 
+  it('rejects a response whose envelope has a mistyped member', async () => {
+    const deploy = buildDeploy();
+    const { handler } = createHandler(request => ({
+      jsonrpc: 5,
+      id: request.id?.toJSON(),
+      result: { execution_result: v2ExecutionResult }
+    }));
+    const client = new SpeculativeClient(handler);
+
+    await expect(client.speculativeExec('1', deploy)).rejects.toThrow(
+      /Error parsing JSON, details/
+    );
+  });
+
   it('throws when the handler reports an RPC error', async () => {
     const deploy = buildDeploy();
     const { handler } = createHandler(request => ({

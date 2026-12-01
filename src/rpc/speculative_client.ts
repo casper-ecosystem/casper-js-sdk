@@ -78,7 +78,11 @@ export class SpeculativeClient {
     }
 
     try {
-      const responseSerializer = new TypedJSON(RpcResponse);
+      const responseSerializer = new TypedJSON(RpcResponse, {
+        errorHandler: error => {
+          throw error;
+        }
+      });
       const data = responseSerializer.parse(resp);
 
       if (!data) {

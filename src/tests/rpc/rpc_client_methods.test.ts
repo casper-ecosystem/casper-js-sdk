@@ -1241,6 +1241,103 @@ describe('RpcClient — auction info v2 -> v1 fallback', () => {
   });
 });
 
+describe('RpcClient — strict response parsing', () => {
+  const strictCases: {
+    name: string;
+    method: Method;
+    result: unknown;
+    invoke: (client: RpcClient) => Promise<unknown>;
+  }[] = [
+    {
+      name: 'getDeploy',
+      method: Method.GetDeploy,
+      result: { api_version: '2', deploy: 'x' },
+      invoke: c => c.getDeploy(HASH_HEX)
+    },
+    {
+      name: 'getDeployFinalizedApproval',
+      method: Method.GetDeploy,
+      result: { api_version: '2', deploy: 'x' },
+      invoke: c => c.getDeployFinalizedApproval(HASH_HEX)
+    },
+    {
+      name: 'getTransactionByTransactionHash',
+      method: Method.GetTransaction,
+      result: { api_version: '2', transaction: 'x' },
+      invoke: c => c.getTransactionByTransactionHash(HASH_HEX)
+    },
+    {
+      name: 'getTransactionByDeployHash',
+      method: Method.GetTransaction,
+      result: { api_version: '2', transaction: 'x' },
+      invoke: c => c.getTransactionByDeployHash(HASH_HEX)
+    },
+    {
+      name: 'getTransactionFinalizedApprovalByTransactionHash',
+      method: Method.GetTransaction,
+      result: { api_version: '2', transaction: 'x' },
+      invoke: c => c.getTransactionFinalizedApprovalByTransactionHash(HASH_HEX)
+    },
+    {
+      name: 'getTransactionFinalizedApprovalByDeployHash',
+      method: Method.GetTransaction,
+      result: { api_version: '2', transaction: 'x' },
+      invoke: c => c.getTransactionFinalizedApprovalByDeployHash(HASH_HEX)
+    },
+    {
+      name: 'getLatestBlockTransfers',
+      method: Method.GetBlockTransfers,
+      result: { api_version: '2', block_hash: HASH_HEX, transfers: 'x' },
+      invoke: c => c.getLatestBlockTransfers()
+    },
+    {
+      name: 'getBlockTransfersByHash',
+      method: Method.GetBlockTransfers,
+      result: { api_version: '2', block_hash: HASH_HEX, transfers: 'x' },
+      invoke: c => c.getBlockTransfersByHash(HASH_HEX)
+    },
+    {
+      name: 'getBlockTransfersByHeight',
+      method: Method.GetBlockTransfers,
+      result: { api_version: '2', block_hash: HASH_HEX, transfers: 'x' },
+      invoke: c => c.getBlockTransfersByHeight(42)
+    }
+  ];
+
+  for (const { name, method, result, invoke } of strictCases) {
+    it(`${name} rejects a response with a mistyped member`, async () => {
+      const { handler } = createHandler({ [method]: result });
+      const client = new RpcClient(handler);
+
+      await expect(invoke(client)).rejects.toThrow(/Error parsing/);
+    });
+  }
+
+  it('getStatus still resolves when a member has the wrong type', async () => {
+    const { handler } = createHandler({
+      [Method.GetStatus]: {
+        ...getStatusJson.result,
+        last_added_block_info: 'x'
+      }
+    });
+    const client = new RpcClient(handler);
+
+    await expect(client.getStatus()).resolves.toBeDefined();
+  });
+
+  it('getLatestAuctionInfoV2 still resolves when a member has the wrong type', async () => {
+    const { handler } = createHandler({
+      [Method.GetAuctionInfoV2]: {
+        ...auctionStateV2Result(77),
+        auction_state: 'x'
+      }
+    });
+    const client = new RpcClient(handler);
+
+    await expect(client.getLatestAuctionInfoV2()).resolves.toBeDefined();
+  });
+});
+
 describe('RpcClient — putDeploy / putTransaction', () => {
   const transferTransaction = new NativeTransferBuilder()
     .from(PK)
