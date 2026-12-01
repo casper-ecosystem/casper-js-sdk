@@ -1,3 +1,4 @@
+import * as secp256k1 from '@noble/secp256k1';
 import { expect } from 'vitest';
 
 import {
@@ -150,6 +151,99 @@ describe('PublicKey', () => {
       const key = PublicKey.fromBuffer(buf);
       buf.fill(0);
       expect(key.toHex()).toBe(validEdHex);
+    });
+  });
+
+  describe('verifySignature', () => {
+    const msg = Uint8Array.from(Buffer.from('message to sign'));
+    const algs = [KeyAlgorithm.ED25519, KeyAlgorithm.SECP256K1];
+
+    const setup = (alg: KeyAlgorithm) => {
+      const k = PrivateKey.generate(alg);
+      return { k, sig: k.signAndAddAlgorithmBytes(msg) };
+    };
+    const withTag = (sig: Uint8Array, tag: number) => {
+      const out = Uint8Array.from(sig);
+      out[0] = tag;
+      return out;
+    };
+
+    it.each(algs)('accepts a valid signature (alg %i)', alg => {
+      const { k, sig } = setup(alg);
+      expect(k.publicKey.verifySignature(msg, sig)).toBe(true);
+    });
+
+    it('rejects a secp256k1 signature re-tagged ff', () => {
+      const { k, sig } = setup(KeyAlgorithm.SECP256K1);
+      expect(() =>
+        k.publicKey.verifySignature(msg, withTag(sig, 0xff))
+      ).toThrow('invalid signature');
+    });
+
+    it('rejects a secp256k1 signature re-tagged 01', () => {
+      const { k, sig } = setup(KeyAlgorithm.SECP256K1);
+      expect(() =>
+        k.publicKey.verifySignature(msg, withTag(sig, 0x01))
+      ).toThrow('invalid signature');
+    });
+
+    it('rejects an Ed25519 signature re-tagged 02', () => {
+      const { k, sig } = setup(KeyAlgorithm.ED25519);
+      expect(() =>
+        k.publicKey.verifySignature(msg, withTag(sig, 0x02))
+      ).toThrow('invalid signature');
+    });
+
+    it('rejects a DER secp256k1 body without console output', () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const { k, sig } = setup(KeyAlgorithm.SECP256K1);
+        const der = secp256k1.Signature.fromCompact(
+          sig.slice(1)
+        ).toDERRawBytes();
+        expect(() =>
+          k.publicKey.verifySignature(
+            msg,
+            Buffer.concat([Uint8Array.of(0x02), der])
+          )
+        ).toThrow('invalid signature');
+        expect(spy).not.toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it.each(algs)(
+      'rejects a short body without console output (alg %i)',
+      alg => {
+        const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+          const { k, sig } = setup(alg);
+          expect(() =>
+            k.publicKey.verifySignature(msg, sig.slice(0, sig.length - 1))
+          ).toThrow('invalid signature');
+          expect(spy).not.toHaveBeenCalled();
+        } finally {
+          spy.mockRestore();
+        }
+      }
+    );
+
+    it.each(algs)('rejects a long body (alg %i)', alg => {
+      const { k, sig } = setup(alg);
+      expect(() =>
+        k.publicKey.verifySignature(msg, Buffer.concat([sig, Uint8Array.of(0)]))
+      ).toThrow('invalid signature');
+    });
+
+    it.each(algs)('rejects an empty or tag-only signature (alg %i)', alg => {
+      const { k } = setup(alg);
+      expect(() => k.publicKey.verifySignature(msg, new Uint8Array())).toThrow(
+        'empty signature'
+      );
+      expect(() => k.publicKey.verifySignature(msg, Uint8Array.of(1))).toThrow(
+        'empty signature'
+      );
     });
   });
 });

@@ -265,6 +265,7 @@ export class PublicKey {
   verifySignature(message: Uint8Array, sig: Uint8Array): boolean {
     if (sig.length <= 1) throw ErrEmptySignature;
     if (!this.key) throw ErrEmptyPublicKey;
+    if (sig[0] !== Number(this.cryptoAlg)) throw ErrInvalidSignature;
 
     const sigWithoutAlgByte = sig.slice(1);
     const signature = this.key.verifySignature(message, sigWithoutAlgByte);

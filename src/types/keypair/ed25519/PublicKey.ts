@@ -90,6 +90,7 @@ export class PublicKey {
    * @returns `true` if the signature is valid, or `false` otherwise.
    */
   verifySignature(message: Uint8Array, signature: Uint8Array): boolean {
+    if (signature.length !== 64) return false;
     return ed25519.sync.verify(signature, message, this.key);
   }
 

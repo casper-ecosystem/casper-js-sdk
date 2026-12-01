@@ -44,28 +44,15 @@ export class PublicKey {
    * Uses the secp256k1 algorithm to validate if the provided signature matches
    * the public key for the given message.
    * @param message - The original message that was signed.
-   * @param signature - The signature to verify. Supports both raw (64-byte R || S) and DER formats.
+   * @param signature - The signature to verify, compact 64-byte R || S.
    * @returns `true` if the signature is valid, or `false` otherwise.
    */
   verifySignature(message: Uint8Array, signature: Uint8Array): boolean {
-    let compactSignature: Uint8Array;
-
-    if (signature.length === 64) {
-      // Use raw (R || S) format
-      compactSignature = signature;
-    } else {
-      try {
-        const parsedSig = secp256k1.Signature.fromDER(signature);
-        compactSignature = parsedSig.toCompactRawBytes();
-      } catch (error) {
-        console.error('Failed to parse DER signature:', error);
-        return false;
-      }
-    }
+    if (signature.length !== 64) return false;
 
     const hash = sha256(message);
 
-    return secp256k1.verify(compactSignature, hash, this.key);
+    return secp256k1.verify(signature, hash, this.key);
   }
 
   /**
