@@ -57,6 +57,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Changed
 
 - RPC and SSE results with unparseable deploy args now fail to parse instead of returning `args` as `undefined`
+- RPC response parse errors now include the underlying reason in the message and as `cause`
 
 ### [5.3.1] - 2026-11-02
 

@@ -1507,10 +1507,24 @@ export class RpcClient implements IClient {
   }
 
   private parseResponse<T>(type: new (params: any) => T, response: any): T {
-    const serializer = new TypedJSON(type);
+    // Errors are only collected, not thrown: typedjson reports some recoverable
+    // mismatches and still returns a result, which must keep parsing as before.
+    const errors: Error[] = [];
+    const serializer = new TypedJSON(type, {
+      errorHandler: error => {
+        errors.push(error);
+        console.error(error);
+      }
+    });
     const parsed = serializer.parse(response);
 
-    if (!parsed) throw new Error(`Error parsing ${type.name} response data`);
+    if (!parsed) {
+      const [reason] = errors;
+      throw new Error(
+        `Error parsing ${type.name} response data${reason ? `: ${reason.message}` : ''}`,
+        { cause: reason }
+      );
+    }
 
     return parsed as T;
   }

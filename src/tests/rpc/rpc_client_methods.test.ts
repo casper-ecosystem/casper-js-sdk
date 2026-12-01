@@ -1066,20 +1066,30 @@ describe('RpcClient — getDeploy rejects a deploy whose args cannot be represen
   const amount = infoGetDeployJson.deploy.session.StoredContractByHash.args[1];
 
   it.each([
-    ['a duplicate arg name', [amount, amount]],
+    ['a duplicate arg name', [amount, amount], 'Duplicate arg name: "amount"'],
     [
       'an arg type the SDK does not know',
-      [['amount', { bytes: '00', parsed: null, cl_type: 'SomeFutureType' }]]
+      [['amount', { bytes: '00', parsed: null, cl_type: 'SomeFutureType' }]],
+      'SomeFutureType'
     ]
-  ])('fails the whole response for %s', async (_, args) => {
-    const { handler } = createHandler({
-      ...baseResults,
-      [Method.GetDeploy]: withSessionArgs(args)
-    });
-    await expect(new RpcClient(handler).getDeploy(HASH_HEX)).rejects.toThrow(
-      'Error parsing InfoGetDeployResult response data'
-    );
-  });
+  ])(
+    'fails the whole response for %s, naming the reason',
+    async (_, args, reason) => {
+      const { handler } = createHandler({
+        ...baseResults,
+        [Method.GetDeploy]: withSessionArgs(args)
+      });
+      const error = await new RpcClient(handler).getDeploy(HASH_HEX).then(
+        () => undefined,
+        (e: Error) => e
+      );
+      expect(error?.message).toMatch(
+        /^Error parsing InfoGetDeployResult response data: /
+      );
+      expect(error?.message).toContain(reason);
+      expect((error?.cause as Error | undefined)?.message).toContain(reason);
+    }
+  );
 });
 
 describe('RpcClient — PurseIdentifier variants', () => {
