@@ -164,6 +164,24 @@ describe('arg names', () => {
     ).toThrow('Invalid arg name: not well-formed UTF-16');
   });
 
+  it.each(['\uD800a', '\uDBFF\uD800', '\uD800\uD800\uDC00'])(
+    'rejects %j, a high surrogate not followed by a low one',
+    name => {
+      expect(() => deserializeArgs([[name, u8(1)]])).toThrow(
+        'Invalid arg name: not well-formed UTF-16'
+      );
+    }
+  );
+
+  it('rejects two mid-string lone surrogates that would encode to the same bytes', () => {
+    expect(() =>
+      deserializeArgs([
+        ['\uD800a', u8(1)],
+        ['\uDBFFa', u8(2)]
+      ])
+    ).toThrow('Invalid arg name: not well-formed UTF-16');
+  });
+
   it.each(['a\uDC00', '\uDC00a', 'a\uDFFF'])(
     'rejects %j, a lone low surrogate',
     name => {
