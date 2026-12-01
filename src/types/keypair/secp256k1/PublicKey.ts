@@ -83,23 +83,23 @@ export class PublicKey {
   }
 
   /**
-   * Creates a PublicKey instance from a byte array, validating the size and format.
+   * Creates a PublicKey instance from a byte array, validating the size and curve membership.
    * @param data - The byte array representing the public key in compressed format.
-   * @returns A promise that resolves to a new PublicKey instance.
+   * @returns A new PublicKey instance holding a copy of the key.
    * @throws Error if the public key size is incorrect or if the key is invalid.
    */
-  static async fromBytes(data: Uint8Array): Promise<PublicKey> {
+  static fromBytes(data: Uint8Array): PublicKey {
     if (data.length !== PublicKeySize) {
-      throw new Error(`Can't parse public key with wrong size: ${data.length}`);
+      throw new Error(
+        `Invalid public key length: expected ${PublicKeySize} bytes, got ${data.length}`
+      );
     }
 
-    let key;
+    let key: Uint8Array;
     try {
-      const point = secp256k1.Point.fromHex(data);
-      const compressedKey = point.toRawBytes(true);
-      key = compressedKey;
+      key = secp256k1.Point.fromHex(data).toRawBytes(true);
     } catch (error) {
-      throw new Error('Invalid public key', { cause: error });
+      throw new Error('Invalid secp256k1 public key', { cause: error });
     }
 
     return new PublicKey(key);

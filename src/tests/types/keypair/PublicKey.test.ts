@@ -1,6 +1,11 @@
 import { expect } from 'vitest';
 
-import { KeyAlgorithm, PrivateKey, PublicKey } from '../../../types';
+import {
+  CLValueParser,
+  KeyAlgorithm,
+  PrivateKey,
+  PublicKey
+} from '../../../types';
 
 describe('PublicKey', () => {
   it('should work PublicKey fromHex and toHex', () => {
@@ -17,7 +22,7 @@ describe('PublicKey', () => {
 
   it('should work PublicKey fromHex and toHex with exact hash', () => {
     const hash =
-      '0203b9b4cd6085590b68bfccaf7ea1744766e5225928beba99155a1bd79870f7a986';
+      '02037bca9a29bdcac4bd955e9930ad494d0401cf43041e537ba764b57c09d30ba766';
 
     const publicKey = PublicKey.fromHex(hash);
     expect(hash).to.deep.equal(publicKey.toHex());
@@ -29,5 +34,122 @@ describe('PublicKey', () => {
 
     const publicKey = PublicKey.fromHex(hash.toLowerCase(), true);
     expect(hash).to.deep.equal(publicKey.toHex(true));
+  });
+
+  describe('construction checks', () => {
+    const hexToBytes = (h: string) => Uint8Array.from(Buffer.from(h, 'hex'));
+    const validEdHex = PrivateKey.generate(
+      KeyAlgorithm.ED25519
+    ).publicKey.toHex();
+    const validSecpHex = PrivateKey.generate(
+      KeyAlgorithm.SECP256K1
+    ).publicKey.toHex();
+
+    it('round-trips valid keys of both algorithms', () => {
+      for (const alg of [KeyAlgorithm.ED25519, KeyAlgorithm.SECP256K1]) {
+        const hex = PrivateKey.generate(alg).publicKey.toHex();
+        expect(PublicKey.fromHex(hex).toHex()).toBe(hex);
+      }
+    });
+
+    it('rejects a secp256k1 off-curve point with a valid prefix', () => {
+      expect(() =>
+        PublicKey.fromHex(
+          '0203b9b4cd6085590b68bfccaf7ea1744766e5225928beba99155a1bd79870f7a986'
+        )
+      ).toThrow('Invalid secp256k1 public key');
+    });
+
+    it('rejects a secp256k1 key with a bad prefix byte', () => {
+      expect(() => PublicKey.fromHex('0205' + 'a'.repeat(64))).toThrow(
+        'Invalid secp256k1 public key'
+      );
+    });
+
+    it('rejects an all-zero secp256k1 key', () => {
+      expect(() => PublicKey.fromHex('02' + '0'.repeat(66))).toThrow(
+        'Invalid secp256k1 public key'
+      );
+    });
+
+    it('rejects an Ed25519 key with y >= p', () => {
+      expect(() => PublicKey.fromHex('01' + 'f'.repeat(64))).toThrow(
+        'Invalid Ed25519 public key'
+      );
+    });
+
+    it('fromBytes rejects a truncated key', () => {
+      expect(() =>
+        PublicKey.fromBytes(hexToBytes('01' + 'ab'.repeat(10)))
+      ).toThrow('Invalid public key length: expected 32 bytes, got 10');
+    });
+
+    it('fromBytes keeps the remainder', () => {
+      const out = PublicKey.fromBytes(hexToBytes(validEdHex + 'ff'));
+      expect(out.result.toHex()).toBe(validEdHex);
+      expect(Buffer.from(out.bytes).toString('hex')).toBe('ff');
+    });
+
+    it('fromBuffer requires the exact length', () => {
+      expect(() =>
+        PublicKey.fromBuffer(hexToBytes(validSecpHex + '00'))
+      ).toThrow('Invalid public key length: expected 33 bytes, got 34');
+    });
+
+    it('fromBuffer rejects a short key', () => {
+      expect(() => PublicKey.fromBuffer(Uint8Array.from([2, 1, 2, 3]))).toThrow(
+        'Invalid public key length: expected 33 bytes, got 3'
+      );
+    });
+
+    it('fromBuffer rejects an unknown tag', () => {
+      expect(() =>
+        PublicKey.fromBuffer(Uint8Array.from([3, ...new Array(32).fill(1)]))
+      ).toThrow('invalid public key algorithm');
+    });
+
+    it('fromBytes rejects empty input', () => {
+      expect(() => PublicKey.fromBytes(new Uint8Array())).toThrow(
+        'invalid public key algorithm'
+      );
+    });
+
+    it('newPublicKey rejects a short key', () => {
+      expect(() => PublicKey.newPublicKey('01abcd')).toThrow(
+        'Invalid public key'
+      );
+    });
+
+    it('newPublicKey rejects a wrong-length key for the curve', () => {
+      expect(() => PublicKey.newPublicKey('01' + 'ab'.repeat(33))).toThrow(
+        'Invalid public key'
+      );
+    });
+
+    it('newPublicKey rejects non-hex input', () => {
+      expect(() => PublicKey.newPublicKey('01zz' + 'ab'.repeat(31))).toThrow(
+        'Invalid public key'
+      );
+    });
+
+    it('newPublicKey accepts a valid key', () => {
+      expect(PublicKey.newPublicKey(validSecpHex).toHex()).toBe(validSecpHex);
+    });
+
+    it('rejects a truncated key through the CLValue path', () => {
+      expect(() =>
+        CLValueParser.fromJSON({
+          cl_type: 'PublicKey',
+          bytes: '01' + 'ab'.repeat(10)
+        })
+      ).toThrow();
+    });
+
+    it('does not alias the caller buffer', () => {
+      const buf = hexToBytes(validEdHex);
+      const key = PublicKey.fromBuffer(buf);
+      buf.fill(0);
+      expect(key.toHex()).toBe(validEdHex);
+    });
   });
 });

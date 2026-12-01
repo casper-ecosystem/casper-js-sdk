@@ -39,6 +39,20 @@ function toKeyAlgorithm(tag: number): KeyAlgorithm | undefined {
     : undefined;
 }
 
+const PUBLIC_KEY_SIZE: Record<KeyAlgorithm, number> = {
+  [KeyAlgorithm.ED25519]: 32,
+  [KeyAlgorithm.SECP256K1]: 33
+};
+
+function innerFromBytes(
+  alg: KeyAlgorithm,
+  data: Uint8Array
+): PublicKeyInternal {
+  return alg === KeyAlgorithm.ED25519
+    ? Ed25519PublicKey.fromBytes(data)
+    : Secp256k1PublicKey.fromBytes(data);
+}
+
 const SMALL_BYTES_COUNT = 75;
 // prettier-ignore
 const HEX_CHARS = [
@@ -205,22 +219,19 @@ export class PublicKey {
    */
   public static fromBuffer(buffer: ArrayBuffer | Uint8Array): PublicKey {
     const byteArray = new Uint8Array(buffer);
-    const alg = byteArray[0] as KeyAlgorithm;
-    const keyData = byteArray.slice(1);
-
-    let key: PublicKeyInternal;
-    switch (alg) {
-      case KeyAlgorithm.ED25519:
-        key = new Ed25519PublicKey(keyData);
-        break;
-      case KeyAlgorithm.SECP256K1:
-        key = new Secp256k1PublicKey(keyData);
-        break;
-      default:
-        throw ErrInvalidPublicKeyAlgo;
+    const alg = toKeyAlgorithm(byteArray[0]);
+    if (alg === undefined) {
+      throw ErrInvalidPublicKeyAlgo;
     }
 
-    return new PublicKey(alg, key);
+    const size = PUBLIC_KEY_SIZE[alg];
+    if (byteArray.length !== size + 1) {
+      throw new Error(
+        `Invalid public key length: expected ${size} bytes, got ${byteArray.length - 1}`
+      );
+    }
+
+    return new PublicKey(alg, innerFromBytes(alg, byteArray.subarray(1)));
   }
 
   /**
@@ -306,8 +317,7 @@ export class PublicKey {
    * @returns A new PublicKey instance.
    */
   static newPublicKey(source: string): PublicKey {
-    const data = Buffer.from(source, 'hex');
-    return this.fromBytes(data)?.result;
+    return PublicKey.fromHex(source);
   }
 
   /**
@@ -321,27 +331,20 @@ export class PublicKey {
     if (alg === undefined) {
       throw ErrInvalidPublicKeyAlgo;
     }
-    let key: PublicKeyInternal | null = null;
-    let expectedPublicKeySize;
 
-    switch (alg) {
-      case KeyAlgorithm.ED25519:
-        expectedPublicKeySize = 32;
-        key = new Ed25519PublicKey(
-          source.subarray(1, expectedPublicKeySize + 1)
-        );
-        break;
-      case KeyAlgorithm.SECP256K1:
-        expectedPublicKeySize = 33;
-        key = new Secp256k1PublicKey(
-          source.subarray(1, expectedPublicKeySize + 1)
-        );
-        break;
+    const size = PUBLIC_KEY_SIZE[alg];
+    if (source.length < size + 1) {
+      throw new Error(
+        `Invalid public key length: expected ${size} bytes, got ${source.length - 1}`
+      );
     }
 
     return {
-      result: new PublicKey(alg, key),
-      bytes: source.subarray(expectedPublicKeySize + 1)
+      result: new PublicKey(
+        alg,
+        innerFromBytes(alg, source.subarray(1, size + 1))
+      ),
+      bytes: source.subarray(size + 1)
     };
   }
 

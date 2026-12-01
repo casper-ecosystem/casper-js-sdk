@@ -77,16 +77,22 @@ export class PublicKey {
 
   /**
    * Creates a PublicKey instance from a byte array.
-   * Validates the size of the byte array to ensure it matches the expected
-   * size of an Ed25519 public key.
+   * Validates the length and curve membership, and copies the input.
    * @param data - The byte array representing the public key.
    * @returns A new PublicKey instance.
-   * @throws Error if the byte array length is not equal to `PublicKeySize`.
+   * @throws Error if the length is not `PublicKeySize` or the bytes are not a curve point.
    */
   static fromBytes(data: Uint8Array): PublicKey {
     if (data.length !== PublicKeySize) {
-      throw new Error(`Can't parse wrong size of public key: ${data.length}`);
+      throw new Error(
+        `Invalid public key length: expected ${PublicKeySize} bytes, got ${data.length}`
+      );
     }
-    return new PublicKey(data);
+    try {
+      ed25519.Point.fromHex(data);
+    } catch (error) {
+      throw new Error('Invalid Ed25519 public key', { cause: error });
+    }
+    return new PublicKey(Uint8Array.from(data));
   }
 }
