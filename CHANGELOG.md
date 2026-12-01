@@ -50,6 +50,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `NamedArg.fromBytes()` decoded invalid UTF-8 and dropped a leading BOM from arg names
 - `Args.fromNamedArgs()` dropped an arg named `__proto__` and reordered integer-like names
 - `CLValueString` decoding replaced invalid UTF-8 with U+FFFD instead of throwing
+- `CLValueString.bytes()` prefixed non-ASCII strings with their UTF-16 length instead of their UTF-8 byte length
+- `CLValueString.fromBytes()` accepted a length prefix longer than the input
+- `TransactionEntryPoint.fromBytes()` failed to decode custom entry points
 
 ### Changed
 
