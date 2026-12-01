@@ -58,6 +58,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Ed25519 `PublicKey.fromPem()` and `PrivateKey.fromPem()` accepted truncated bodies, the other key type and secp256k1 keys
 - `PublicKey.fromHex()`, `fromBuffer()` and `newPublicKey()` accepted wrong lengths and off-curve points
 - `PublicKey.fromJSON()` and `fromBytes()` accepted wrong lengths
+- `Deploy.sign()`, `TransactionV1.sign()` and `Transaction.sign()` signed args with off-curve public keys
 - `PrivateKey` exposed its key bytes to `JSON.stringify` and `util.inspect`
 - `PrivateKey.toBytes()` returned the internal buffer
 - `PublicKey.verifySignature()` ignored the signature's algorithm byte
