@@ -2,14 +2,16 @@ import * as ed25519 from '@noble/ed25519';
 import { PrivateKeyInternal } from '../PrivateKey';
 import { sha512 } from '@noble/hashes/sha2';
 import { Conversions } from '../../Conversions';
-import { readPemBody } from '../utils';
+import { equalBytes } from '@noble/curves/utils';
+import {
+  ED25519_PKCS8_PREFIX,
+  ED25519_SPKI_PREFIX,
+  readPemBody
+} from '../utils';
 
 ed25519.utils.sha512Sync = (...m) => sha512(ed25519.utils.concatBytes(...m));
 
 const ED25519_PEM_SECRET_KEY_TAG = 'PRIVATE KEY';
-const PKCS8_PREFIX = Uint8Array.from([
-  48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32
-]);
 
 const secrets = new WeakMap<PrivateKey, Uint8Array>();
 
@@ -98,7 +100,7 @@ export class PrivateKey implements PrivateKeyInternal {
    */
   toPem(): string {
     const encoded = Conversions.encodeBase64(
-      Buffer.concat([PKCS8_PREFIX, Buffer.from(this.key)])
+      Buffer.concat([ED25519_PKCS8_PREFIX, Buffer.from(this.key)])
     );
 
     return (
@@ -120,17 +122,17 @@ export class PrivateKey implements PrivateKeyInternal {
 
     switch (der.length) {
       case 48:
-        if (Buffer.from(der.subarray(0, 16)).equals(PKCS8_PREFIX)) {
+        if (equalBytes(der.subarray(0, 16), ED25519_PKCS8_PREFIX)) {
           return new PrivateKey(der.slice(16));
         }
         break;
       case 32:
+        if (equalBytes(der.subarray(0, 16), ED25519_PKCS8_PREFIX)) break;
+        if (equalBytes(der.subarray(0, 12), ED25519_SPKI_PREFIX)) break;
         return new PrivateKey(der.slice());
       case 64: {
         const seed = der.slice(0, 32);
-        if (
-          Buffer.from(ed25519.sync.getPublicKey(seed)).equals(der.subarray(32))
-        ) {
+        if (equalBytes(ed25519.sync.getPublicKey(seed), der.subarray(32))) {
           return new PrivateKey(seed);
         }
         break;

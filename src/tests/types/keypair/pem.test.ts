@@ -170,11 +170,36 @@ describe('rejected bodies', () => {
 
   it('rejects a 64-byte body that is not seed||pub', () => {
     const k = PrivateKey.generate(ED);
-    const bad = b64(Buffer.concat([seedOf(k), Crypto.randomBytes(32)]));
+    const bad = b64(Buffer.concat([seedOf(k), pubOf(PrivateKey.generate(ED))]));
     expect(() => PrivateKey.fromPem(bad, ED)).toThrow(
       'Not an Ed25519 private key'
     );
     expect(() => PublicKey.fromPem(bad, ED)).toThrow(
+      'Not an Ed25519 public key'
+    );
+  });
+
+  it('rejects a PKCS#8 body cut to 32 bytes', () => {
+    const der = Buffer.from(body(PrivateKey.generate(ED).toPem()), 'base64');
+    const cut = b64(der.subarray(0, 32));
+    expect(() => PrivateKey.fromPem(cut, ED)).toThrow(
+      'Not an Ed25519 private key'
+    );
+    expect(() => PublicKey.fromPem(cut, ED)).toThrow(
+      'Not an Ed25519 public key'
+    );
+  });
+
+  it('rejects an SPKI body cut to 32 bytes', () => {
+    const der = Buffer.from(
+      body(PrivateKey.generate(ED).publicKey.toPem()),
+      'base64'
+    );
+    const cut = b64(der.subarray(0, 32));
+    expect(() => PrivateKey.fromPem(cut, ED)).toThrow(
+      'Not an Ed25519 private key'
+    );
+    expect(() => PublicKey.fromPem(cut, ED)).toThrow(
       'Not an Ed25519 public key'
     );
   });
