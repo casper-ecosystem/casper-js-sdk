@@ -4,6 +4,7 @@ import { TypedJSON } from 'typedjson';
 import { Block, BlockWrapper, BlockV1, BlockV2, Proof } from '../../types';
 import { getBlockByHashJson } from '../data';
 import getBlockByHashV1Json from '../data/rpc_response/get_block_by_hash_v1.json';
+import { expectTimestampRejected, ZLESS_TIMESTAMP } from '../timestamp';
 
 // era_end: null round-trips as an absent key (typedjson drops undefined optional
 // members on stringify rather than re-emitting null); strip it before comparing.
@@ -18,6 +19,15 @@ const omitNullEraEnd = <T extends { era_end: unknown }>(
 describe('Block', () => {
   describe('V2', () => {
     const { block, proofs } = getBlockByHashJson.result.block_with_signatures;
+
+    it('rejects a Z-less header timestamp', () => {
+      expectTimestampRejected(() =>
+        new TypedJSON(BlockV2).parse({
+          ...block.Version2,
+          header: { ...block.Version2.header, timestamp: ZLESS_TIMESTAMP }
+        })
+      );
+    });
 
     it('round-trips BlockV2 through JSON: toJSON(fromJSON(x)) deep-equals the fixture', () => {
       const serializer = new TypedJSON(BlockV2);
@@ -58,6 +68,15 @@ describe('Block', () => {
 
   describe('V1', () => {
     const { block, proofs } = getBlockByHashV1Json.result.block_with_signatures;
+
+    it('rejects a Z-less header timestamp', () => {
+      expectTimestampRejected(() =>
+        new TypedJSON(BlockV1).parse({
+          ...block.Version1,
+          header: { ...block.Version1.header, timestamp: ZLESS_TIMESTAMP }
+        })
+      );
+    });
 
     it('round-trips BlockV1 through JSON: toJSON(fromJSON(x)) deep-equals the fixture', () => {
       const serializer = new TypedJSON(BlockV1);

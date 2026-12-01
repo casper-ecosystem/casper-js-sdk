@@ -11,6 +11,7 @@ import {
   faultJson,
   stepJson
 } from '../data/sse';
+import { expectTimestampRejected, ZLESS_TIMESTAMP } from '../timestamp';
 
 // Stringified, like the SSE `data:` line `SseClient` hands to `RawEvent`.
 const raw = (eventType: string, payload: unknown): RawEvent =>
@@ -153,6 +154,41 @@ describe('RawEvent — typed event parsing', () => {
 });
 
 describe('RawEvent — malformed payloads', () => {
+  it.each([
+    [
+      'BlockAdded',
+      () => {
+        const json = structuredClone(blockAddedJson);
+        json.BlockAdded.block.Version2.header.timestamp = ZLESS_TIMESTAMP;
+        return raw(
+          EventName.BlockAddedEventType,
+          json
+        ).parseAsBlockAddedEvent();
+      }
+    ],
+    [
+      'Fault',
+      () => {
+        const json = structuredClone(faultJson);
+        json.Fault.timestamp = ZLESS_TIMESTAMP;
+        return raw(EventName.FaultEventType, json).parseAsFaultEvent();
+      }
+    ],
+    [
+      'TransactionProcessed',
+      () => {
+        const json = structuredClone(transactionProcessedJson);
+        json.TransactionProcessed.timestamp = ZLESS_TIMESTAMP;
+        return raw(
+          EventName.TransactionProcessedEventType,
+          json
+        ).parseAsTransactionProcessedEvent();
+      }
+    ]
+  ])('%s: a Z-less timestamp is rejected', (_, parse) => {
+    expectTimestampRejected(parse);
+  });
+
   it('BlockAdded: an unrelated shape throws a descriptive error', () => {
     expect(() =>
       raw(EventName.BlockAddedEventType, {
