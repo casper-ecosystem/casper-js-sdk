@@ -1,9 +1,6 @@
-import * as Crypto from 'crypto';
 import { expect } from 'vitest';
 
 import { KeyAlgorithm, PrivateKey, PublicKey } from '../../../types';
-
-const isBrowser = typeof window !== 'undefined';
 
 const ED = KeyAlgorithm.ED25519;
 const SECP = KeyAlgorithm.SECP256K1;
@@ -18,6 +15,18 @@ const wrap = (label: string, base64: string) =>
   `-----BEGIN ${label}-----\n${base64}\n-----END ${label}-----\n`;
 const seedOf = (k: PrivateKey) => k.toBytes();
 const pubOf = (k: PrivateKey) => k.publicKey.bytes().slice(1);
+
+// Written by Node's crypto.generateKeyPairSync; the expected keys come from Node's SPKI export.
+const NODE_ED25519_PKCS8 =
+  '-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEILoyI6KhYjMSSRTvljfk8Z7678yChFs3nGkvsOtZebu7\n-----END PRIVATE KEY-----\n';
+const NODE_ED25519_PUB =
+  '0112d6aed01d6978ec6ab38bac10b437b0d83ed028603f0c3ff0eed9e8e55e3236';
+const NODE_SECP256K1_SEC1 =
+  '-----BEGIN EC PRIVATE KEY-----\nMHQCAQEEIKarge7rZitxx76/M2S1o7RAoFwsXaNaZI0kab48OoK9oAcGBSuBBAAK\noUQDQgAE20wgIZrN+9/Vzf24yjeslhb0vR44IhSDmg17JPXebwo0uGTmAoF6EykX\n/TtOAU9AKr7KIhCK39kpMyUKjR+7wg==\n-----END EC PRIVATE KEY-----\n';
+const NODE_SECP256K1_PUB =
+  '0202db4c20219acdfbdfd5cdfdb8ca37ac9616f4bd1e382214839a0d7b24f5de6f0a';
+const NODE_SECP256K1_PKCS8 =
+  '-----BEGIN PRIVATE KEY-----\nMIGEAgEAMBAGByqGSM49AgEGBSuBBAAKBG0wawIBAQQgCeeBGAsm1ldDfDKJLSox\nF4mOYcTpmJFPysX5OiKgDKihRANCAAR5y1jlOkOOKCw8Ncol/ykagEx5Fp6bfsAA\nlR2zY60oOWwD61kzzyJMN6Wd5vR47F9nJqHk9QbxzvS8UJVZciup\n-----END PRIVATE KEY-----\n';
 
 const UNCOMPRESSED_SPKI =
   'MFYwEAYHKoZIzj0CAQYFK4EEAAoDQgAEj1fgdbpNbt06EY/8C+wbBXq6VvG+vCVDNl74LvVAmXfpdzCWFKbdrnIlX3EFDxkd9qpk35F/kLcqV3rDn/u3dg==';
@@ -80,12 +89,9 @@ describe('legacy key forms', () => {
     expect(PublicKey.fromPem(b64(both), ED).toHex()).toBe(k.publicKey.toHex());
   });
 
-  it.skipIf(isBrowser)('imports a Node Ed25519 PKCS#8 key', () => {
-    const { privateKey, publicKey } = Crypto.generateKeyPairSync('ed25519');
-    const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
-    const spki = publicKey.export({ type: 'spki', format: 'der' });
-    expect(PrivateKey.fromPem(pem, ED).publicKey.toHex()).toBe(
-      '01' + spki.subarray(12).toString('hex')
+  it('imports a Node Ed25519 PKCS#8 key', () => {
+    expect(PrivateKey.fromPem(NODE_ED25519_PKCS8, ED).publicKey.toHex()).toBe(
+      NODE_ED25519_PUB
     );
   });
 
@@ -106,19 +112,9 @@ describe('legacy key forms', () => {
     );
   });
 
-  it.skipIf(isBrowser)('imports a Node secp256k1 SEC1 key', () => {
-    const { privateKey, publicKey } = Crypto.generateKeyPairSync('ec', {
-      namedCurve: 'secp256k1'
-    });
-    const pem = privateKey.export({ type: 'sec1', format: 'pem' }) as string;
-    const spki = publicKey.export({ type: 'spki', format: 'der' });
-    const uncompressed = spki.subarray(spki.length - 65);
-    const compressed = Buffer.concat([
-      Buffer.from([uncompressed[64] % 2 === 0 ? 2 : 3]),
-      uncompressed.subarray(1, 33)
-    ]);
-    expect(PrivateKey.fromPem(pem, SECP).publicKey.toHex()).toBe(
-      '02' + compressed.toString('hex')
+  it('imports a Node secp256k1 SEC1 key', () => {
+    expect(PrivateKey.fromPem(NODE_SECP256K1_SEC1, SECP).publicKey.toHex()).toBe(
+      NODE_SECP256K1_PUB
     );
   });
 
@@ -177,12 +173,8 @@ describe('rejected bodies', () => {
     ).toThrow('Not an Ed25519 public key');
   });
 
-  it.skipIf(isBrowser)('rejects secp PKCS#8 as Ed25519 private', () => {
-    const { privateKey } = Crypto.generateKeyPairSync('ec', {
-      namedCurve: 'secp256k1'
-    });
-    const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
-    expect(() => PrivateKey.fromPem(pem, ED)).toThrow(
+  it('rejects secp PKCS#8 as Ed25519 private', () => {
+    expect(() => PrivateKey.fromPem(NODE_SECP256K1_PKCS8, ED)).toThrow(
       'Not an Ed25519 private key'
     );
   });
