@@ -152,6 +152,9 @@ export class CalltableSerialization {
     if (fields.length > 0 && fields[fields.length - 1].offset > payloadSize) {
       throw new Error('Invalid calltable: offset exceeds payload size');
     }
+    if (fields.length === 0 && payloadSize !== 0) {
+      throw new Error('Invalid calltable: payload without fields');
+    }
     if (offset + payloadSize !== bytes.length) {
       throw new Error('Invalid calltable: payload size does not match input');
     }

@@ -40,6 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Package invocation target `version: 0` and `protocolVersionMajor: 0` serialized as absent
 - `TransactionInvocationTarget.fromBytes()` threw on a package target without a version
 - `TransactionScheduling.fromJSON()` dropped the `FutureTimestamp` value
+- `TransactionScheduling.fromJSON()` accepted a null or non-integer `FutureEra` and a non-ISO or out-of-calendar `FutureTimestamp`
 - `InitiatorAddr.fromJSON()` accepted `{}` and lowercase keys
 - `CalltableSerialization.fromBytes()` accepted non-canonical layouts
 - `TransactionV1.fromJSON()` hid the underlying parse error

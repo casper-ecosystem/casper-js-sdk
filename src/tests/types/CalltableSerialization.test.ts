@@ -115,6 +115,14 @@ describe('CalltableSerialization', () => {
       ).not.to.throw();
     });
 
+    it('throws on a payload with no fields', () => {
+      expect(() =>
+        CalltableSerialization.fromBytes(
+          Uint8Array.from([0, 0, 0, 0, 1, 0, 0, 0, 42])
+        )
+      ).to.throw(Error);
+    });
+
     it('throws on a trailing byte', () => {
       expect(() =>
         CalltableSerialization.fromBytes(

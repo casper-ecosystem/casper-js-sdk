@@ -42,14 +42,33 @@ describe('TransactionScheduling', () => {
     );
   });
 
-  it.each([[null], [123], ['garbage'], [{}]])(
-    'rejects FutureTimestamp %j',
-    value => {
-      expect(() =>
-        TransactionScheduling.fromJSON({ FutureTimestamp: value })
-      ).toThrow(/FutureTimestamp must be an ISO 8601 string/);
-    }
-  );
+  it('rejects a null FutureEra', () => {
+    expect(() => TransactionScheduling.fromJSON({ FutureEra: null })).toThrow(
+      /exactly one variant/
+    );
+  });
+
+  it.each([['5'], [-1], [1.5], [2 ** 53]])('rejects FutureEra %j', value => {
+    expect(() => TransactionScheduling.fromJSON({ FutureEra: value })).toThrow(
+      /FutureEra must be a non-negative safe integer/
+    );
+  });
+
+  it.each([
+    [null],
+    [123],
+    ['garbage'],
+    [{}],
+    ['1'],
+    ['2026-02-30T00:00:00.000Z'],
+    ['2026-01-01'],
+    ['2026-01-01T00:00:00.000+01:00'],
+    ['Thu, 01 Jan 2026 00:00:00 GMT']
+  ])('rejects FutureTimestamp %j', value => {
+    expect(() =>
+      TransactionScheduling.fromJSON({ FutureTimestamp: value })
+    ).toThrow(/FutureTimestamp must be an ISO 8601 string/);
+  });
 
   it('toBytes throws when two are set in code', () => {
     const s = new TransactionScheduling({}, new FutureEraScheduling(1));
