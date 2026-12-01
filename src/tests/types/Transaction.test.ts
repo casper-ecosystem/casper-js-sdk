@@ -310,6 +310,23 @@ describe('TransactionEntryPoint', () => {
     expect(ep.type).toBe(TransactionEntryPointEnum.Custom);
     expect(ep.customEntryPoint).toBe('é');
   });
+
+  it('rejects trailing bytes after a custom entry point', () => {
+    const hexBytes =
+      '02000000' + // field count
+      '0000' +
+      '00000000' + // field 0 at offset 0
+      '0100' +
+      '01000000' + // field 1 at offset 1
+      '08000000' + // payload size
+      '01' + // tag
+      '02000000c3a9ff'; // 'é' plus one stray byte
+    expect(() =>
+      TransactionEntryPoint.fromBytes(Buffer.from(hexBytes, 'hex'))
+    ).toThrow(
+      'TransactionEntryPoint.fromBytes: 1 trailing byte(s) after custom entry point'
+    );
+  });
 });
 
 const v1 = () => structuredClone(txWithKeys) as any;

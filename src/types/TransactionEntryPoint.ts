@@ -285,8 +285,13 @@ export class TransactionEntryPoint {
         throw new Error('Missing custom entry point bytes for Custom type');
       }
 
-      const customEntryPoint =
-        CLValueString.fromBytes(customBytes).result.toString();
+      const { result, bytes: rest } = CLValueString.fromBytes(customBytes);
+      if (rest.length > 0) {
+        throw new Error(
+          `TransactionEntryPoint.fromBytes: ${rest.length} trailing byte(s) after custom entry point`
+        );
+      }
+      const customEntryPoint = result.toString();
 
       return new TransactionEntryPoint(type, customEntryPoint);
     }
