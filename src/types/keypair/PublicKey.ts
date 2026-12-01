@@ -44,13 +44,50 @@ const PUBLIC_KEY_SIZE: Record<KeyAlgorithm, number> = {
   [KeyAlgorithm.SECP256K1]: 33
 };
 
+/**
+ * `checkPoint` is false only for node data (JSON and CLValue bytes): the point decode
+ * dominates parsing of large RPC responses, and one bad key would fail the whole response.
+ * An off-curve key from node data then fails at `verifySignature`.
+ */
 function innerFromBytes(
   alg: KeyAlgorithm,
-  data: Uint8Array
+  data: Uint8Array,
+  checkPoint: boolean
 ): PublicKeyInternal {
-  return alg === KeyAlgorithm.ED25519
-    ? Ed25519PublicKey.fromBytes(data)
-    : Secp256k1PublicKey.fromBytes(data);
+  if (alg === KeyAlgorithm.ED25519) {
+    return checkPoint
+      ? Ed25519PublicKey.fromBytes(data)
+      : Ed25519PublicKey.fromBytesUnchecked(data);
+  }
+  return checkPoint
+    ? Secp256k1PublicKey.fromBytes(data)
+    : Secp256k1PublicKey.fromBytesUnchecked(data);
+}
+
+function decodePublicKeyHex(publicKeyHex: string): Uint8Array {
+  if (publicKeyHex.length < 2) {
+    throw new Error('Public key error: too short');
+  }
+  if (!isValidPublicKey(publicKeyHex)) {
+    throw new Error('Invalid public key');
+  }
+  return Conversions.decodeBase16(publicKeyHex);
+}
+
+function fromTaggedBytes(bytes: Uint8Array, checkPoint: boolean): PublicKey {
+  const alg = toKeyAlgorithm(bytes[0]);
+  if (alg === undefined) {
+    throw ErrInvalidPublicKeyAlgo;
+  }
+
+  const size = PUBLIC_KEY_SIZE[alg];
+  if (bytes.length !== size + 1) {
+    throw new Error(
+      `Invalid public key length: expected ${size} bytes, got ${bytes.length - 1}`
+    );
+  }
+
+  return new PublicKey(alg, innerFromBytes(alg, bytes.subarray(1), checkPoint));
 }
 
 const SMALL_BYTES_COUNT = 75;
@@ -169,24 +206,15 @@ export class PublicKey {
   }
 
   /**
-   * Creates a PublicKey instance from a JSON string.
+   * Creates a PublicKey instance from a JSON string, as read from node data.
+   * Checks the tag and length but not the curve point; use `fromHex` for user input.
    * @param json - The JSON string.
    * @returns A new PublicKey instance.
+   * @throws Error if the string is not a tagged key of the right length.
    */
   static fromJSON(json: string): PublicKey {
-    return PublicKey.fromHex(json);
+    return fromTaggedBytes(decodePublicKeyHex(json), false);
   }
-
-  /**
-   * Creates a PublicKey instance from a hexadecimal string.
-   * @param source - The hexadecimal string.
-   * @returns A new PublicKey instance.
-   */
-  // static fromHex(source: string): PublicKey {
-  //   const publicKeyHexBytes = Conversions.decodeBase16(source);
-  //
-  //   return PublicKey.fromBuffer(publicKeyHexBytes);
-  // }
 
   /**
    * Tries to decode PublicKey from its hex-representation.
@@ -195,19 +223,13 @@ export class PublicKey {
    * @param checksummed throws an Error if true and given string is not checksummed
    */
   static fromHex(publicKeyHex: string, checksummed = false): PublicKey {
-    if (publicKeyHex.length < 2) {
-      throw new Error('Public key error: too short');
-    }
-
-    if (!/^0(1[0-9a-fA-F]{64}|2[0-9a-fA-F]{66})$/.test(publicKeyHex)) {
-      throw new Error('Invalid public key');
-    }
+    const bytes = decodePublicKeyHex(publicKeyHex);
 
     if (checksummed && !PublicKey.isChecksummed(publicKeyHex)) {
       throw Error('Provided public key is not checksummed.');
     }
 
-    return PublicKey.fromBuffer(Conversions.decodeBase16(publicKeyHex));
+    return fromTaggedBytes(bytes, true);
   }
 
   /**
@@ -215,23 +237,11 @@ export class PublicKey {
    * @param buffer - The ArrayBuffer or `Uint8Array` holding the algorithm byte
    *   followed by the raw key bytes.
    * @returns A new PublicKey instance.
-   * @throws Error if the public key algorithm is invalid.
+   * @throws Error if the algorithm byte is unknown, the length is not exactly the key size,
+   *   or the bytes are not a valid curve point.
    */
   public static fromBuffer(buffer: ArrayBuffer | Uint8Array): PublicKey {
-    const byteArray = new Uint8Array(buffer);
-    const alg = toKeyAlgorithm(byteArray[0]);
-    if (alg === undefined) {
-      throw ErrInvalidPublicKeyAlgo;
-    }
-
-    const size = PUBLIC_KEY_SIZE[alg];
-    if (byteArray.length !== size + 1) {
-      throw new Error(
-        `Invalid public key length: expected ${size} bytes, got ${byteArray.length - 1}`
-      );
-    }
-
-    return new PublicKey(alg, innerFromBytes(alg, byteArray.subarray(1)));
+    return fromTaggedBytes(new Uint8Array(buffer), true);
   }
 
   /**
@@ -322,10 +332,11 @@ export class PublicKey {
   }
 
   /**
-   * Creates a PublicKey instance from a byte array.
+   * Creates a PublicKey instance from CLValue bytes, as read from node data, and returns
+   * the bytes after the key. Checks the tag and length but not the curve point.
    * @param source - The byte array.
    * @returns A new PublicKey instance.
-   * @throws Error if the public key algorithm is invalid.
+   * @throws Error if the algorithm byte is unknown or the input is shorter than the key.
    */
   static fromBytes(source: Uint8Array): IResultWithBytes<PublicKey> {
     const alg = toKeyAlgorithm(source[0]);
@@ -343,7 +354,7 @@ export class PublicKey {
     return {
       result: new PublicKey(
         alg,
-        innerFromBytes(alg, source.subarray(1, size + 1))
+        innerFromBytes(alg, source.subarray(1, size + 1), false)
       ),
       bytes: source.subarray(size + 1)
     };

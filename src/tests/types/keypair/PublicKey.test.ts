@@ -154,6 +154,59 @@ describe('PublicKey', () => {
     });
   });
 
+  describe('node data paths skip the curve-point check', () => {
+    const hexToBytes = (h: string) => Uint8Array.from(Buffer.from(h, 'hex'));
+    const offCurveEd = '01' + 'f'.repeat(64);
+    const offCurveSecp =
+      '0203b9b4cd6085590b68bfccaf7ea1744766e5225928beba99155a1bd79870f7a986';
+    const msg = Uint8Array.from(Buffer.from('message to sign'));
+
+    it.each([offCurveEd, offCurveSecp])('fromJSON accepts %s', hex => {
+      expect(PublicKey.fromJSON(hex).toHex()).toBe(hex);
+    });
+
+    it.each([offCurveEd, offCurveSecp])('fromBytes accepts %s', hex => {
+      expect(PublicKey.fromBytes(hexToBytes(hex)).result.toHex()).toBe(hex);
+    });
+
+    it('CLValue bytes accept an off-curve key of the right length', () => {
+      const v = CLValueParser.fromJSON({
+        cl_type: 'PublicKey',
+        bytes: offCurveEd
+      });
+      expect(v.publicKey!.toHex()).toBe(offCurveEd);
+    });
+
+    it('fromJSON still rejects wrong length and non-hex', () => {
+      expect(() => PublicKey.fromJSON('01abcd')).toThrow('Invalid public key');
+      expect(() => PublicKey.fromJSON('01zz' + 'ab'.repeat(31))).toThrow(
+        'Invalid public key'
+      );
+    });
+
+    it('rejects a secp256k1 key whose prefix byte is not 02 or 03', () => {
+      expect(() => PublicKey.fromJSON('0205' + 'a'.repeat(64))).toThrow(
+        'Invalid secp256k1 public key'
+      );
+      expect(() =>
+        PublicKey.fromBytes(hexToBytes('0204' + 'a'.repeat(64)))
+      ).toThrow('Invalid secp256k1 public key');
+    });
+
+    it.each([offCurveEd, offCurveSecp])(
+      'an off-curve key fails signature verification with invalid signature (%s)',
+      hex => {
+        const key = PublicKey.fromJSON(hex);
+        const sig = new Uint8Array(65);
+        sig[0] = key.cryptoAlg;
+        sig.fill(1, 1);
+        expect(() => key.verifySignature(msg, sig)).toThrow(
+          'invalid signature'
+        );
+      }
+    );
+  });
+
   describe('verifySignature', () => {
     const msg = Uint8Array.from(Buffer.from('message to sign'));
     const algs = [KeyAlgorithm.ED25519, KeyAlgorithm.SECP256K1];

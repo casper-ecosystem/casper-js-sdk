@@ -132,6 +132,40 @@ describe('Deploy', () => {
     );
   });
 
+  it('parses a deploy whose PublicKey arg is not a curve point', () => {
+    const sender = PrivateKey.generate(KeyAlgorithm.ED25519);
+    const recipient = PrivateKey.generate(KeyAlgorithm.ED25519);
+    const session = new ExecutableDeployItem();
+    session.transfer = TransferDeployItem.newTransfer(
+      '1',
+      recipient.publicKey,
+      undefined,
+      1
+    );
+    const offCurve = '01' + 'f'.repeat(64);
+    session.transfer.args.insert(
+      'key',
+      CLValueParser.fromJSON({ cl_type: 'PublicKey', bytes: offCurve })
+    );
+    const header = new DeployHeader(
+      'test-network',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      sender.publicKey,
+      undefined
+    );
+    const deploy = Deploy.makeDeploy(
+      header,
+      ExecutableDeployItem.standardPayment('100000000'),
+      session
+    );
+    const parsed = Deploy.fromJSON(Deploy.toJSON(deploy));
+    const arg = parsed.session.transfer!.args.getByName('key');
+    expect(arg!.publicKey!.toHex()).toBe(offCurve);
+  });
+
   it('Should convert ms to humanized string', function () {
     const strTtl30m = humanizerTTL(1800000);
     const strTtl45m = humanizerTTL(2700000);

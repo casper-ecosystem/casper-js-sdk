@@ -81,19 +81,28 @@ export class PublicKey {
    * @throws Error if the public key size is incorrect or if the key is invalid.
    */
   static fromBytes(data: Uint8Array): PublicKey {
+    const key = PublicKey.fromBytesUnchecked(data);
+    try {
+      secp256k1.Point.fromHex(key.key);
+    } catch (error) {
+      throw new Error('Invalid secp256k1 public key', { cause: error });
+    }
+    return key;
+  }
+
+  /**
+   * Like `fromBytes` but without the curve-point decode, for keys read from node data.
+   * @throws Error if the size is incorrect or the prefix byte is not 0x02 or 0x03.
+   */
+  static fromBytesUnchecked(data: Uint8Array): PublicKey {
     if (data.length !== PublicKeySize) {
       throw new Error(
         `Invalid public key length: expected ${PublicKeySize} bytes, got ${data.length}`
       );
     }
-
-    let key: Uint8Array;
-    try {
-      key = secp256k1.Point.fromHex(data).toRawBytes(true);
-    } catch (error) {
-      throw new Error('Invalid secp256k1 public key', { cause: error });
+    if (data[0] !== 0x02 && data[0] !== 0x03) {
+      throw new Error('Invalid secp256k1 public key');
     }
-
-    return new PublicKey(key);
+    return new PublicKey(Uint8Array.from(data));
   }
 }

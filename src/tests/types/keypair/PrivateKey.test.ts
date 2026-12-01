@@ -138,11 +138,21 @@ cs0BmUY0rz+KBwlNMWYL9fR/hoFl8Q==
       async alg => {
         const { inspect } = await import('util');
         const k = PrivateKey.generate(alg);
-        const seed = k.toBytes();
         const out = inspect(k, { depth: 10, showHidden: true });
 
-        expect(out).toContain(k.publicKey.toHex());
-        expect(out).not.toContain(Array.from(seed.slice(0, 4)).join(', '));
+        expect(out).toBe(
+          `PrivateKey { alg: ${alg}, pub: '${k.publicKey.toHex()}' }`
+        );
+      }
+    );
+
+    it.each(algs)(
+      'the inner key holds no enumerable key bytes (alg %i)',
+      alg => {
+        const k = PrivateKey.generate(alg);
+
+        expect(JSON.stringify((k as any).priv)).toBe('{}');
+        expect(JSON.stringify({ ...k })).not.toContain('"0":');
       }
     );
 

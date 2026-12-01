@@ -131,6 +131,25 @@ describe('legacy key forms', () => {
       ).publicKey.toHex()
     ).toBe(s.publicKey.toHex());
   });
+
+  it('imports Ed25519 PKCS#8 with NULL algorithm parameters', () => {
+    const prefix = Buffer.from('3030020100300706032b6570050004220420', 'hex');
+    const der = Buffer.concat([prefix, seedOf(k)]);
+    expectSameEd(PrivateKey.fromPem(wrap('PRIVATE KEY', b64(der)), ED));
+  });
+
+  it('imports a bare Ed25519 CurvePrivateKey OCTET STRING', () => {
+    const der = Buffer.concat([Buffer.from([0x04, 0x20]), seedOf(k)]);
+    expectSameEd(PrivateKey.fromPem(b64(der), ED));
+  });
+
+  it('imports Ed25519 SPKI with NULL algorithm parameters', () => {
+    const prefix = Buffer.from('302c300706032b65700500032100', 'hex');
+    const der = Buffer.concat([prefix, pubOf(k)]);
+    expect(PublicKey.fromPem(wrap('PUBLIC KEY', b64(der)), ED).toHex()).toBe(
+      k.publicKey.toHex()
+    );
+  });
 });
 
 describe('rejected bodies', () => {
@@ -209,6 +228,17 @@ describe('rejected bodies', () => {
     der[11] = 0x6e;
     expect(() => PrivateKey.fromPem(wrap('PRIVATE KEY', b64(der)), ED)).toThrow(
       'Not an Ed25519 private key'
+    );
+  });
+
+  it('rejects an X25519 SPKI as an Ed25519 public key', () => {
+    const der = Buffer.from(
+      body(PrivateKey.generate(ED).publicKey.toPem()),
+      'base64'
+    );
+    der[8] = 0x6e;
+    expect(() => PublicKey.fromPem(wrap('PUBLIC KEY', b64(der)), ED)).toThrow(
+      'Not an Ed25519 public key'
     );
   });
 

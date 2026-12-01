@@ -2,8 +2,9 @@ import * as ed25519 from '@noble/ed25519';
 import { Conversions } from '../../Conversions';
 import { equalBytes } from '@noble/curves/utils';
 import {
-  ED25519_PKCS8_PREFIX,
+  ED25519_SPKI_NULL_PARAMS_PREFIX,
   ED25519_SPKI_PREFIX,
+  startsWithDerPrefix,
   readPemBody
 } from '../utils';
 
@@ -66,9 +67,13 @@ export class PublicKey {
           return PublicKey.fromBytes(der.subarray(12));
         }
         break;
+      case 46:
+        if (equalBytes(der.subarray(0, 14), ED25519_SPKI_NULL_PARAMS_PREFIX)) {
+          return PublicKey.fromBytes(der.subarray(14));
+        }
+        break;
       case 32:
-        if (equalBytes(der.subarray(0, 16), ED25519_PKCS8_PREFIX)) break;
-        if (equalBytes(der.subarray(0, 12), ED25519_SPKI_PREFIX)) break;
+        if (startsWithDerPrefix(der)) break;
         return PublicKey.fromBytes(der);
       case 64:
         if (
@@ -96,7 +101,12 @@ export class PublicKey {
    */
   verifySignature(message: Uint8Array, signature: Uint8Array): boolean {
     if (signature.length !== 64) return false;
-    return ed25519.sync.verify(signature, message, this.key);
+    try {
+      return ed25519.sync.verify(signature, message, this.key);
+    } catch {
+      // A non-canonical signature, or a key from node data that is not a curve point.
+      return false;
+    }
   }
 
   /**
@@ -107,15 +117,24 @@ export class PublicKey {
    * @throws Error if the length is not `PublicKeySize` or the bytes are not a curve point.
    */
   static fromBytes(data: Uint8Array): PublicKey {
+    const key = PublicKey.fromBytesUnchecked(data);
+    try {
+      ed25519.Point.fromHex(key.key);
+    } catch (error) {
+      throw new Error('Invalid Ed25519 public key', { cause: error });
+    }
+    return key;
+  }
+
+  /**
+   * Like `fromBytes` but without the curve-point decode, for keys read from node data.
+   * @throws Error if the length is not `PublicKeySize`.
+   */
+  static fromBytesUnchecked(data: Uint8Array): PublicKey {
     if (data.length !== PublicKeySize) {
       throw new Error(
         `Invalid public key length: expected ${PublicKeySize} bytes, got ${data.length}`
       );
-    }
-    try {
-      ed25519.Point.fromHex(data);
-    } catch (error) {
-      throw new Error('Invalid Ed25519 public key', { cause: error });
     }
     return new PublicKey(Uint8Array.from(data));
   }

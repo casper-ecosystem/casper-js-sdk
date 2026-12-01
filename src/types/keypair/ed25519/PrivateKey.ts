@@ -4,8 +4,10 @@ import { sha512 } from '@noble/hashes/sha2';
 import { Conversions } from '../../Conversions';
 import { equalBytes } from '@noble/curves/utils';
 import {
+  ED25519_CURVE_PRIVATE_KEY_PREFIX,
+  ED25519_PKCS8_NULL_PARAMS_PREFIX,
   ED25519_PKCS8_PREFIX,
-  ED25519_SPKI_PREFIX,
+  startsWithDerPrefix,
   readPemBody
 } from '../utils';
 
@@ -126,9 +128,18 @@ export class PrivateKey implements PrivateKeyInternal {
           return new PrivateKey(der.slice(16));
         }
         break;
+      case 50:
+        if (equalBytes(der.subarray(0, 18), ED25519_PKCS8_NULL_PARAMS_PREFIX)) {
+          return new PrivateKey(der.slice(18));
+        }
+        break;
+      case 34:
+        if (equalBytes(der.subarray(0, 2), ED25519_CURVE_PRIVATE_KEY_PREFIX)) {
+          return new PrivateKey(der.slice(2));
+        }
+        break;
       case 32:
-        if (equalBytes(der.subarray(0, 16), ED25519_PKCS8_PREFIX)) break;
-        if (equalBytes(der.subarray(0, 12), ED25519_SPKI_PREFIX)) break;
+        if (startsWithDerPrefix(der)) break;
         return new PrivateKey(der.slice());
       case 64: {
         const seed = der.slice(0, 32);
