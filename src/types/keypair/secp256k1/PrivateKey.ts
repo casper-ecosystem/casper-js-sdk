@@ -3,7 +3,7 @@ import { sha256 } from '@noble/hashes/sha2';
 import { hmac } from '@noble/hashes/hmac';
 import { PrivateKeyInternal } from '../PrivateKey';
 import { Conversions } from '../../Conversions';
-import { readBase64WithPEM } from '../utils';
+import { readPemBody } from '../utils';
 import { encodePrivate } from './encoders';
 
 secp256k1.utils.hmacSha256Sync = (k, ...m) =>
@@ -118,7 +118,7 @@ export class PrivateKey implements PrivateKeyInternal {
    * @throws Error if the content cannot be properly parsed.
    */
   static fromPem(content: string): PrivateKey {
-    const privateKeyBytes = readBase64WithPEM(content);
+    const privateKeyBytes = readPemBody(content, 'EC PRIVATE KEY');
 
     const rawKeyHex = encodePrivate(Buffer.from(privateKeyBytes), 'der', 'raw');
 

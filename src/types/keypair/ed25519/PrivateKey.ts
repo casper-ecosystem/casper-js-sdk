@@ -2,11 +2,14 @@ import * as ed25519 from '@noble/ed25519';
 import { PrivateKeyInternal } from '../PrivateKey';
 import { sha512 } from '@noble/hashes/sha2';
 import { Conversions } from '../../Conversions';
-import { parseKey, readBase64WithPEM } from '../utils';
+import { readPemBody } from '../utils';
 
 ed25519.utils.sha512Sync = (...m) => sha512(ed25519.utils.concatBytes(...m));
 
 const ED25519_PEM_SECRET_KEY_TAG = 'PRIVATE KEY';
+const PKCS8_PREFIX = Uint8Array.from([
+  48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32
+]);
 
 /**
  * Represents an Ed25519 private key, supporting key generation, signing, and PEM encoding.
@@ -93,11 +96,8 @@ export class PrivateKey implements PrivateKeyInternal {
    * @returns A PEM-encoded string of the private key.
    */
   toPem(): string {
-    const derPrefix = Buffer.from([
-      48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32
-    ]);
     const encoded = Conversions.encodeBase64(
-      Buffer.concat([derPrefix, Buffer.from(this.key)])
+      Buffer.concat([PKCS8_PREFIX, Buffer.from(this.key)])
     );
 
     return (
@@ -115,10 +115,28 @@ export class PrivateKey implements PrivateKeyInternal {
    * @throws Error if the content cannot be properly parsed.
    */
   static fromPem(content: string): PrivateKey {
-    const privateKeyBytes = readBase64WithPEM(content);
+    const der = readPemBody(content, ED25519_PEM_SECRET_KEY_TAG);
 
-    return new PrivateKey(
-      new Uint8Array(Buffer.from(parseKey(privateKeyBytes, 0, 32)))
-    );
+    switch (der.length) {
+      case 48:
+        if (Buffer.from(der.subarray(0, 16)).equals(PKCS8_PREFIX)) {
+          return new PrivateKey(der.slice(16));
+        }
+        break;
+      case 32:
+        return new PrivateKey(der.slice());
+      case 64: {
+        const seed = der.slice(0, 32);
+        if (
+          Buffer.from(ed25519.sync.getPublicKey(seed)).equals(der.subarray(32))
+        ) {
+          return new PrivateKey(seed);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+    throw new Error('Not an Ed25519 private key');
   }
 }

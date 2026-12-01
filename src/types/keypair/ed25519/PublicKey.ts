@@ -1,10 +1,13 @@
 import * as ed25519 from '@noble/ed25519';
 import { Conversions } from '../../Conversions';
-import { parseKey, readBase64WithPEM } from '../utils';
+import { readPemBody } from '../utils';
 
 /** Expected size of an Ed25519 public key in bytes. */
 const PublicKeySize = 32;
 const ED25519_PEM_PUBLIC_KEY_TAG = 'PUBLIC KEY';
+const SPKI_PREFIX = Uint8Array.from([
+  48, 42, 48, 5, 6, 3, 43, 101, 112, 3, 33, 0
+]);
 
 /**
  * Represents an Ed25519 public key, supporting signature verification
@@ -35,11 +38,8 @@ export class PublicKey {
    * @returns A PEM compliant string containing this instance's public key
    */
   public toPem(): string {
-    const derPrefix = Buffer.from([
-      48, 42, 48, 5, 6, 3, 43, 101, 112, 3, 33, 0
-    ]);
     const encoded = Conversions.encodeBase64(
-      Buffer.concat([derPrefix, Buffer.from(this.key)])
+      Buffer.concat([SPKI_PREFIX, Buffer.from(this.key)])
     );
 
     return (
@@ -56,11 +56,29 @@ export class PublicKey {
    * @throws Error if the content cannot be properly parsed.
    */
   static fromPem(content: string): PublicKey {
-    const publicKeyBytes = readBase64WithPEM(content);
+    const der = readPemBody(content, ED25519_PEM_PUBLIC_KEY_TAG);
 
-    return new PublicKey(
-      new Uint8Array(Buffer.from(parseKey(publicKeyBytes, 32, 64)))
-    );
+    switch (der.length) {
+      case 44:
+        if (Buffer.from(der.subarray(0, 12)).equals(SPKI_PREFIX)) {
+          return PublicKey.fromBytes(der.subarray(12));
+        }
+        break;
+      case 32:
+        return PublicKey.fromBytes(der);
+      case 64:
+        if (
+          Buffer.from(ed25519.sync.getPublicKey(der.subarray(0, 32))).equals(
+            der.subarray(32)
+          )
+        ) {
+          return PublicKey.fromBytes(der.subarray(32));
+        }
+        break;
+      default:
+        break;
+    }
+    throw new Error('Not an Ed25519 public key');
   }
 
   /**

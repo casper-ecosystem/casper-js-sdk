@@ -1,60 +1,17 @@
 import { Conversions } from '../Conversions';
 
 /**
- * Reads in a base64 private key, ignoring the header: `-----BEGIN PUBLIC KEY-----`
- * and footer: `-----END PUBLIC KEY-----`
- * @param {string} content A .pem private key string with a header and footer
- * @returns A base64 private key as a `Uint8Array`
- * @remarks
- * If the provided base64 `content` string does not include a header/footer,
- * it will pass through this function unaffected
- * @example
- * Example PEM:
- *
- * ```
- * -----BEGIN PUBLIC KEY-----\r\n
- * MFYwEAYHKoZIzj0CAQYFK4EEAAoDQgAEj1fgdbpNbt06EY/8C+wbBXq6VvG+vCVD\r\n
- * Nl74LvVAmXfpdzCWFKbdrnIlX3EFDxkd9qpk35F/kLcqV3rDn/u3dg==\r\n
- * -----END PUBLIC KEY-----\r\n
- * ```
+ * Body of the PEM block labelled `label` if there is one; otherwise every non-`---` line,
+ * joined and base64-decoded, which is how headerless legacy key files are read.
  */
-export function readBase64WithPEM(content: string): Uint8Array {
-  const base64 = content
-    // there are two kinks of line-endings, CRLF(\r\n) and LF(\n)
-    // we need handle both
-    .split(/\r?\n/)
-    .filter(x => !x.startsWith('---'))
-    .join('')
-    // remove the line-endings in the end of content
-    .trim();
-  return Conversions.decodeBase64(base64);
+export function readPemBody(content: string, label: string): Uint8Array {
+  const lines = content.split(/\r?\n/).map(line => line.trim());
+  const start = lines.indexOf(`-----BEGIN ${label}-----`);
+  const stop =
+    start === -1 ? -1 : lines.indexOf(`-----END ${label}-----`, start + 1);
+  const bodyLines =
+    stop === -1
+      ? lines.filter(line => !line.startsWith('---'))
+      : lines.slice(start + 1, stop);
+  return Conversions.decodeBase64(bodyLines.join(''));
 }
-
-/**
- * Parses and validates a key in a certain range "from" to "to"
- * @param {Uint8Array} bytes The key to be parsed and validated
- * @param {number} from The starting index from which to parse the key
- * @param {number} to The ending index from which to parse the key
- * @returns The parsed key
- * @throws `Error` if the key is of an unexpected length
- */
-export const parseKey = (
-  bytes: Uint8Array,
-  from: number,
-  to: number
-): Uint8Array => {
-  const len = bytes.length;
-
-  const key =
-    len === 32
-      ? bytes
-      : len === 64
-        ? Buffer.from(bytes).subarray(from, to)
-        : len > 32 && len < 64
-          ? Buffer.from(bytes).subarray(len % 32)
-          : null;
-  if (key == null || key.length !== 32) {
-    throw Error(`Unexpected key length: ${len}`);
-  }
-  return key;
-};

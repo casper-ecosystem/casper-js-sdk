@@ -1,7 +1,7 @@
 import * as secp256k1 from '@noble/secp256k1';
 import { sha256 } from '@noble/hashes/sha2';
 import { Conversions } from '../../Conversions';
-import { readBase64WithPEM } from '../utils';
+import { readPemBody } from '../utils';
 import { encodePublic } from './encoders';
 
 /** The expected size of a secp256k1 public key in bytes. */
@@ -75,11 +75,16 @@ export class PublicKey {
    * @throws Error if the content cannot be properly parsed.
    */
   static fromPem(content: string): PublicKey {
-    const publicKeyBytes = readBase64WithPEM(content);
+    const der = readPemBody(content, 'PUBLIC KEY');
+    const rawHex = encodePublic(Buffer.from(der), 'der', 'raw');
 
-    const rawKeyHex = encodePublic(Buffer.from(publicKeyBytes), 'der', 'raw');
-
-    return new PublicKey(new Uint8Array(Buffer.from(rawKeyHex, 'hex')));
+    let compressed: Uint8Array;
+    try {
+      compressed = secp256k1.Point.fromHex(rawHex).toRawBytes(true);
+    } catch (error) {
+      throw new Error('Invalid secp256k1 public key', { cause: error });
+    }
+    return PublicKey.fromBytes(compressed);
   }
 
   /**
