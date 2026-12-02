@@ -209,7 +209,10 @@ describe('HttpHandler', () => {
         expect((err as Error).message).to.include(
           ErrProcessHttpRequest.message
         );
-        expect((err as Error).cause).to.equal(underlying);
+        const cause = (err as Error).cause as Error;
+        expect(cause).to.not.equal(underlying);
+        expect(cause.name).to.equal(underlying.name);
+        expect(cause.message).to.equal(underlying.message);
       }
     });
   });
@@ -418,6 +421,183 @@ describe('HttpHandler', () => {
           expect(() => handler[setter](bad)).to.throw(RangeError);
         }
         expect(() => handler[setter](1)).to.not.throw();
+      });
+    }
+  });
+  describe('redirect policy', () => {
+    const clients = ['fetch', 'axios'] as const;
+    const rpcUrl = 'https://n.example/rpc';
+    const redirect = (status: number, location?: string) =>
+      new Response(null, {
+        status,
+        headers: location ? { location } : {}
+      });
+    const ok = () =>
+      new Response(JSON.stringify(mockRpcResponse), { status: 200 });
+
+    const answer = (...responses: Array<() => Response>) => {
+      let i = 0;
+      fetchStub.callsFake(async () =>
+        responses[Math.min(i++, responses.length - 1)]()
+      );
+    };
+
+    const inspect = async (n: number) => {
+      const [input, init] = fetchStub.getCall(n).args;
+      const req = input instanceof Request ? input : undefined;
+      const headers = new Headers(init?.headers ?? req?.headers);
+      return {
+        url: String(req?.url ?? input),
+        method: String(init?.method ?? req?.method),
+        headers,
+        body: req ? await req.clone().text() : String(init?.body)
+      };
+    };
+
+    for (const client of clients) {
+      describe(client, () => {
+        const make = (
+          headers: Record<string, string> = { 'X-Api-Key': 'K' }
+        ) => {
+          const handler = new HttpHandler(rpcUrl, client);
+          handler.setCustomHeaders(headers);
+          return handler;
+        };
+
+        const rejection = async (handler: HttpHandler) => {
+          try {
+            await handler.processCall(mockRequest);
+          } catch (err) {
+            return err as Error;
+          }
+          return expect.fail('expected the call to reject');
+        };
+
+        it('leaves redirects to the platform without custom headers', async () => {
+          answer(ok);
+          const handler = new HttpHandler(rpcUrl, client);
+          await handler.processCall(mockRequest);
+
+          expect(fetchStub.callCount).to.equal(1);
+          const init = fetchStub.getCall(0).args[1];
+          const req = fetchStub.getCall(0).args[0];
+          const mode =
+            init?.redirect ??
+            (req instanceof Request ? req.redirect : undefined);
+          expect([undefined, 'follow']).to.include(mode);
+        });
+
+        it('keeps custom headers on a same-origin 307', async () => {
+          answer(() => redirect(307, 'https://n.example/rpc2'), ok);
+          const result = await make().processCall(mockRequest);
+
+          expect(result).to.deep.equal(mockRpcResponse);
+          expect(fetchStub.callCount).to.equal(2);
+          const first = await inspect(0);
+          const second = await inspect(1);
+          expect(second.url).to.equal('https://n.example/rpc2');
+          expect(second.method).to.equal('POST');
+          expect(second.body).to.equal(first.body);
+          expect(second.headers.get('x-api-key')).to.equal('K');
+        });
+
+        it('drops custom headers on a cross-origin 308', async () => {
+          answer(() => redirect(308, 'https://evil.example/rpc'), ok);
+          await make().processCall(mockRequest);
+
+          expect(fetchStub.callCount).to.equal(2);
+          const first = await inspect(0);
+          const second = await inspect(1);
+          expect(second.url).to.equal('https://evil.example/rpc');
+          expect(second.method).to.equal('POST');
+          expect(second.body).to.equal(first.body);
+          expect(second.headers.has('x-api-key')).to.be.false;
+        });
+
+        it('treats a scheme downgrade as cross-origin', async () => {
+          answer(() => redirect(307, 'http://n.example/rpc'), ok);
+          await make().processCall(mockRequest);
+
+          expect((await inspect(1)).headers.has('x-api-key')).to.be.false;
+        });
+
+        it('resolves a relative Location against the current URL', async () => {
+          answer(() => redirect(307, '/rpc2'), ok);
+          await make().processCall(mockRequest);
+
+          const second = await inspect(1);
+          expect(second.url).to.equal('https://n.example/rpc2');
+          expect(second.headers.get('x-api-key')).to.equal('K');
+        });
+
+        it('rejects after the 5th redirect', async () => {
+          answer(() => redirect(307, '/loop'));
+          const err = await rejection(make());
+
+          expect(err.message).to.include('too many redirects');
+          expect(fetchStub.callCount).to.equal(6);
+        });
+
+        it('rejects 301/302/303 with an HttpError', async () => {
+          for (const status of [301, 302, 303]) {
+            fetchStub.resetHistory();
+            answer(() => redirect(status, 'https://n.example/elsewhere'));
+            const err = await rejection(make());
+
+            expect(HttpError.isHttpError(err)).to.be.true;
+            expect((err as HttpError).statusCode).to.equal(status);
+            expect(fetchStub.callCount).to.equal(1);
+          }
+        });
+
+        it('rejects a 307 without Location', async () => {
+          answer(() => redirect(307));
+          const err = await rejection(make());
+
+          expect(HttpError.isHttpError(err)).to.be.true;
+          expect((err as HttpError).statusCode).to.equal(307);
+        });
+
+        it('rejects an opaque redirect', async () => {
+          answer(() => {
+            const res = new Response(null, { status: 200 });
+            Object.defineProperty(res, 'type', { value: 'opaqueredirect' });
+            Object.defineProperty(res, 'status', { value: 0 });
+            return res;
+          });
+          const err = await rejection(make());
+
+          expect(err.message).to.include('redirect');
+        });
+      });
+    }
+  });
+
+  describe('error redaction', () => {
+    for (const client of ['axios', 'fetch'] as const) {
+      it(`${client}: a network error carries no secrets or request config`, async () => {
+        fetchStub.rejects(new TypeError('fetch failed'));
+        const handler = new HttpHandler('https://n/rpc?apikey=SECRET', client);
+        handler.setCustomHeaders({ Authorization: 'TOKEN' });
+
+        let thrown: Error | undefined;
+        try {
+          await handler.processCall(mockRequest);
+        } catch (err) {
+          thrown = err as Error;
+        }
+        expect(thrown).to.be.instanceOf(Error);
+        expect(thrown!.message).to.match(/^failed to send http request/);
+
+        const texts = [JSON.stringify(thrown), String(thrown), thrown!.message];
+        for (let cause: any = thrown!.cause; cause; cause = cause.cause) {
+          expect(cause).to.not.have.property('config');
+          texts.push(JSON.stringify(cause), String(cause), cause.message);
+        }
+        for (const text of texts) {
+          expect(text).to.not.include('SECRET');
+          expect(text).to.not.include('TOKEN');
+        }
       });
     }
   });

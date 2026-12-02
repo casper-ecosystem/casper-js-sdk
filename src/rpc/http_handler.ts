@@ -44,6 +44,17 @@ const utf8Length = (text: string): number => {
   return bytes;
 };
 
+const MAX_REDIRECTS = 5;
+
+interface Hop {
+  status: number;
+  statusText: string;
+  location?: string | null;
+  opaque: boolean;
+}
+
+class RedirectError extends Error {}
+
 export class HttpHandler implements IHandler {
   private endpoint: string;
   private client: 'axios' | 'fetch';
@@ -112,20 +123,30 @@ export class HttpHandler implements IHandler {
   }
 
   private async processAxiosRequest(body: string): Promise<RpcResponse> {
-    const config: AxiosRequestConfig = {
-      method: 'POST',
-      url: this.endpoint,
-      headers: {
-        'Content-Type': 'application/json',
-        ...this.customHeaders
-      },
-      data: body,
-      timeout: this.requestTimeout,
-      maxContentLength: this.maxResponseSize
-    };
+    const deadline = Date.now() + this.requestTimeout;
 
     try {
-      const response = await this.httpClient!.request<RpcResponse>(config);
+      const response = await this.followRedirects(
+        async (url, headers, manual) => {
+          const config: AxiosRequestConfig = {
+            method: 'POST',
+            url,
+            headers: { 'Content-Type': 'application/json', ...headers },
+            data: body,
+            timeout: Math.max(1, deadline - Date.now()),
+            maxContentLength: this.maxResponseSize,
+            ...(manual ? { maxRedirects: 0, validateStatus: () => true } : {})
+          };
+          const res = await this.httpClient!.request<RpcResponse>(config);
+          return {
+            status: res.status,
+            statusText: res.statusText,
+            location: res.headers?.['location'] as string | undefined,
+            opaque: res.status === 0,
+            data: res.data
+          };
+        }
+      );
       if (response.status < 200 || response.status >= 300) {
         throw new HttpError(response.status, new Error(response.statusText));
       }
@@ -141,11 +162,20 @@ export class HttpHandler implements IHandler {
         axios.isAxiosError(err) &&
         err.message.startsWith('maxContentLength size')
       ) {
-        throw new Error(oversizeMessage(this.maxResponseSize), { cause: err });
+        throw new Error(oversizeMessage(this.maxResponseSize), {
+          // eslint-disable-next-line preserve-caught-error -- the raw error carries request config
+          cause: this.sanitize(err)
+        });
+      }
+      if (err instanceof HttpError || err instanceof RedirectError) {
+        throw err;
       }
       throw new Error(
-        `${ErrProcessHttpRequest.message}, details: ${toError(err).message}`,
-        { cause: err }
+        `${ErrProcessHttpRequest.message}, details: ${this.redact(
+          toError(err).message
+        )}`,
+        // eslint-disable-next-line preserve-caught-error -- the raw error carries request config
+        { cause: this.sanitize(err) }
       );
     }
   }
@@ -161,17 +191,29 @@ export class HttpHandler implements IHandler {
     try {
       let response: Response;
       try {
-        response = await fetch(this.endpoint, {
-          method: 'POST',
-          ...(this.referrer ? { referrer: this.referrer } : {}),
-          headers: {
-            'Content-Type': 'application/json',
-            ...this.customHeaders
-          },
-          body,
-          signal: controller.signal
-        });
+        ({ response } = await this.followRedirects(
+          async (url, headers, manual) => {
+            const res = await fetch(url, {
+              method: 'POST',
+              ...(this.referrer ? { referrer: this.referrer } : {}),
+              headers: { 'Content-Type': 'application/json', ...headers },
+              body,
+              signal: controller.signal,
+              ...(manual ? { redirect: 'manual' as const } : {})
+            });
+            return {
+              status: res.status,
+              statusText: res.statusText,
+              location: res.headers.get('location'),
+              opaque: res.type === 'opaqueredirect',
+              response: res
+            };
+          }
+        ));
       } catch (err) {
+        if (err instanceof HttpError || err instanceof RedirectError) {
+          throw err;
+        }
         throw this.wrapFetchError(err, timedOut);
       }
 
@@ -192,12 +234,89 @@ export class HttpHandler implements IHandler {
     }
   }
 
+  /**
+   * Sends once without custom headers; with them, follows 307/308 itself so
+   * the headers only ever reach the endpoint's own origin.
+   */
+  private async followRedirects<R extends Hop>(
+    send: (
+      url: string,
+      headers: Record<string, string>,
+      manual: boolean
+    ) => Promise<R>
+  ): Promise<R> {
+    if (Object.keys(this.customHeaders).length === 0) {
+      return await send(this.endpoint, {}, false);
+    }
+
+    const origin = new URL(this.endpoint).origin;
+    let url = this.endpoint;
+    for (let hop = 0; ; hop++) {
+      const sameOrigin = new URL(url).origin === origin;
+      const result = await send(
+        url,
+        sameOrigin ? this.customHeaders : {},
+        true
+      );
+
+      if (result.opaque) {
+        throw new RedirectError(
+          `${ErrProcessHttpRequest.message}, details: redirect target is hidden by the platform`
+        );
+      }
+      if (result.status < 300 || result.status >= 400) return result;
+
+      if (result.status !== 307 && result.status !== 308) {
+        throw new HttpError(result.status, new Error(result.statusText));
+      }
+      if (!result.location) {
+        throw new HttpError(
+          result.status,
+          new Error('redirect response without a Location header')
+        );
+      }
+      if (hop >= MAX_REDIRECTS) {
+        throw new RedirectError(
+          `${ErrProcessHttpRequest.message}, details: too many redirects`
+        );
+      }
+      url = new URL(result.location, url).toString();
+    }
+  }
+
+  private redact(text: string): string {
+    const secrets = new Set<string>(Object.values(this.customHeaders));
+    try {
+      new URL(this.endpoint).searchParams.forEach(value => secrets.add(value));
+    } catch {
+      // an unparsable endpoint has no query values to hide
+    }
+    let out = text;
+    for (const secret of Array.from(secrets)) {
+      if (!secret) continue;
+      for (const form of [secret, encodeURIComponent(secret)]) {
+        out = out.split(form).join('[redacted]');
+      }
+    }
+    return out;
+  }
+
+  /** Copy of `err` with only name, code and a redacted message; drops config, headers and the cause chain. */
+  private sanitize(err: unknown): Error {
+    const source = toError(err);
+    const copy = new Error(this.redact(source.message));
+    copy.name = source.name;
+    const code = (source as { code?: unknown }).code;
+    if (code !== undefined) (copy as { code?: unknown }).code = code;
+    return copy;
+  }
+
   private wrapFetchError(err: unknown, timedOut: boolean): Error {
     const details = timedOut
       ? `request timed out after ${this.requestTimeout} ms (aborted)`
-      : toError(err).message;
+      : this.redact(toError(err).message);
     return new Error(`${ErrProcessHttpRequest.message}, details: ${details}`, {
-      cause: err
+      cause: this.sanitize(err)
     });
   }
 
