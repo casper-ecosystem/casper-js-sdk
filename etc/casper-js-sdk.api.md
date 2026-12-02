@@ -610,7 +610,7 @@ export class CasperNetwork {
     // (undocumented)
     putTransaction(transaction: Transaction): Promise<PutTransactionResult | PutDeployResult>;
     // (undocumented)
-    queryLatestBalance(identifier: PurseIdentifier): Promise<QueryBalanceResult | undefined>;
+    queryLatestBalance(identifier: PurseIdentifier): Promise<QueryBalanceResult>;
 }
 
 // @public (undocumented)
@@ -3142,7 +3142,7 @@ export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuil
     amount(amount: BigNumber | string): NativeTransferBuilder;
     build(): Transaction;
     buildFor1_5(): Transaction;
-    id(id: number): NativeTransferBuilder;
+    id(id: BigNumberish): NativeTransferBuilder;
     target(publicKey: PublicKey): NativeTransferBuilder;
     targetAccountHash(accountHashKey: AccountHash): NativeTransferBuilder;
 }
