@@ -102,6 +102,69 @@ describe('RawEvent — typed event parsing', () => {
     expect(payload.messages).to.deep.equal([]);
   });
 
+  it('TransactionProcessed: a transfer id above 2^53 is never yielded rounded', () => {
+    const unsafeId = '9007199254740993';
+    const json = structuredClone(transactionProcessedJson) as any;
+    json.TransactionProcessed.execution_result = {
+      Version2: {
+        initiator: json.TransactionProcessed.initiator_addr,
+        error_message: null,
+        limit: '100',
+        consumed: '100',
+        cost: '100',
+        payment: [],
+        transfers: [
+          {
+            Version2: {
+              amount: '1',
+              transaction_hash: json.TransactionProcessed.transaction_hash,
+              from: json.TransactionProcessed.initiator_addr,
+              gas: '0',
+              id: '__ID__',
+              source:
+                'uref-0000000000000000000000000000000000000000000000000000000000000001-007',
+              target:
+                'uref-0000000000000000000000000000000000000000000000000000000000000002-007',
+              to: null
+            }
+          }
+        ],
+        size_estimate: 1,
+        effects: []
+      }
+    };
+    const text = JSON.stringify(json).replace('"__ID__"', unsafeId);
+    expect(text).to.contain(`"id":${unsafeId}`);
+
+    let transfers: any[];
+    try {
+      transfers = new RawEvent(
+        EventName.TransactionProcessedEventType,
+        text,
+        '1'
+      ).parseAsTransactionProcessedEvent().transactionProcessedPayload
+        .executionResult.transfers;
+    } catch {
+      return;
+    }
+    for (const t of transfers ?? []) {
+      expect(typeof t.id === 'number' && t.id !== Number(unsafeId)).to.be.false;
+      if (typeof t.id === 'number')
+        expect(Number.isSafeInteger(t.id)).to.be.true;
+    }
+  });
+
+  it('shouldHandleEvent still matches when the raw text holds an unsafe integer', () => {
+    const text =
+      '{"TransactionProcessed":{"transfers":[{"id":9007199254740993}]}}';
+    expect(
+      new EventParser().shouldHandleEvent(
+        text,
+        EventName.TransactionProcessedEventType
+      )
+    ).to.be.true;
+  });
+
   it('parses TransactionExpired', () => {
     const event = raw(
       EventName.TransactionExpiredEventType,
