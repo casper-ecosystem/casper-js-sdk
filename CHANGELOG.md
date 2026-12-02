@@ -58,11 +58,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - With custom headers set, `HttpHandler` sends them only to the endpoint's origin; 301/302/303 redirects reject
 - Network errors no longer expose request headers, URL credentials or the query string
 - SSE parse errors name the payload that failed and carry its cause
+- `CLValueList.fromBytes()` and `CLValueMap.fromBytes()` looped over an unchecked element count and returned a truncated list on short input
+- `CLValueByteArray.fromBytes()` and `CLTypeByteArray` accepted an invalid size and short input
+- `CLTypeParser` had no nesting depth limit and looked up type names on the prototype
+- `CLValueOption.fromBytes()` and `CLValueResult.fromBytes()` accepted non-canonical tags
+- `CLValueParser.fromJSON()` and `fromBytesWithType()` ignored leftover bytes, and a framed `Unit` consumed none
+- `Unit` inside `List`, `Map`, `Option`, `Result` and tuples did not decode
+- Decoded `U128`, `U256` and `U512` re-encoded non-canonical bytes canonically
+- `CLValueUInt512.fromJSON()` accepted values above 512 bits
+- `CLValueMap.fromBytes()` dropped entries with duplicate or colliding keys, and `getMap()` mishandled a `__proto__` key
+- `CLValue.newCLList()` and `CLValue.newCLResult()` did not check element types structurally
+- `CLValueList.toString()` and `CLValueMap.toString()` did not escape their elements
+- `CLTypeOption.toString()` and `CLTypeResult.toString()` omitted nested inner types
+- `BidAddr.fromBytes()` returned the purse bytes as the remainder for purse kinds
+- `CLValueMap.bytes()` wrote a smaller entry count for a map decoded up to an `Any` value
 
 ### Changed
 
 - RPC requests time out after 300 s and responses are capped at 64 MiB; change with `HttpHandler.setRequestTimeout()` (`0` turns it off) / `setMaxResponseSize()`
 - Each request has a unique JSON-RPC id; a response with a mismatched `jsonrpc` is rejected
+- A `List` or `Map` whose element type encodes in zero bytes accepts only count 0
 
 ### [5.3.1] - 2026-11-02
 
