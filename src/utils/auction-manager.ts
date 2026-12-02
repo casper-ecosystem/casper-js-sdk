@@ -17,6 +17,7 @@ import {
 } from '../types';
 import { AuctionManagerEntryPoint, CasperNetworkName } from '../@types';
 import { resolveAuctionContractHash } from './auction-contract';
+import { isCasper2OrLater, parsePaymentAmount } from './params';
 
 export interface IMakeAuctionManagerDeployParams {
   contractEntryPoint:
@@ -93,9 +94,16 @@ export const makeAuctionManagerDeploy = ({
 }: IMakeAuctionManagerDeployParams) => {
   const delegatorPublicKey = PublicKey.newPublicKey(delegatorPublicKeyHex);
   const validatorPublicKey = PublicKey.newPublicKey(validatorPublicKeyHex);
-  const newValidatorValidatorPublicKey = newValidatorPublicKeyHex
-    ? PublicKey.newPublicKey(newValidatorPublicKeyHex)
-    : null;
+  const isRedelegate =
+    contractEntryPoint === AuctionManagerEntryPoint.redelegate;
+  if (isRedelegate && !newValidatorPublicKeyHex) {
+    throw new Error('Missing newValidatorPublicKeyHex param');
+  }
+  const newValidatorValidatorPublicKey =
+    isRedelegate && newValidatorPublicKeyHex
+      ? PublicKey.newPublicKey(newValidatorPublicKeyHex)
+      : null;
+  parsePaymentAmount(paymentAmount);
   const auctionContractHash = resolveAuctionContractHash(
     chainName,
     contractHash
@@ -134,8 +142,7 @@ export const makeAuctionManagerDeploy = ({
   return Deploy.makeDeploy(deployHeader, payment, session);
 };
 
-interface IMakeAuctionManagerTransactionParams
-  extends IMakeAuctionManagerDeployParams {
+interface IMakeAuctionManagerTransactionParams extends IMakeAuctionManagerDeployParams {
   casperNetworkApiVersion: string;
 }
 
@@ -153,7 +160,9 @@ export const makeAuctionManagerTransaction = ({
   casperNetworkApiVersion,
   gasPrice = 1
 }: IMakeAuctionManagerTransactionParams): Transaction => {
-  if (casperNetworkApiVersion.startsWith('2.')) {
+  if (isCasper2OrLater(casperNetworkApiVersion)) {
+    const payment = parsePaymentAmount(paymentAmount);
+
     switch (contractEntryPoint) {
       case AuctionManagerEntryPoint.delegate: {
         let txBuilder = new NativeDelegateBuilder()
@@ -161,7 +170,7 @@ export const makeAuctionManagerTransaction = ({
           .from(PublicKey.fromHex(delegatorPublicKeyHex))
           .amount(amount)
           .chainName(chainName)
-          .payment(Number(paymentAmount), gasPrice)
+          .payment(payment, gasPrice)
           .ttl(ttl);
 
         if (timestamp) {
@@ -176,7 +185,7 @@ export const makeAuctionManagerTransaction = ({
           .from(PublicKey.fromHex(delegatorPublicKeyHex))
           .amount(amount)
           .chainName(chainName)
-          .payment(Number(paymentAmount), gasPrice)
+          .payment(payment, gasPrice)
           .ttl(ttl);
 
         if (timestamp) {
@@ -196,7 +205,7 @@ export const makeAuctionManagerTransaction = ({
           .from(PublicKey.fromHex(delegatorPublicKeyHex))
           .amount(amount)
           .chainName(chainName)
-          .payment(Number(paymentAmount), gasPrice)
+          .payment(payment, gasPrice)
           .ttl(ttl);
 
         if (timestamp) {
@@ -218,7 +227,8 @@ export const makeAuctionManagerTransaction = ({
         newValidatorPublicKeyHex,
         ttl,
         contractHash,
-        timestamp
+        timestamp,
+        gasPrice
       })
     );
   }
