@@ -4,7 +4,6 @@ import { fromBytesUInt128 } from '../UintBig';
 import { IResultWithBytes } from '../CLValue';
 import { toBytesU128 } from '../../ByteConverters';
 import { CLValueNumeric } from './Abstract';
-import { arrayEquals } from '../../../utils';
 
 /**
  * Represents a 128-bit unsigned integer value in the Casper type system.
@@ -19,14 +18,7 @@ export class CLValueUInt128 extends CLValueNumeric {
    * @returns A Uint8Array representing the bytes of the UInt128 value.
    */
   public bytes(): Uint8Array {
-    if (
-      this.originalBytes &&
-      arrayEquals(this.originalBytes, Uint8Array.from([1, 0]))
-    ) {
-      return this.originalBytes;
-    }
-
-    return toBytesU128(this.value);
+    return this.originalBytes ?? toBytesU128(this.value);
   }
 
   /**

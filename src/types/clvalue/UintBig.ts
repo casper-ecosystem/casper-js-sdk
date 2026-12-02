@@ -93,7 +93,7 @@ const fromBytesBigIntBase = (
   return {
     result: BigNumber.from(bigIntBytes.slice().reverse()),
     bytes: uintBytes,
-    originalBytes: rawBytes
+    originalBytes: rawBytes.slice(0, 1 + n)
   };
 };
 
