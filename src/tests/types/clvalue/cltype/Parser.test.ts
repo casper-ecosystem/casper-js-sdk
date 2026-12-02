@@ -2,6 +2,7 @@ import { expect } from 'vitest';
 
 import {
   CLTypeParser,
+  CLValueParser,
   Conversions,
   CLTypeByteArray,
   TypeID
@@ -36,5 +37,114 @@ describe('CLType Parser', () => {
       }
       expect(before, `tag ${tag}`).to.be.a('string');
     }
+  });
+
+  describe('depth limit and name lookup', () => {
+    const nestJson = (wrapper: string, times: number, leaf: unknown = 'U8') => {
+      let t: unknown = leaf;
+      for (let i = 0; i < times; i++) {
+        t = wrapper === 'Tuple1' ? { Tuple1: [t] } : { [wrapper]: t };
+      }
+      return t;
+    };
+    const nestBytes = (times: number) =>
+      Uint8Array.from([...Array(times).fill(0x0d), 0x03]);
+
+    it('parses JSON Option nested 49 times', () => {
+      expect(() =>
+        CLTypeParser.fromInterface(nestJson('Option', 49))
+      ).not.to.throw();
+    });
+
+    it('rejects JSON Option nested 50 times', () => {
+      expect(() => CLTypeParser.fromInterface(nestJson('Option', 50))).to.throw(
+        /^CLTypeParser:.*depth/
+      );
+    });
+
+    it('parses 49 Option tags then U8 from bytes', () => {
+      const { bytes } = CLTypeParser.matchBytesToCLType(nestBytes(49));
+      expect(bytes.length).to.equal(0);
+    });
+
+    it('rejects 50 Option tags then U8 from bytes', () => {
+      expect(() => CLTypeParser.matchBytesToCLType(nestBytes(50))).to.throw(
+        /^CLTypeParser:.*depth/
+      );
+    });
+
+    it('rejects very deep JSON without a RangeError', () => {
+      let err: any;
+      try {
+        CLTypeParser.fromInterface(nestJson('Option', 5000));
+      } catch (e) {
+        err = e;
+      }
+      expect(err).to.be.instanceOf(Error);
+      expect(err.name).not.to.equal('RangeError');
+      expect(err.message).to.match(/^CLTypeParser:/);
+    });
+
+    it('rejects very deep bytes without a RangeError', () => {
+      let err: any;
+      try {
+        CLTypeParser.matchBytesToCLType(nestBytes(5000));
+      } catch (e) {
+        err = e;
+      }
+      expect(err).to.be.instanceOf(Error);
+      expect(err.name).not.to.equal('RangeError');
+      expect(err.message).to.match(/^CLTypeParser:/);
+    });
+
+    it('limits depth through Tuple1', () => {
+      expect(() => CLTypeParser.fromInterface(nestJson('Tuple1', 50))).to.throw(
+        /^CLTypeParser:.*depth/
+      );
+    });
+
+    it('counts Map key and value one level below Map', () => {
+      expect(() =>
+        CLTypeParser.fromInterface({
+          Map: { key: 'U8', value: nestJson('Option', 49) }
+        })
+      ).to.throw(/^CLTypeParser:/);
+    });
+
+    it('resets the depth counter after an error', () => {
+      expect(() =>
+        CLTypeParser.fromInterface(nestJson('Option', 50))
+      ).to.throw();
+      expect(() => CLTypeParser.fromInterface({ List: 'U8' })).not.to.throw();
+    });
+
+    it('rejects over-deep cl_type through CLValueParser.fromJSON', () => {
+      expect(() =>
+        CLValueParser.fromJSON({
+          cl_type: nestJson('Option', 50),
+          bytes: '00'
+        })
+      ).to.throw(/^CLTypeParser:/);
+    });
+
+    it('rejects __proto__ as a type name', () => {
+      expect(() => CLTypeParser.fromInterface('__proto__')).to.throw(
+        'type name is not registered'
+      );
+    });
+
+    it('rejects other prototype names', () => {
+      for (const name of ['constructor', 'toString', 'hasOwnProperty']) {
+        expect(() => CLTypeParser.fromInterface(name), name).to.throw(
+          'type name is not registered'
+        );
+      }
+    });
+
+    it('rejects a prototype name through fromRawJson', () => {
+      expect(() => CLTypeParser.fromRawJson('__proto__')).to.throw(
+        'type name is not registered'
+      );
+    });
   });
 });
