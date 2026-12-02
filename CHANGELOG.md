@@ -78,7 +78,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - RPC requests time out after 300 s and responses are capped at 64 MiB; change with `HttpHandler.setRequestTimeout()` (`0` turns it off) / `setMaxResponseSize()`
 - Each request has a unique JSON-RPC id; a response with a mismatched `jsonrpc` is rejected
 - A `List` or `Map` whose element type encodes in zero bytes and holds no `Any` accepts only count 0
-- `CLValueMap` lookups by string return the first of keys that print alike and the last value of a repeated key
+- A `Map` decoded with a repeated key holds one entry with its last value and re-encodes to the original bytes
+- `CLValueMap` lookups by string return the first of keys that print alike
 
 ### [5.3.1] - 2026-11-02
 

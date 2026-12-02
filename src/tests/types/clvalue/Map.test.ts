@@ -163,12 +163,32 @@ describe('CLValueMap entries and types', () => {
     expect(v.map!.toString().match(/\(.*?\)/g)).to.have.length(2);
   });
 
-  it('decodes a repeated key as the node does: both entries kept, lookup sees the last', () => {
+  it('decodes a repeated key as the node does: one entry holding the last value', () => {
     const hex = '02000000' + '0101' + '0102';
+    const m = parseMap('U8', hex).map!;
+    expect(m.length()).to.equal(1);
+    expect(m.getData()).to.have.length(1);
+    expect(m.getData()[0].value()[1].ui8!.toNumber()).to.equal(2);
+    expect(m.toJSON().size).to.equal(1);
+    expect(m.toString().match(/\(.*?\)/g)).to.have.length(1);
+    expect(m.get('1')!.ui8!.toNumber()).to.equal(2);
+  });
+
+  it('re-encodes a map with a repeated key to the bytes it was decoded from', () => {
+    const hex = '03000000' + '0101' + '0202' + '0103';
     const v = parseMap('U8', hex);
-    expect(v.map!.length()).to.equal(2);
     expect(CLValueParser.toJSON(v).bytes).to.equal(hex);
-    expect(v.map!.get('1')!.ui8!.toNumber()).to.equal(2);
+    expect(Conversions.encodeBase16(v.bytes())).to.equal(hex);
+  });
+
+  it('encodes its entries once a map with a repeated key is changed', () => {
+    const m = parseMap('U8', '02000000' + '0101' + '0102').map!;
+    expect(m.append(CLValue.newCLUint8(3), CLValue.newCLUint8(3))).to.equal(
+      null
+    );
+    expect(Conversions.encodeBase16(m.bytes())).to.equal(
+      '02000000' + '0102' + '0303'
+    );
   });
 
   it('still rejects a repeated key in append()', () => {

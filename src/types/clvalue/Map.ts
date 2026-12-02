@@ -41,13 +41,17 @@ export class CLValueMap {
    */
   private indexedData: Map<string, CLValue> = new Map();
 
-  private keyHexes: Set<string> = new Set();
+  /** Position in `data` of each key, by its bytes. */
+  private keyIndex: Map<string, number> = new Map();
 
   /** Which key (by bytes) owns each display string in `indexedData`. */
   private displayOwners: Map<string, string> = new Map();
 
   /** Entry count read from the wire when decoding stopped early on `Any`. */
   private declaredCount?: number;
+
+  /** The exact input of a decoded map that repeated a key; entries hold one per key. */
+  private decodedBytes?: Uint8Array;
 
   /**
    * Initializes a new instance of the CLValueMap class.
@@ -63,9 +67,9 @@ export class CLValueMap {
     this.type = mapType;
     this.data = data ?? [];
     this.indexedData = indexedData ?? new Map();
-    this.data.forEach(t => {
+    this.data.forEach((t, i) => {
       const keyHex = hex(t.inner1.bytes());
-      this.keyHexes.add(keyHex);
+      this.keyIndex.set(keyHex, i);
       const display = t.inner1.toString();
       if (!this.displayOwners.has(display)) {
         this.displayOwners.set(display, keyHex);
@@ -78,6 +82,7 @@ export class CLValueMap {
    * @returns A Uint8Array representing the bytes of the map, including its size and key-value pairs.
    */
   bytes(): Uint8Array {
+    if (this.decodedBytes) return this.decodedBytes.slice();
     const kvBytes = Array.from(this.data).map(element => {
       const byteKey = element.inner1.bytes();
       const byteVal = element.inner2.bytes();
@@ -202,9 +207,9 @@ export class CLValueMap {
   }
 
   /**
-   * A repeated key is accepted only while decoding, where the node's `BTreeMap` accepts it
-   * too; string lookups then see its last value, and a different key whose display string
-   * collides never replaces the entry that claimed that string first.
+   * A repeated key is accepted only while decoding, and replaces the earlier entry's value
+   * as the node's `BTreeMap` does. A different key whose display string collides never
+   * replaces the string lookup that the first such key claimed.
    */
   private addEntry(
     key: CLValue,
@@ -219,7 +224,8 @@ export class CLValueMap {
     }
 
     const keyHex = hex(key.bytes());
-    if (!allowRepeatedKey && this.keyHexes.has(keyHex)) {
+    const existing = this.keyIndex.get(keyHex);
+    if (!allowRepeatedKey && existing !== undefined) {
       return new Error('map key already exists');
     }
 
@@ -229,9 +235,14 @@ export class CLValueMap {
       return new Error('no tuple');
     }
 
-    this.data.push(tuple);
-    this.keyHexes.add(keyHex);
+    if (existing === undefined) {
+      this.keyIndex.set(keyHex, this.data.length);
+      this.data.push(tuple);
+    } else {
+      this.data[existing] = tuple;
+    }
     this.declaredCount = undefined;
+    this.decodedBytes = undefined;
 
     const display = key.toString();
     const owner = this.displayOwners.get(display);
@@ -278,6 +289,7 @@ export class CLValueMap {
     }
 
     let lastHeldAny = false;
+    let repeatedKey = false;
     for (let i = 0; i < size; i++) {
       // A decoded `Any` consumed every remaining byte, so the entries left have none.
       if (lastHeldAny && remainder.length === 0) {
@@ -291,8 +303,10 @@ export class CLValueMap {
         const valVal = CLValueParser.fromBytesByType(keyVal.bytes, mapType.val);
         remainder = valVal?.bytes ?? [];
 
+        const entriesBefore = mapResult.data.length;
         const err = mapResult.addEntry(keyVal.result, valVal.result, true);
         if (err) throw err;
+        repeatedKey ||= mapResult.data.length === entriesBefore;
         lastHeldAny =
           mayRunOutOnAny &&
           (holdsAnyValue(keyVal.result) || holdsAnyValue(valVal.result));
@@ -309,6 +323,9 @@ export class CLValueMap {
       }
     }
 
+    if (repeatedKey) {
+      mapResult.decodedBytes = bytes.slice(0, bytes.length - remainder.length);
+    }
     return { result: mapResult, bytes: remainder };
   }
 }
