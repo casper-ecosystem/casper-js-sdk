@@ -915,7 +915,7 @@ export class SpeculativeExecResult {
   executionResultV1?: ExecutionResultV1;
 
   /**
-   * Stores the raw json object if version could not be parsed.
+   * The raw RPC response the result was parsed from.
    */
   rawJSON?: any;
 
@@ -936,7 +936,7 @@ export class SpeculativeExecResult {
   /**
    * Parses and returns a version-aware SpeculativeExecResult from raw JSON.
    * Supports both Casper v1.5.x and v2.0 formats.
-   * @throws Error if any member of the execution result fails to parse.
+   * @throws Error if `execution_result` is in neither format, or any of its members fails to parse.
    */
   static fromJSON(json: any): SpeculativeExecResult {
     const result = new SpeculativeExecResult();

@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import sinon from 'sinon';
 
 import {
@@ -615,6 +615,69 @@ describe('HttpHandler', () => {
 
           expect(err.message).to.include('redirect');
         });
+
+        it('rejects a non-2xx answer with an HttpError carrying its status', async () => {
+          for (const status of [401, 500]) {
+            answer(
+              () => new Response('{"oops":1}', { status, statusText: 'X' })
+            );
+            const err = await rejection(make());
+
+            expect(HttpError.isHttpError(err)).to.be.true;
+            expect((err as HttpError).statusCode).to.equal(status);
+          }
+        });
+
+        it('resolves a relative endpoint against the page location', async () => {
+          // Browsers already have a location; Node gets a stand-in.
+          if (typeof globalThis.location === 'undefined') {
+            vi.stubGlobal('location', { href: 'https://n.example/app/' });
+          }
+          try {
+            answer(ok);
+            const handler = new HttpHandler('/rpc', client);
+            handler.setCustomHeaders({ 'X-Api-Key': 'K' });
+
+            await handler.processCall(mockRequest);
+
+            const first = await inspect(0);
+            expect(first.url).to.equal(
+              new URL('/rpc', globalThis.location.href).toString()
+            );
+            expect(first.headers.get('x-api-key')).to.equal('K');
+          } finally {
+            vi.unstubAllGlobals();
+          }
+        });
+
+        it('bounds the whole redirect chain by one timeout', async () => {
+          let calls = 0;
+          fetchStub.callsFake((input: any, init?: RequestInit) => {
+            calls++;
+            if (calls === 1) {
+              return new Promise(resolve => {
+                setTimeout(() => resolve(redirect(307, '/rpc2')), 100);
+              });
+            }
+            const signal: AbortSignal | undefined =
+              init?.signal ?? input?.signal;
+            return new Promise((_resolve, reject) => {
+              signal?.addEventListener('abort', () =>
+                reject(new DOMException('aborted', 'AbortError'))
+              );
+            });
+          });
+          const handler = make();
+          handler.setRequestTimeout(150);
+
+          const started = Date.now();
+          const err = await rejection(handler);
+
+          expect(err.message).to.match(/timed? ?out|abort/i);
+          expect(calls).to.equal(2);
+          // Per-hop timeouts would end near 250 ms.
+          expect(Date.now() - started).to.be.lessThan(220);
+        });
       });
     }
   });
@@ -735,6 +798,55 @@ describe('HttpHandler', () => {
           textsOf(thrown!);
           const reason = causesOf(thrown!).find(c => c.code === 'ECONNREFUSED');
           expect(reason?.message).to.include('ECONNREFUSED 127.0.0.1:59999');
+        });
+
+        it('leaves short, non-secret header and query values in the message', async () => {
+          fetchStub.rejects(
+            new TypeError('fetch failed', {
+              cause: new Error('connect ECONNREFUSED 127.0.0.1:7777')
+            })
+          );
+          const handler = new HttpHandler(
+            'https://n/rpc?network=0&apikey=SECRET',
+            client
+          );
+          handler.setCustomHeaders({ 'X-Client-Version': '1' });
+
+          const thrown = await rejection(handler);
+          const texts = textsOf(thrown!).join('\n');
+          expect(texts).to.include('127.0.0.1:7777');
+          expect(texts).to.not.include('SECRET');
+        });
+
+        it('keeps the stack and network fields of the original failure, redacted', async () => {
+          const reason = Object.assign(
+            new Error('connect ECONNREFUSED n?apikey=SECRET'),
+            {
+              code: 'ECONNREFUSED',
+              errno: -61,
+              syscall: 'connect',
+              address: '127.0.0.1',
+              port: 7777
+            }
+          );
+          reason.stack =
+            'Error: connect ECONNREFUSED n?apikey=SECRET\n    at TCPConnectWrap.afterConnect (node:net:1:1)';
+          fetchStub.rejects(new TypeError('fetch failed', { cause: reason }));
+          const handler = new HttpHandler(
+            'https://n/rpc?apikey=SECRET',
+            client
+          );
+
+          const thrown = await rejection(handler);
+          const copy = causesOf(thrown!).find(c => c.code === 'ECONNREFUSED');
+          expect(copy).to.include({
+            errno: -61,
+            syscall: 'connect',
+            address: '127.0.0.1',
+            port: 7777
+          });
+          expect(copy.stack).to.include('TCPConnectWrap.afterConnect');
+          expect(copy.stack).to.not.include('SECRET');
         });
 
         it('caps a cyclic cause chain', async () => {

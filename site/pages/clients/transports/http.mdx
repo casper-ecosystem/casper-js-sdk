@@ -38,11 +38,31 @@ The underlying HTTP client to use.
 
 ### setCustomHeaders
 
-Sets custom HTTP headers to include with every request.
+Sets custom HTTP headers (for example an `Authorization` token) to include with every request to the endpoint's origin. With custom headers set, `HttpHandler` follows 307/308 redirects itself and sends the headers only while the target keeps the endpoint's origin (scheme, host and port); any other redirect status rejects with an `HttpError`.
 
 ```ts
 handler.setCustomHeaders(headers: Record<string, string>): void
 ```
+
+### setRequestTimeout
+
+Sets the timeout in milliseconds for the whole exchange, including redirects and reading the body. Default: `30000`.
+
+```ts
+handler.setRequestTimeout(ms: number): void
+```
+
+Throws `RangeError` unless `ms` is a positive safe integer.
+
+### setMaxResponseSize
+
+Sets the largest accepted response body in bytes. Default: `67108864` (64 MiB). A larger body rejects the call. On platforms without response body streams (React Native), a body without `Content-Length` is checked only after it has been read in full.
+
+```ts
+handler.setMaxResponseSize(bytes: number): void
+```
+
+Throws `RangeError` unless `bytes` is a positive safe integer.
 
 ### setReferrer
 

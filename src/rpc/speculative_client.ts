@@ -41,7 +41,7 @@ export class SpeculativeClient {
   /**
    * Executes a speculative transaction on the Casper Network.
    *
-   * @param reqID The request identifier for the RPC call.
+   * @param reqID The JSON-RPC request id; `''` or `'0'` generates one. A response echoing a different id rejects.
    * @param deploy The deploy object that represents the transaction to be executed.
    * @param identifier (Optional) The block identifier where the speculative transaction should be executed.
    *

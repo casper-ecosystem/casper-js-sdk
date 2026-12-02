@@ -807,6 +807,13 @@ export class RpcClient implements IClient {
       resp.result,
       'ChainGetBlockTransfersResult'
     );
+    if (result.blockHash) {
+      this.assertRequestedHash(blockHash, Hash.fromHex(result.blockHash));
+    } else if (result.transfers?.length) {
+      throw new Error(
+        `RPC response hash mismatch: requested ${blockHash.toLowerCase()}, got no block hash`
+      );
+    }
     result.rawJSON = resp.result;
 
     return result;

@@ -11,7 +11,10 @@ import {
   faultJson,
   stepJson
 } from '../data/sse';
-import { infoGetDeployJson } from '../data/rpc_response';
+import {
+  infoGetDeployJson,
+  nativeBurnTransactionJson
+} from '../data/rpc_response';
 import { expectTimestampRejected, ZLESS_TIMESTAMP } from '../timestamp';
 
 const causeMessages = (error: unknown): string[] =>
@@ -397,6 +400,29 @@ describe('RawEvent — malformed payloads', () => {
       'Failed to match any transaction structure'
     );
     expect(error.message).to.include('Invalid deploy hash or body hash');
+  });
+
+  it('TransactionProcessed: an effect with a key kind this SDK does not know still yields the event', () => {
+    const json = structuredClone(transactionProcessedJson) as any;
+    const executionResult = structuredClone(
+      nativeBurnTransactionJson.execution_info.execution_result
+    ) as any;
+    executionResult.Version2.effects.push({
+      key: 'futurekind-1111111111111111111111111111111111111111111111111111111111111111',
+      kind: 'Identity'
+    });
+    json.TransactionProcessed.execution_result = executionResult;
+
+    const event = raw(
+      EventName.TransactionProcessedEventType,
+      json
+    ).parseAsTransactionProcessedEvent();
+
+    const { effects } = event.transactionProcessedPayload.executionResult;
+    expect(effects).to.have.length(
+      nativeBurnTransactionJson.execution_info.execution_result.Version2.effects
+        .length + 1
+    );
   });
 
   it('TransactionProcessed: a payload that fails to parse throws naming it, with the reason', () => {

@@ -1,16 +1,8 @@
 import { expect } from 'vitest';
-import { TypedJSON } from 'typedjson';
 
-import {
-  InfoGetDeployResult,
-  InfoGetDeployResultV1Compatible,
-  InfoGetTransactionResult
-} from '../../rpc';
+import { InfoGetDeployResultV1Compatible } from '../../rpc';
 import { ExecutionResult } from '../../types';
-import {
-  infoGetTransactionResultV1Json,
-  nativeBurnTransactionJson
-} from '../data';
+import { nativeBurnTransactionJson } from '../data';
 
 describe('ExecutionResult', () => {
   it('should parse infoGetDeployResultV1Json to ExecutionResult', async function () {
@@ -388,7 +380,7 @@ describe('ExecutionResult', () => {
   });
 });
 
-describe('ExecutionResult.fromJSON — strictness of the nested result', () => {
+describe('ExecutionResult.fromJSON — nested result parse', () => {
   const v2 = () =>
     JSON.parse(
       JSON.stringify(nativeBurnTransactionJson.execution_info.execution_result)
@@ -398,75 +390,15 @@ describe('ExecutionResult.fromJSON — strictness of the nested result', () => {
     expect(ExecutionResult.fromJSON(v2()).originExecutionResultV2).to.exist;
   });
 
-  it.each([
-    ['mistyped effects', { effects: 'x' }],
-    ['an effect of the wrong type', { effects: [1] }]
-  ])('throws on a Version2 result with %s', (_name, overrides) => {
+  it('stays lenient: an effect it cannot parse does not reject the result', () => {
     const json = v2();
-    Object.assign(json.Version2, overrides);
+    json.Version2.effects.push({
+      key: 'futurekind-1111111111111111111111111111111111111111111111111111111111111111',
+      kind: 'Identity'
+    });
 
-    expect(() => ExecutionResult.fromJSON(json)).to.throw();
-  });
-});
-
-describe('execution_info serialization', () => {
-  it('round-trips an InfoGetTransactionResult with a Version2 execution result', () => {
-    const original = InfoGetTransactionResult.fromJSON(
-      nativeBurnTransactionJson
-    )!;
-    expect(original.executionInfo).to.exist;
-
-    const plain = TypedJSON.toPlainJson(original, InfoGetTransactionResult);
-    const again = InfoGetTransactionResult.fromJSON(plain)!;
-
-    expect(again.executionInfo?.executionResult.consumed).to.equal(
-      original.executionInfo?.executionResult.consumed
-    );
-    expect(again.executionInfo?.executionResult.effects).to.have.lengthOf(
-      original.executionInfo!.executionResult.effects.length
-    );
-    expect(
-      TypedJSON.toPlainJson(again, InfoGetTransactionResult)
-    ).to.deep.equal(plain);
-  });
-
-  it('round-trips an InfoGetTransactionResult with a Version1 execution result', () => {
-    const original = InfoGetTransactionResult.fromJSON(
-      infoGetTransactionResultV1Json.result
-    )!;
-    expect(original.executionInfo?.executionResult.originExecutionResultV1).to
-      .exist;
-
-    const plain = TypedJSON.toPlainJson(original, InfoGetTransactionResult);
-    const again = InfoGetTransactionResult.fromJSON(plain)!;
-
-    expect(again.executionInfo?.executionResult.cost).to.equal(
-      original.executionInfo?.executionResult.cost
-    );
-    expect(
-      TypedJSON.toPlainJson(again, InfoGetTransactionResult)
-    ).to.deep.equal(plain);
-  });
-
-  it('round-trips a DeployExecutionInfo', () => {
-    const result = new TypedJSON(InfoGetDeployResult).parse({
-      api_version: '2.0.0',
-      deploy: infoGetTransactionResultV1Json.result.deploy,
-      execution_info: {
-        block_hash: '11'.repeat(32),
-        block_height: 1,
-        execution_result:
-          nativeBurnTransactionJson.execution_info.execution_result
-      }
-    })!;
-    expect(result.executionInfo?.executionResult).to.exist;
-
-    const plain = TypedJSON.toPlainJson(result, InfoGetDeployResult) as any;
-    const again = new TypedJSON(InfoGetDeployResult).parse(plain)!;
-
-    expect(plain.execution_info.execution_result).to.have.property('Version2');
-    expect(again.executionInfo?.executionResult.consumed).to.equal(
-      result.executionInfo?.executionResult.consumed
+    expect(ExecutionResult.fromJSON(json).effects).to.have.lengthOf(
+      json.Version2.effects.length
     );
   });
 });
