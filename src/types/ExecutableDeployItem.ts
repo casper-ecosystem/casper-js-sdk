@@ -375,7 +375,9 @@ export class TransferDeployItem {
 
     runtimeArgs.insert(
       'id',
-      id ? CLValue.newCLOption(CLValue.newCLUint64(id)) : defaultClValue
+      id === undefined || id === null
+        ? defaultClValue
+        : CLValue.newCLOption(CLValue.newCLUint64(id))
     );
 
     return new TransferDeployItem(runtimeArgs);

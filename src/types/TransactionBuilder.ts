@@ -133,6 +133,11 @@ abstract class TransactionBuilder<T extends TransactionBuilder<T>> {
    * @returns The builder instance for method chaining
    */
   public payment(paymentAmount: number, gasPriceTolerance = 1): T {
+    if (!Number.isSafeInteger(paymentAmount) || paymentAmount < 0) {
+      throw new RangeError(
+        `Invalid paymentAmount ${paymentAmount}: expected a non-negative safe integer of motes`
+      );
+    }
     const pricingMode = new PricingMode();
     const paymentLimited = new PaymentLimitedMode();
     paymentLimited.standardPayment = true;
@@ -223,10 +228,10 @@ abstract class TransactionBuilder<T extends TransactionBuilder<T>> {
  */
 export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuilder> {
   private _target!: CLValue;
-  private _publicKey: PublicKey;
+  private _publicKey?: PublicKey;
   private _amount: CLValue = CLValue.newCLUInt512('0');
   private _amountRow: BigNumber | string = '0';
-  private _idTransfer?: number;
+  private _idTransfer?: BigNumberish;
 
   constructor() {
     super();
@@ -255,6 +260,7 @@ export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuil
    * @returns The builder instance for method chaining
    */
   public targetAccountHash(accountHashKey: AccountHash): NativeTransferBuilder {
+    this._publicKey = undefined;
     this._target = CLValue.newCLByteArray(accountHashKey.toBytes());
     return this;
   }
@@ -274,10 +280,10 @@ export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuil
   /**
    * Sets the transfer ID for tracking purposes.
    *
-   * @param id - A unique identifier for this transfer
+   * @param id - A unique u64 identifier for this transfer
    * @returns The builder instance for method chaining
    */
-  public id(id: number): NativeTransferBuilder {
+  public id(id: BigNumberish): NativeTransferBuilder {
     this._idTransfer = id;
     return this;
   }
@@ -293,7 +299,7 @@ export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuil
     runtimeArgs.insert('target', this._target);
     runtimeArgs.insert('amount', this._amount);
 
-    if (this._idTransfer) {
+    if (this._idTransfer !== undefined) {
       runtimeArgs.insert(
         'id',
         CLValue.newCLOption(CLValue.newCLUint64(this._idTransfer))
@@ -311,6 +317,11 @@ export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuil
    * @returns A Transaction object compatible with Casper 1.5
    */
   public buildFor1_5(): Transaction {
+    if (!this._publicKey) {
+      throw new Error(
+        'buildFor1_5() needs a public-key recipient; a recipient set with targetAccountHash() cannot be sent as a Deploy'
+      );
+    }
     const session = new ExecutableDeployItem();
     session.transfer = TransferDeployItem.newTransfer(
       this._amountRow,

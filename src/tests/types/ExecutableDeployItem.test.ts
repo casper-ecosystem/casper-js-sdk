@@ -238,3 +238,17 @@ describe('ExecutableDeployItem', () => {
     });
   });
 });
+
+describe('TransferDeployItem.newTransfer id', () => {
+  const pk = PrivateKey.generate(KeyAlgorithm.ED25519).publicKey;
+
+  it('id 0 is Some(0)', () => {
+    const t = TransferDeployItem.newTransfer('1', pk, null, 0);
+    expect(t.args.getByName('id')?.option?.inner?.ui64?.toString()).toBe('0');
+  });
+
+  it.each([undefined, null])('id %s is None', v => {
+    const t = TransferDeployItem.newTransfer('1', pk, null, v as any);
+    expect(t.args.getByName('id')?.option?.inner).toBeFalsy();
+  });
+});

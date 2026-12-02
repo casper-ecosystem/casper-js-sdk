@@ -1,4 +1,5 @@
 import { expect } from 'vitest';
+import { BigNumber } from '@ethersproject/bignumber';
 import { TypedJSON } from 'typedjson';
 import {
   makeAuctionManagerDeploy,
@@ -332,5 +333,89 @@ describe('TransactionBuilder', () => {
       expect(jsonString).to.not.be.null;
       expect(jsonString).to.include('"protocol_version_major":2');
     });
+  });
+});
+
+describe('NativeTransferBuilder id and recipient', () => {
+  const AH2 = PrivateKey.generate(KeyAlgorithm.ED25519).publicKey.accountHash();
+  const base = () =>
+    new NativeTransferBuilder()
+      .from(PK)
+      .target(PK)
+      .amount('2500000000')
+      .chainName('casper-test')
+      .payment(100_000_000);
+  const v1Id = (b: NativeTransferBuilder) =>
+    b
+      .build()
+      .getTransactionV1()!
+      .payload.fields.args.getByName('id')
+      ?.option?.inner?.ui64?.toString();
+  const deployId = (b: NativeTransferBuilder) =>
+    b.buildFor1_5().getDeploy()!.session.transfer!.args.getByName('id')?.option
+      ?.inner;
+
+  it('id 0 is kept on the V1 path', () => {
+    expect(v1Id(base().id(0))).toBe('0');
+  });
+
+  it('id 0 is kept on the Deploy path', () => {
+    expect(deployId(base().id(0))?.ui64?.toString()).toBe('0');
+  });
+
+  it('id as a string above 2^53 is exact', () => {
+    expect(v1Id(base().id('9007199254740993'))).toBe('9007199254740993');
+  });
+
+  it('id as a BigNumber', () => {
+    expect(v1Id(base().id(BigNumber.from(42)))).toBe('42');
+  });
+
+  it('no id adds no id arg on the V1 path', () => {
+    const args = base().build().getTransactionV1()!.payload.fields.args;
+    expect(args.getByName('id')).toBeUndefined();
+  });
+
+  it('no id is None on the Deploy path', () => {
+    expect(deployId(base())).toBeFalsy();
+  });
+
+  it('target then targetAccountHash sends to the account hash', () => {
+    const args = base().targetAccountHash(AH2).build().getTransactionV1()!
+      .payload.fields.args;
+    expect(Array.from(args.getByName('target')!.byteArray!.bytes())).toEqual(
+      Array.from(AH2.toBytes())
+    );
+  });
+
+  it('target then targetAccountHash throws on the Deploy path', () => {
+    expect(() => base().targetAccountHash(AH2).buildFor1_5()).toThrow(
+      /targetAccountHash/
+    );
+  });
+
+  it('targetAccountHash then target sends to the public key on both paths', () => {
+    const b = base().targetAccountHash(AH2).target(PK);
+    const v1 = b.build().getTransactionV1()!.payload.fields.args;
+    expect(v1.getByName('target')?.publicKey?.toHex()).toBe(PK.toHex());
+    const dep = b.buildFor1_5().getDeploy()!.session.transfer!.args;
+    expect(dep.getByName('target')?.publicKey?.toHex()).toBe(PK.toHex());
+  });
+});
+
+describe('TransactionBuilder.payment', () => {
+  const make = () =>
+    new NativeTransferBuilder().from(PK).target(PK).amount('1');
+
+  it.each([1.5, -1, NaN, 2 ** 53])('rejects %s with a RangeError', v => {
+    expect(() => make().payment(v)).toThrow(RangeError);
+    expect(() => make().payment(v)).toThrow(/paymentAmount/);
+  });
+
+  it('accepts a safe integer', () => {
+    const tx = make().chainName('casper-test').payment(100_000_000).build();
+    expect(
+      tx.getTransactionV1()!.payload.pricingMode.paymentLimited?.paymentAmount
+    ).toBe(100000000);
   });
 });
