@@ -26,9 +26,47 @@ describe('parseJsonLossless', () => {
     });
   });
 
-  it('leaves decimals and exponents to JSON.parse', () => {
-    const text = '[1.5, 1e300, 12345678901234567890.0]';
-    expect(parseJsonLossless(text)).toEqual(JSON.parse(text));
+  it('quotes integer-valued unsafe decimals and exponents verbatim', () => {
+    expect(parseJsonLossless('[1.5, 1e300, 12345678901234567890.0]')).toEqual([
+      1.5,
+      '1e300',
+      '12345678901234567890.0'
+    ]);
+    expect(
+      parseJsonLossless(
+        '[1000000000000000001e0, 9007199254740993.0, 9.007199254740993e15]'
+      )
+    ).toEqual([
+      '1000000000000000001e0',
+      '9007199254740993.0',
+      '9.007199254740993e15'
+    ]);
+    expect(
+      parseJsonLossless(
+        '{"a":-1000000000000000001e0,"b":-9007199254740993.0,"c":-9.007199254740993E+15}'
+      )
+    ).toEqual({
+      a: '-1000000000000000001e0',
+      b: '-9007199254740993.0',
+      c: '-9.007199254740993E+15'
+    });
+  });
+
+  it('quotes a literal that overflows to Infinity', () => {
+    expect(parseJsonLossless('[1e400,-1e400]')).toEqual(['1e400', '-1e400']);
+  });
+
+  it('makes BigInt reject a quoted exponent instead of rounding it', () => {
+    const { a } = parseJsonLossless('{"a":1000000000000000001e0}');
+    expect(() => BigInt(a)).toThrow(SyntaxError);
+  });
+
+  it('leaves safe decimals and exponents to JSON.parse', () => {
+    const text =
+      '[1e3, 2.0, -0.5, 1.5, -1E-7, 9007199254740991.0, 9.007199254740991e15, 0.1e1, -0.0]';
+    const parsed = parseJsonLossless(text);
+    expect(parsed).toEqual(JSON.parse(text));
+    expect(parsed.every((v: unknown) => typeof v === 'number')).toBe(true);
   });
 
   it('leaves digits inside strings unchanged', () => {

@@ -11,7 +11,20 @@ import {
   faultJson,
   stepJson
 } from '../data/sse';
+import { infoGetDeployJson } from '../data/rpc_response';
 import { expectTimestampRejected, ZLESS_TIMESTAMP } from '../timestamp';
+
+const causeMessages = (error: unknown): string[] =>
+  error instanceof Error ? [error.message, ...causeMessages(error.cause)] : [];
+
+const thrownBy = (parse: () => unknown): Error => {
+  try {
+    parse();
+  } catch (error) {
+    return error as Error;
+  }
+  throw new Error('expected the parse to throw');
+};
 
 // Stringified, like the SSE `data:` line `SseClient` hands to `RawEvent`.
 const raw = (eventType: string, payload: unknown): RawEvent =>
@@ -152,6 +165,74 @@ describe('RawEvent — typed event parsing', () => {
       if (typeof t.id === 'number')
         expect(Number.isSafeInteger(t.id)).to.be.true;
     }
+  });
+
+  const deployProcessedWithTransferId = (id: string): string =>
+    JSON.stringify({
+      DeployProcessed: {
+        deploy_hash:
+          '84ad4a6aa15ac60810c854f8463fa83f1fecd1f4ec51088cd22baf7da47bbdf5',
+        account:
+          '02033300ef2194d8cc8a2074130d0c58f2b10faae9cec3adc25d2a3e96c806ed1f54',
+        timestamp: '2024-06-05T14:01:32.621Z',
+        ttl: '30m',
+        block_hash:
+          'd2469afeb99130f0be7c9ce230a84149e6d756e306ef8cf5b8a49d5182e41676',
+        execution_result: {
+          Success: {
+            cost: '100000000',
+            transfers: [],
+            effect: {
+              operations: [],
+              transforms: [
+                {
+                  key: 'account-hash-fbab6b8ac6befe3d2f2f4c0cc6497796a2a661d77dbf19e2cfe789e3c08b86d9',
+                  transform: {
+                    WriteTransfer: {
+                      id: '__ID__',
+                      to: null,
+                      gas: '0',
+                      from: 'account-hash-d9c89d3ef62f1c8c5f951d1e44f136f133b728ae7291ea5d4f36530b6f02a910',
+                      amount: '1',
+                      source:
+                        'uref-b27476d0aa1d55ce26512424b40b093e3057b4d79636f124a3a5e1a9f44733e8-007',
+                      target:
+                        'uref-654802c4a00cf5e05ecb5c57a7d7731b1f8fa50036c17b49a4b0a5e71dd35055-004',
+                      deploy_hash:
+                        '84ad4a6aa15ac60810c854f8463fa83f1fecd1f4ec51088cd22baf7da47bbdf5'
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }).replace('"__ID__"', id);
+
+  const writeTransferId = (text: string): unknown =>
+    new RawEvent(EventName.DeployProcessedEventType, text, '1')
+      .parseAsDeployProcessedEvent()
+      .deployProcessed.executionResult.success!.effect.transforms[0].transform.parseAsWriteTransfer()
+      .id;
+
+  it('parses DeployProcessed with its WriteTransfer', () => {
+    expect(writeTransferId(deployProcessedWithTransferId('7'))).to.equal(7);
+  });
+
+  it('DeployProcessed: a WriteTransfer id above 2^53 is never yielded rounded', () => {
+    const unsafeId = '9007199254740993';
+    const text = deployProcessedWithTransferId(unsafeId);
+    expect(text).to.contain(`"id":${unsafeId}`);
+
+    let id: unknown;
+    try {
+      id = writeTransferId(text);
+    } catch {
+      return;
+    }
+    // No double holds this id, so any number here is a rounded one.
+    expect(id).to.not.be.a('number');
   });
 
   it('shouldHandleEvent still matches when the raw text holds an unsafe integer', () => {
@@ -300,6 +381,41 @@ describe('RawEvent — malformed payloads', () => {
         FinalitySignature: null
       }).parseAsFinalitySignatureEvent()
     ).to.throw('FinalitySignatureWrapper is nil');
+  });
+
+  it('TransactionAccepted: a deploy that fails validation throws with the validation reason', () => {
+    const deploy = structuredClone(infoGetDeployJson.deploy);
+    deploy.header.gas_price = 2;
+
+    const error = thrownBy(() =>
+      raw(EventName.TransactionAcceptedEventType, {
+        TransactionAccepted: { Deploy: deploy }
+      }).parseAsTransactionAcceptedEvent()
+    );
+
+    expect(error.message).to.include(
+      'Failed to match any transaction structure'
+    );
+    expect(error.message).to.include('Invalid deploy hash or body hash');
+  });
+
+  it('TransactionProcessed: a payload that fails to parse throws naming it, with the reason', () => {
+    const json = structuredClone(transactionProcessedJson) as any;
+    json.TransactionProcessed.execution_result = { Version2: { garbage: 1 } };
+
+    const error = thrownBy(() =>
+      raw(
+        EventName.TransactionProcessedEventType,
+        json
+      ).parseAsTransactionProcessedEvent()
+    );
+
+    const messages = causeMessages(error);
+    expect(messages.join(' | ')).to.not.include('Cannot read properties');
+    expect(error.message).to.include('TransactionProcessedPayload');
+    // The underlying reason travels as the innermost cause.
+    expect(messages.at(-1)).to.not.include('TransactionProcessedPayload');
+    expect(error.message).to.include(messages.at(-1)!);
   });
 
   it('the thrown parse error keeps the underlying failure as its cause', () => {

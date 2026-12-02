@@ -338,3 +338,56 @@ describe('SpeculativeExecResult.fromJSON — execution_result shapes', () => {
     expect(result.isV1 || result.isV2).to.be.true;
   });
 });
+
+describe('SpeculativeClient — execution_result members it cannot represent', () => {
+  const unsafeTransfer = {
+    Version2: {
+      amount: '1',
+      transaction_hash: { Version1: HASH_HEX },
+      from: {
+        AccountHash:
+          'account-hash-d9c89d3ef62f1c8c5f951d1e44f136f133b728ae7291ea5d4f36530b6f02a910'
+      },
+      gas: '0',
+      id: '9007199254740993',
+      source:
+        'uref-b27476d0aa1d55ce26512424b40b093e3057b4d79636f124a3a5e1a9f44733e8-007',
+      target:
+        'uref-654802c4a00cf5e05ecb5c57a7d7731b1f8fa50036c17b49a4b0a5e71dd35055-004',
+      to: 'account-hash-c54c0a2fd689a68dd4114d4852fefa414d24d04f531176729070ca83bd924bea'
+    }
+  };
+
+  const callWithV2 = (overrides: Record<string, unknown>) => {
+    const { handler } = createHandler(request => ({
+      jsonrpc: '2.0',
+      id: request.id?.toJSON(),
+      result: { execution_result: { ...v2ExecutionResult, ...overrides } }
+    }));
+    return new SpeculativeClient(handler).speculativeExec('1', buildDeploy());
+  };
+
+  it.each([
+    ['a transfer id above 2^53', { transfers: [unsafeTransfer] }],
+    ['a limit above 2^53', { limit: '9007199254740993' }],
+    ['mistyped effects', { effects: 'x' }]
+  ])('rejects a v2 result with %s', async (_name, overrides) => {
+    await expect(callWithV2(overrides)).rejects.toThrow();
+  });
+
+  it('rejects a v1 result with a cost above 2^53', async () => {
+    const { handler } = createHandler(request => ({
+      jsonrpc: '2.0',
+      id: request.id?.toJSON(),
+      result: {
+        execution_result: {
+          Success: { ...v1ExecutionResult.Success, cost: '9007199254740993' }
+        }
+      }
+    }));
+
+    await expect(
+      new SpeculativeClient(handler).speculativeExec('1', buildDeploy())
+    ).rejects.toThrow();
+  });
+});

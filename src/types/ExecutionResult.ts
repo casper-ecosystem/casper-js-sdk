@@ -14,6 +14,33 @@ import { Transform, TransformKey } from './Transform';
 import { TransactionHash } from './Transaction';
 import { Message } from './MessageTopic';
 
+const rethrow = (error: Error): never => {
+  throw error;
+};
+
+/** Emits the versioned wrapper that `ExecutionResult.fromJSON` reads back. */
+const serializeVersionedExecutionResult = (value?: ExecutionResult) => {
+  if (!value) return value;
+  if (value.originExecutionResultV2) {
+    return {
+      Version2: TypedJSON.toPlainJson(
+        value.originExecutionResultV2,
+        ExecutionResultV2
+      )
+    };
+  }
+  if (value.originExecutionResultV1) {
+    return {
+      Version1: TypedJSON.toPlainJson(
+        value.originExecutionResultV1,
+        ExecutionResultV1
+      )
+    };
+  }
+  // A hand-built result has no origin; its own fields match the Version2 shape.
+  return { Version2: ExecutionResult.toJSON(value) };
+};
+
 /**
  * Represents an operation performed during a transaction.
  */
@@ -421,13 +448,15 @@ export class ExecutionResult {
    *
    * @param data The JSON data representing the execution result.
    * @returns The deserialized `ExecutionResult`.
-   * @throws Error if the data format is invalid or unknown.
+   * @throws Error if the data format is invalid or unknown, or any member of the
+   * nested result fails to parse.
    */
   public static fromJSON(data: any): ExecutionResult {
     if (data?.Version2) {
       const executionResultV2 = TypedJSON.parse(
         data.Version2,
-        ExecutionResultV2
+        ExecutionResultV2,
+        { errorHandler: rethrow }
       );
 
       if (executionResultV2) {
@@ -449,7 +478,8 @@ export class ExecutionResult {
     } else if (data?.Version1) {
       const executionResultV1 = TypedJSON.parse(
         data.Version1,
-        ExecutionResultV1
+        ExecutionResultV1,
+        { errorHandler: rethrow }
       );
       if (executionResultV1) {
         return ExecutionResult.fromV1(executionResultV1);
@@ -663,7 +693,8 @@ export class ExecutionInfo {
     deserializer: json => {
       if (!json) return;
       return ExecutionResult.fromJSON(json);
-    }
+    },
+    serializer: serializeVersionedExecutionResult
   })
   public executionResult: ExecutionResult;
 
@@ -727,7 +758,8 @@ export class DeployExecutionInfo {
     deserializer: json => {
       if (!json) return;
       return ExecutionResult.fromJSON(json);
-    }
+    },
+    serializer: serializeVersionedExecutionResult
   })
   public executionResult: ExecutionResult;
 

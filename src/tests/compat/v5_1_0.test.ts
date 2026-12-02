@@ -170,7 +170,7 @@ describe('compatibility with casper-js-sdk@5.1.0', () => {
     ];
 
     // Cases whose output deliberately no longer matches 5.1.0, because what
-    // 5.1.0 emitted was not the node's wire format (see CHANGELOG 5.2.0).
+    // 5.1.0 emitted was not the node's wire format (see CHANGELOG).
     // Pinned to these digests rather than the golden's, so accidental drift
     // still fails while the intended divergence stays declared.
     const DIVERGES_FROM_5_1_0: Record<string, string> = {
@@ -189,7 +189,15 @@ describe('compatibility with casper-js-sdk@5.1.0', () => {
       'eraSummary/v2DelegatorKind':
         '9ad998e81dcc45d7fcc6e014da0cc1e9fcd2e1e9b93705f631ed3828f992efb9',
       'rpc/transactionWithListU8':
-        'e9b5f3955a6ed3342e72e85e262d7933c41ba51b9e12b772986dbe18b584bf34'
+        '40711c3957c1867a72309ff7d2e881d9eb6bb079219131cf87435f15904c0a3f',
+      'rpc/transactionWithEra':
+        '7ca0f18bd3140855bfbf4c106729d4feeef602ccb8091061aff6469135894fd5',
+      'rpc/addReservation':
+        '746b48e109453ed0304b1964e03d08167cac2a3d982e02d26d24f3b1f64b1a1a',
+      'rpc/transactionWithKeys':
+        '3e68378aa8bc1904387098f4a7a84f786d58e18bc1af538109f29663de67f116',
+      'rpc/transactionBidAddr':
+        '7f1cc2efb35dcce9a7922ceda2a1f259a604f0343184c1b96bd72f87c16d476d'
     };
 
     it('covers every case the golden recorded', () => {

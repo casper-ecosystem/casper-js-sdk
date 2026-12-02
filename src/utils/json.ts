@@ -1,4 +1,4 @@
-const INTEGER_TOKEN = /^-?(0|[1-9]\d*)$/;
+const NUMBER_TOKEN = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/;
 
 function isNumberChar(c: number): boolean {
   return (
@@ -12,9 +12,9 @@ function isNumberChar(c: number): boolean {
 }
 
 /**
- * `JSON.parse` that keeps integers above 2^53 exact by turning every integer
- * literal that is not a safe integer into a string. Uses no reviver
- * `context.source`, which Hermes and older Safari lack.
+ * `JSON.parse` that never rounds an integer: any number literal whose value is an
+ * integer outside the safe range (`9007199254740993`, `1e300`, `1.0e19`) or overflows
+ * to `Infinity` becomes its raw token text. Uses no reviver `context.source`, which Hermes and older Safari lack.
  */
 export function parseJsonLossless(text: string): any {
   let out = '';
@@ -35,7 +35,12 @@ export function parseJsonLossless(text: string): any {
       let j = i + 1;
       while (j < text.length && isNumberChar(text.charCodeAt(j))) j++;
       const token = text.slice(i, j);
-      if (INTEGER_TOKEN.test(token) && !Number.isSafeInteger(Number(token))) {
+      const value = Number(token);
+      if (
+        !Number.isSafeInteger(value) &&
+        (Number.isInteger(value) || !Number.isFinite(value)) &&
+        NUMBER_TOKEN.test(token)
+      ) {
         out += text.slice(last, i) + '"' + token + '"';
         last = j;
       }

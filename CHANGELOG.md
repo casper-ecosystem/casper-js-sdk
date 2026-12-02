@@ -47,17 +47,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `TransactionV1.fromJSON()` hid the underlying parse error
 - `getDeploy`, `getTransactionByTransactionHash`, `getTransactionByDeployHash` and their finalized-approval variants reject a response whose body does not validate or whose hash differs from the requested one
 - Deploy, transaction, finalized-approval and block-transfer getters and `SpeculativeClient` reject a response with a malformed member instead of resolving as a partial object
-- u64 values above 2^53 in RPC and SSE responses are no longer rounded; the strict getters and, on other methods, a `number` field holding one reject the call
-- `Deploy.fromJSON()` re-encoded `List<List<U8>>` args holding `List<U8>` bytes as `List<U8>`, so such a deploy did not validate
-- A serialized `InfoGetTransactionResult` writes `transaction` via `Transaction.toJSON()`, so `InfoGetTransactionResult.fromJSON()` reads it back
+- u64 values above 2^53 in RPC and SSE responses, in any number notation, are no longer rounded; the strict getters and, on other methods, a `number` field holding one reject the call
+- `Deploy.fromJSON()` re-encoded `List<List<U8>>` args holding `List<U8>` bytes as `List<U8>`, so such a deploy did not validate; `CLValueParser.fromBytesWithType()` now reads those args back
+- A serialized `InfoGetTransactionResult` writes `transaction` via `Transaction.toJSON()`, so `InfoGetTransactionResult.fromJSON()` reads it back, including `executionInfo`
 - JSON-RPC error bodies no longer make `HttpError.isNotFound()` true
 - An unknown speculative `execution_result` throws
 - With custom headers set, `HttpHandler` sends them only to the endpoint's origin when following a 307/308 redirect; other redirects reject
-- Network errors no longer carry request headers or the URL query; `cause` is a sanitized copy of the original error
+- Network errors no longer carry request headers, the URL query or URL credentials; `cause` is a sanitized copy of the original error chain
+- SSE parse errors name the payload that failed and carry its cause
 
 ### Changed
 
 - RPC requests time out after 30 s and responses are capped at 64 MiB; use `HttpHandler.setRequestTimeout()` / `setMaxResponseSize()` to change
+- `ExecutionInfo` and `DeployExecutionInfo` serialize `execution_result` in the node's `{"Version2": …}` / `{"Version1": …}` form instead of flat
 - Each request has its own JSON-RPC id; a response whose `id` or `jsonrpc` is present but does not match is rejected
 
 ### [5.3.1] - 2026-11-02

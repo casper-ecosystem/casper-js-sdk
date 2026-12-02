@@ -90,7 +90,7 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(paramDeployHash)
     );
 
-    const result = this.parseResponseStrict(InfoGetDeployResult, resp.result);
+    const result = this.parseDeployResult(resp.result);
     result.rawJSON = resp.result;
     this.assertRequestedHash(hash, result.deploy.hash);
 
@@ -106,7 +106,7 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(paramDeployHash)
     );
 
-    const result = this.parseResponseStrict(InfoGetDeployResult, resp.result);
+    const result = this.parseDeployResult(resp.result);
     result.rawJSON = resp.result;
     this.assertRequestedHash(hash, result.deploy.hash);
 
@@ -129,7 +129,8 @@ export class RpcClient implements IClient {
 
     const result = this.parseResponseStrict(
       InfoGetTransactionResultV1Compatible,
-      resp.result
+      resp.result,
+      'InfoGetTransactionResultV1Compatible'
     );
     result.rawJSON = resp.result;
 
@@ -160,7 +161,8 @@ export class RpcClient implements IClient {
 
     const result = this.parseResponseStrict(
       InfoGetTransactionResultV1Compatible,
-      resp.result
+      resp.result,
+      'InfoGetTransactionResultV1Compatible'
     );
     result.rawJSON = resp.result;
 
@@ -192,7 +194,8 @@ export class RpcClient implements IClient {
 
     const result = this.parseResponseStrict(
       InfoGetTransactionResultV1Compatible,
-      resp.result
+      resp.result,
+      'InfoGetTransactionResultV1Compatible'
     );
     result.rawJSON = resp.result;
 
@@ -224,7 +227,8 @@ export class RpcClient implements IClient {
 
     const result = this.parseResponseStrict(
       InfoGetTransactionResultV1Compatible,
-      resp.result
+      resp.result,
+      'InfoGetTransactionResultV1Compatible'
     );
     result.rawJSON = resp.result;
 
@@ -270,7 +274,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(stateRootHashParam) as ParamStateRootHash
     );
 
-    const result = this.parseResponse(StateGetItemResult, resp.result);
+    const result = this.parseResponse(
+      StateGetItemResult,
+      resp.result,
+      'StateGetItemResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -289,7 +297,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(queryGlobalStateParam) as ParamQueryGlobalState
     );
 
-    const result = this.parseResponse(QueryGlobalStateResult, resp.result);
+    const result = this.parseResponse(
+      QueryGlobalStateResult,
+      resp.result,
+      'QueryGlobalStateResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -313,7 +325,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(queryGlobalStateParam) as ParamQueryGlobalState
     );
 
-    const result = this.parseResponse(QueryGlobalStateResult, resp.result);
+    const result = this.parseResponse(
+      QueryGlobalStateResult,
+      resp.result,
+      'QueryGlobalStateResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -337,7 +353,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(queryGlobalStateParam) as ParamQueryGlobalState
     );
 
-    const result = this.parseResponse(QueryGlobalStateResult, resp.result);
+    const result = this.parseResponse(
+      QueryGlobalStateResult,
+      resp.result,
+      'QueryGlobalStateResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -372,7 +392,11 @@ export class RpcClient implements IClient {
       );
     }
 
-    const result = this.parseResponse(QueryGlobalStateResult, resp.result);
+    const result = this.parseResponse(
+      QueryGlobalStateResult,
+      resp.result,
+      'QueryGlobalStateResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -389,7 +413,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(getStateEntityParam) as ParamGetStateEntity
     );
 
-    const result = this.parseResponse(StateGetEntityResult, resp.result);
+    const result = this.parseResponse(
+      StateGetEntityResult,
+      resp.result,
+      'StateGetEntityResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -410,7 +438,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(getStateEntityParam) as ParamGetStateEntity
     );
 
-    const result = this.parseResponse(StateGetEntityResult, resp.result);
+    const result = this.parseResponse(
+      StateGetEntityResult,
+      resp.result,
+      'StateGetEntityResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -431,7 +463,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(getStateEntityParam) as ParamGetStateEntity
     );
 
-    const result = this.parseResponse(StateGetEntityResult, resp.result);
+    const result = this.parseResponse(
+      StateGetEntityResult,
+      resp.result,
+      'StateGetEntityResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -451,7 +487,11 @@ export class RpcClient implements IClient {
       accountInfoBalance.toJSON() as ParamGetAccountInfoBalance
     );
 
-    const result = this.parseResponse(StateGetAccountInfo, resp.result);
+    const result = this.parseResponse(
+      StateGetAccountInfo,
+      resp.result,
+      'StateGetAccountInfo'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -471,7 +511,11 @@ export class RpcClient implements IClient {
       accountInfoBalance.toJSON() as ParamGetAccountInfoBalance
     );
 
-    const result = this.parseResponse(StateGetAccountInfo, resp.result);
+    const result = this.parseResponse(
+      StateGetAccountInfo,
+      resp.result,
+      'StateGetAccountInfo'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -507,7 +551,11 @@ export class RpcClient implements IClient {
       accountInfoBalance.toJSON() as ParamGetAccountInfoBalance
     );
 
-    const result = this.parseResponse(StateGetAccountInfo, resp.result);
+    const result = this.parseResponse(
+      StateGetAccountInfo,
+      resp.result,
+      'StateGetAccountInfo'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -550,7 +598,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(stateDictionaryParam) as StateGetDictionaryRequest
     );
 
-    const result = this.parseResponse(StateGetDictionaryResult, resp.result);
+    const result = this.parseResponse(
+      StateGetDictionaryResult,
+      resp.result,
+      'StateGetDictionaryResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -569,7 +621,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(stateBalance) as StateGetBalanceRequest
     );
 
-    const result = this.parseResponse(StateGetBalanceResult, resp.result);
+    const result = this.parseResponse(
+      StateGetBalanceResult,
+      resp.result,
+      'StateGetBalanceResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -587,7 +643,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(stateBalance) as StateGetBalanceRequest
     );
 
-    const result = this.parseResponse(StateGetBalanceResult, resp.result);
+    const result = this.parseResponse(
+      StateGetBalanceResult,
+      resp.result,
+      'StateGetBalanceResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -596,7 +656,11 @@ export class RpcClient implements IClient {
   async getEraInfoLatest(): Promise<ChainGetEraInfoResult> {
     const resp = await this.processRequest(Method.GetEraInfo, null);
 
-    const result = this.parseResponse(ChainGetEraInfoResult, resp.result);
+    const result = this.parseResponse(
+      ChainGetEraInfoResult,
+      resp.result,
+      'ChainGetEraInfoResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -613,7 +677,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(blockIdentifierParam) as ParamBlockIdentifier
     );
 
-    const result = this.parseResponse(ChainGetEraInfoResult, resp.result);
+    const result = this.parseResponse(
+      ChainGetEraInfoResult,
+      resp.result,
+      'ChainGetEraInfoResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -628,7 +696,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(blockIdentifierParam) as ParamBlockIdentifier
     );
 
-    const result = this.parseResponse(ChainGetEraInfoResult, resp.result);
+    const result = this.parseResponse(
+      ChainGetEraInfoResult,
+      resp.result,
+      'ChainGetEraInfoResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -639,7 +711,8 @@ export class RpcClient implements IClient {
 
     const result = this.parseResponse(
       ChainGetBlockResultV1Compatible,
-      resp.result
+      resp.result,
+      'ChainGetBlockResultV1Compatible'
     );
     result.rawJSON = resp.result;
 
@@ -664,7 +737,8 @@ export class RpcClient implements IClient {
 
     const result = this.parseResponse(
       ChainGetBlockResultV1Compatible,
-      resp.result
+      resp.result,
+      'ChainGetBlockResultV1Compatible'
     );
     result.rawJSON = resp.result;
 
@@ -689,7 +763,8 @@ export class RpcClient implements IClient {
 
     const result = this.parseResponse(
       ChainGetBlockResultV1Compatible,
-      resp.result
+      resp.result,
+      'ChainGetBlockResultV1Compatible'
     );
     result.rawJSON = resp.result;
 
@@ -708,7 +783,8 @@ export class RpcClient implements IClient {
 
     const result = this.parseResponseStrict(
       ChainGetBlockTransfersResult,
-      resp.result
+      resp.result,
+      'ChainGetBlockTransfersResult'
     );
     result.rawJSON = resp.result;
 
@@ -728,7 +804,8 @@ export class RpcClient implements IClient {
 
     const result = this.parseResponseStrict(
       ChainGetBlockTransfersResult,
-      resp.result
+      resp.result,
+      'ChainGetBlockTransfersResult'
     );
     result.rawJSON = resp.result;
 
@@ -748,7 +825,8 @@ export class RpcClient implements IClient {
 
     const result = this.parseResponseStrict(
       ChainGetBlockTransfersResult,
-      resp.result
+      resp.result,
+      'ChainGetBlockTransfersResult'
     );
     result.rawJSON = resp.result;
 
@@ -758,7 +836,11 @@ export class RpcClient implements IClient {
   async getEraSummaryLatest(): Promise<ChainGetEraSummaryResult> {
     const resp = await this.processRequest(Method.GetEraSummary, null);
 
-    const result = this.parseResponse(ChainGetEraSummaryResult, resp.result);
+    const result = this.parseResponse(
+      ChainGetEraSummaryResult,
+      resp.result,
+      'ChainGetEraSummaryResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -775,7 +857,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(blockIdentifierParam) as ParamBlockIdentifier
     );
 
-    const result = this.parseResponse(ChainGetEraSummaryResult, resp.result);
+    const result = this.parseResponse(
+      ChainGetEraSummaryResult,
+      resp.result,
+      'ChainGetEraSummaryResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -792,7 +878,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(blockIdentifierParam) as ParamBlockIdentifier
     );
 
-    const result = this.parseResponse(ChainGetEraSummaryResult, resp.result);
+    const result = this.parseResponse(
+      ChainGetEraSummaryResult,
+      resp.result,
+      'ChainGetEraSummaryResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -828,7 +918,11 @@ export class RpcClient implements IClient {
   async getLatestAuctionInfoV1(): Promise<StateGetAuctionInfoV1Result> {
     const resp = await this.processRequest(Method.GetAuctionInfo, null);
 
-    const result = this.parseResponse(StateGetAuctionInfoV1Result, resp.result);
+    const result = this.parseResponse(
+      StateGetAuctionInfoV1Result,
+      resp.result,
+      'StateGetAuctionInfoV1Result'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -837,7 +931,11 @@ export class RpcClient implements IClient {
   async getLatestAuctionInfoV2(): Promise<StateGetAuctionInfoV2Result> {
     const resp = await this.processRequest(Method.GetAuctionInfoV2, null);
 
-    const result = this.parseResponse(StateGetAuctionInfoV2Result, resp.result);
+    const result = this.parseResponse(
+      StateGetAuctionInfoV2Result,
+      resp.result,
+      'StateGetAuctionInfoV2Result'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -879,7 +977,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(blockIdentifierParam) as ParamBlockIdentifier
     );
 
-    const result = this.parseResponse(StateGetAuctionInfoV1Result, resp.result);
+    const result = this.parseResponse(
+      StateGetAuctionInfoV1Result,
+      resp.result,
+      'StateGetAuctionInfoV1Result'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -896,7 +998,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(blockIdentifierParam) as ParamBlockIdentifier
     );
 
-    const result = this.parseResponse(StateGetAuctionInfoV2Result, resp.result);
+    const result = this.parseResponse(
+      StateGetAuctionInfoV2Result,
+      resp.result,
+      'StateGetAuctionInfoV2Result'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -938,7 +1044,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(blockIdentifierParam) as ParamBlockIdentifier
     );
 
-    const result = this.parseResponse(StateGetAuctionInfoV1Result, resp.result);
+    const result = this.parseResponse(
+      StateGetAuctionInfoV1Result,
+      resp.result,
+      'StateGetAuctionInfoV1Result'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -955,7 +1065,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(blockIdentifierParam) as ParamBlockIdentifier
     );
 
-    const result = this.parseResponse(StateGetAuctionInfoV2Result, resp.result);
+    const result = this.parseResponse(
+      StateGetAuctionInfoV2Result,
+      resp.result,
+      'StateGetAuctionInfoV2Result'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -964,7 +1078,11 @@ export class RpcClient implements IClient {
   async getStateRootHashLatest(): Promise<ChainGetStateRootHashResult> {
     const resp = await this.processRequest(Method.GetStateRootHash, null);
 
-    const result = this.parseResponse(ChainGetStateRootHashResult, resp.result);
+    const result = this.parseResponse(
+      ChainGetStateRootHashResult,
+      resp.result,
+      'ChainGetStateRootHashResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -981,7 +1099,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(blockIdentifierParam) as ParamBlockIdentifier
     );
 
-    const result = this.parseResponse(ChainGetStateRootHashResult, resp.result);
+    const result = this.parseResponse(
+      ChainGetStateRootHashResult,
+      resp.result,
+      'ChainGetStateRootHashResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -998,7 +1120,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(blockIdentifierParam) as ParamBlockIdentifier
     );
 
-    const result = this.parseResponse(ChainGetStateRootHashResult, resp.result);
+    const result = this.parseResponse(
+      ChainGetStateRootHashResult,
+      resp.result,
+      'ChainGetStateRootHashResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1009,7 +1135,8 @@ export class RpcClient implements IClient {
 
     const result = this.parseResponse(
       InfoGetValidatorChangesResult,
-      resp.result
+      resp.result,
+      'InfoGetValidatorChangesResult'
     );
     result.rawJSON = resp.result;
 
@@ -1019,7 +1146,11 @@ export class RpcClient implements IClient {
   async getStatus(): Promise<InfoGetStatusResult> {
     const resp = await this.processRequest(Method.GetStatus, null);
 
-    const result = this.parseResponse(InfoGetStatusResult, resp.result);
+    const result = this.parseResponse(
+      InfoGetStatusResult,
+      resp.result,
+      'InfoGetStatusResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1028,7 +1159,11 @@ export class RpcClient implements IClient {
   async getPeers(): Promise<InfoGetPeerResult> {
     const resp = await this.processRequest(Method.GetPeers, null);
 
-    const result = this.parseResponse(InfoGetPeerResult, resp.result);
+    const result = this.parseResponse(
+      InfoGetPeerResult,
+      resp.result,
+      'InfoGetPeerResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1043,7 +1178,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(deployRequestParam) as PutDeployRequest
     );
 
-    const result = this.parseResponse(PutDeployResult, resp.result);
+    const result = this.parseResponse(
+      PutDeployResult,
+      resp.result,
+      'PutDeployResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1062,7 +1201,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(transactionRequestParam) as PutTransactionRequest
     );
 
-    const result = this.parseResponse(PutTransactionResult, resp.result);
+    const result = this.parseResponse(
+      PutTransactionResult,
+      resp.result,
+      'PutTransactionResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1079,7 +1222,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(queryBalanceParam) as QueryBalanceRequest
     );
 
-    const result = this.parseResponse(QueryBalanceResult, resp.result);
+    const result = this.parseResponse(
+      QueryBalanceResult,
+      resp.result,
+      'QueryBalanceResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1100,7 +1247,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(queryBalanceParam) as QueryBalanceRequest
     );
 
-    const result = this.parseResponse(QueryBalanceResult, resp.result);
+    const result = this.parseResponse(
+      QueryBalanceResult,
+      resp.result,
+      'QueryBalanceResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1121,7 +1272,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(queryBalanceParam) as QueryBalanceRequest
     );
 
-    const result = this.parseResponse(QueryBalanceResult, resp.result);
+    const result = this.parseResponse(
+      QueryBalanceResult,
+      resp.result,
+      'QueryBalanceResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1142,7 +1297,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(queryBalanceParam) as QueryBalanceRequest
     );
 
-    const result = this.parseResponse(QueryBalanceResult, resp.result);
+    const result = this.parseResponse(
+      QueryBalanceResult,
+      resp.result,
+      'QueryBalanceResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1159,7 +1318,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(queryBalanceParam) as QueryBalanceDetailsRequest
     );
 
-    const result = this.parseResponse(QueryBalanceDetailsResult, resp.result);
+    const result = this.parseResponse(
+      QueryBalanceDetailsResult,
+      resp.result,
+      'QueryBalanceDetailsResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1180,7 +1343,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(queryBalanceParam) as QueryBalanceDetailsRequest
     );
 
-    const result = this.parseResponse(QueryBalanceDetailsResult, resp.result);
+    const result = this.parseResponse(
+      QueryBalanceDetailsResult,
+      resp.result,
+      'QueryBalanceDetailsResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1201,7 +1368,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(queryBalanceParam) as QueryBalanceDetailsRequest
     );
 
-    const result = this.parseResponse(QueryBalanceDetailsResult, resp.result);
+    const result = this.parseResponse(
+      QueryBalanceDetailsResult,
+      resp.result,
+      'QueryBalanceDetailsResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1222,7 +1393,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(queryBalanceParam) as QueryBalanceDetailsRequest
     );
 
-    const result = this.parseResponse(QueryBalanceDetailsResult, resp.result);
+    const result = this.parseResponse(
+      QueryBalanceDetailsResult,
+      resp.result,
+      'QueryBalanceDetailsResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1231,7 +1406,11 @@ export class RpcClient implements IClient {
   async getChainspec(): Promise<InfoGetChainspecResult> {
     const resp = await this.processRequest(Method.InfoGetChainspec, null);
 
-    const result = this.parseResponse(InfoGetChainspecResult, resp.result);
+    const result = this.parseResponse(
+      InfoGetChainspecResult,
+      resp.result,
+      'InfoGetChainspecResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1253,7 +1432,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(rewardParam) as InfoGetRewardRequest
     );
 
-    const result = this.parseResponse(InfoGetRewardResult, resp.result);
+    const result = this.parseResponse(
+      InfoGetRewardResult,
+      resp.result,
+      'InfoGetRewardResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1275,7 +1458,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(rewardParam) as InfoGetRewardRequest
     );
 
-    const result = this.parseResponse(InfoGetRewardResult, resp.result);
+    const result = this.parseResponse(
+      InfoGetRewardResult,
+      resp.result,
+      'InfoGetRewardResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1297,7 +1484,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(rewardParam) as InfoGetRewardRequest
     );
 
-    const result = this.parseResponse(InfoGetRewardResult, resp.result);
+    const result = this.parseResponse(
+      InfoGetRewardResult,
+      resp.result,
+      'InfoGetRewardResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1320,7 +1511,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(rewardParam) as InfoGetRewardRequest
     );
 
-    const result = this.parseResponse(InfoGetRewardResult, resp.result);
+    const result = this.parseResponse(
+      InfoGetRewardResult,
+      resp.result,
+      'InfoGetRewardResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1343,7 +1538,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(rewardParam) as InfoGetRewardRequest
     );
 
-    const result = this.parseResponse(InfoGetRewardResult, resp.result);
+    const result = this.parseResponse(
+      InfoGetRewardResult,
+      resp.result,
+      'InfoGetRewardResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1366,7 +1565,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(rewardParam) as InfoGetRewardRequest
     );
 
-    const result = this.parseResponse(InfoGetRewardResult, resp.result);
+    const result = this.parseResponse(
+      InfoGetRewardResult,
+      resp.result,
+      'InfoGetRewardResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1383,7 +1586,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(rewardParam) as InfoGetRewardRequest
     );
 
-    const result = this.parseResponse(InfoGetRewardResult, resp.result);
+    const result = this.parseResponse(
+      InfoGetRewardResult,
+      resp.result,
+      'InfoGetRewardResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1401,7 +1608,11 @@ export class RpcClient implements IClient {
       serializer.toPlainJson(rewardParam) as InfoGetRewardRequest
     );
 
-    const result = this.parseResponse(InfoGetRewardResult, resp.result);
+    const result = this.parseResponse(
+      InfoGetRewardResult,
+      resp.result,
+      'InfoGetRewardResult'
+    );
     result.rawJSON = resp.result;
 
     return result;
@@ -1523,18 +1734,38 @@ export class RpcClient implements IClient {
     }
   }
 
-  private parseResponse<T>(type: new (params: any) => T, response: any): T {
+  private parseDeployResult(response: any): InfoGetDeployResult {
+    const result = this.parseResponseStrict(
+      InfoGetDeployResult,
+      response,
+      'InfoGetDeployResult'
+    );
+    if (!result.deploy) {
+      throw new Error(
+        'Error parsing InfoGetDeployResult response data: missing deploy'
+      );
+    }
+    return result;
+  }
+
+  // `name` is passed explicitly because minifiers rename classes.
+  private parseResponse<T>(
+    type: new (params: any) => T,
+    response: any,
+    name: string
+  ): T {
     const serializer = new TypedJSON(type);
     const parsed = serializer.parse(response);
 
-    if (!parsed) throw new Error(`Error parsing ${type.name} response data`);
+    if (!parsed) throw new Error(`Error parsing ${name} response data`);
 
     return parsed as T;
   }
 
   private parseResponseStrict<T>(
     type: new (params: any) => T,
-    response: any
+    response: any,
+    name: string
   ): T {
     const serializer = new TypedJSON(type, {
       errorHandler: error => {
@@ -1546,12 +1777,12 @@ export class RpcClient implements IClient {
       parsed = serializer.parse(response);
     } catch (e) {
       throw new Error(
-        `Error parsing ${type.name} response data: ${toError(e).message}`,
+        `Error parsing ${name} response data: ${toError(e).message}`,
         { cause: e }
       );
     }
 
-    if (!parsed) throw new Error(`Error parsing ${type.name} response data`);
+    if (!parsed) throw new Error(`Error parsing ${name} response data`);
 
     return parsed;
   }

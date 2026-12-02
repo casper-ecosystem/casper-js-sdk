@@ -6,7 +6,9 @@ import { RpcClient } from '../../rpc/rpc_client';
 import { HttpHandler } from '../../rpc/http_handler';
 import { IHandler } from '../../rpc/client';
 import {
+  InfoGetDeployResult,
   InfoGetDeployResultV1Compatible,
+  InfoGetStatusResult,
   RpcResponse,
   StateGetEntityResult
 } from '../../rpc/response';
@@ -1324,6 +1326,98 @@ describe('RpcClient — strict response parsing', () => {
     });
   }
 
+  const deployGetters: [string, (c: RpcClient) => Promise<unknown>][] = [
+    ['getDeploy', c => c.getDeploy(DEPLOY_HASH)],
+    [
+      'getDeployFinalizedApproval',
+      c => c.getDeployFinalizedApproval(DEPLOY_HASH)
+    ]
+  ];
+  for (const [name, invoke] of deployGetters) {
+    for (const deploy of [undefined, null, 0, '']) {
+      it(`${name} rejects deploy: ${JSON.stringify(deploy)} as a parse error`, async () => {
+        const { handler } = createHandler({
+          [Method.GetDeploy]: { api_version: '2', deploy }
+        });
+
+        const err = await invoke(new RpcClient(handler)).catch(e => e);
+        expect(err).not.toBeInstanceOf(TypeError);
+        expect((err as Error).message).toBe(
+          'Error parsing InfoGetDeployResult response data: missing deploy'
+        );
+      });
+    }
+  }
+
+  const transactionGetters: [string, (c: RpcClient) => Promise<unknown>][] = [
+    [
+      'getTransactionByTransactionHash',
+      c => c.getTransactionByTransactionHash(HASH_HEX)
+    ],
+    [
+      'getTransactionByDeployHash',
+      c => c.getTransactionByDeployHash(DEPLOY_HASH)
+    ],
+    [
+      'getTransactionFinalizedApprovalByTransactionHash',
+      c => c.getTransactionFinalizedApprovalByTransactionHash(HASH_HEX)
+    ],
+    [
+      'getTransactionFinalizedApprovalByDeployHash',
+      c => c.getTransactionFinalizedApprovalByDeployHash(DEPLOY_HASH)
+    ]
+  ];
+  for (const [name, invoke] of transactionGetters) {
+    for (const body of [
+      {},
+      { transaction: null, deploy: null },
+      { transaction: { Version1: null, Deploy: null } }
+    ]) {
+      it(`${name} rejects ${JSON.stringify(body)} without a TypeError`, async () => {
+        const { handler } = createHandler({
+          [Method.GetTransaction]: { api_version: '2', ...body }
+        });
+
+        const err = await invoke(new RpcClient(handler)).catch(e => e);
+        expect(err).toBeInstanceOf(Error);
+        expect(err).not.toBeInstanceOf(TypeError);
+      });
+    }
+  }
+
+  // Minifiers rename classes, so the message must not be built from the constructor's name.
+  const withMangledName = async (type: object, run: () => Promise<void>) => {
+    const original = Object.getOwnPropertyDescriptor(type, 'name')!;
+    Object.defineProperty(type, 'name', { ...original, value: 'e' });
+    try {
+      await run();
+    } finally {
+      Object.defineProperty(type, 'name', original);
+    }
+  };
+
+  it('names the response type in a strict parse error under a minified class name', async () => {
+    const { handler } = createHandler({
+      [Method.GetDeploy]: { api_version: '2', deploy: 'x' }
+    });
+
+    await withMangledName(InfoGetDeployResult, async () => {
+      await expect(
+        new RpcClient(handler).getDeploy(DEPLOY_HASH)
+      ).rejects.toThrow(/^Error parsing InfoGetDeployResult response data: /);
+    });
+  });
+
+  it('names the response type in a lenient parse error under a minified class name', async () => {
+    const { handler } = createHandler({ [Method.GetStatus]: 'null' });
+
+    await withMangledName(InfoGetStatusResult, async () => {
+      await expect(new RpcClient(handler).getStatus()).rejects.toThrow(
+        'Error parsing InfoGetStatusResult response data'
+      );
+    });
+  });
+
   it('getStatus still resolves when a member has the wrong type', async () => {
     const { handler } = createHandler({
       [Method.GetStatus]: {
@@ -1632,8 +1726,8 @@ describe('RpcClient — Deploy validation on the strict set', () => {
     });
 
     await expect(
-      new RpcClient(handler).getTransactionByDeployHash(HASH_HEX)
-    ).rejects.toThrow();
+      new RpcClient(handler).getTransactionByDeployHash(DEPLOY_HASH)
+    ).rejects.toThrow(/Invalid deploy hash or body hash/);
   });
 
   it('getTransactionByDeployHash rejects a tampered TransactionWrapper Deploy member', async () => {
@@ -1646,8 +1740,8 @@ describe('RpcClient — Deploy validation on the strict set', () => {
     });
 
     await expect(
-      new RpcClient(handler).getTransactionByDeployHash(HASH_HEX)
-    ).rejects.toThrow();
+      new RpcClient(handler).getTransactionByDeployHash(DEPLOY_HASH)
+    ).rejects.toThrow(/Invalid deploy hash or body hash/);
   });
 });
 
