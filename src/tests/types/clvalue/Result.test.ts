@@ -6,7 +6,9 @@ import {
   CLValueParser,
   CLTypeResult,
   CLTypeString,
-  CLTypeUInt32
+  CLTypeUInt32,
+  CLTypeList,
+  CLTypeUInt8
 } from '../../../types';
 import { expectByteRoundTrip } from '../../roundtrip';
 
@@ -119,5 +121,18 @@ describe('CLValueResult tags', () => {
     expect(err.result?.isSuccess).to.be.false;
     expect(CLValueParser.toJSON(ok).bytes).to.eq('0105');
     expect(CLValueParser.toJSON(err).bytes).to.eq('0005');
+  });
+});
+
+describe('CLValueResult inner type check', () => {
+  it('rejects an inner value whose nested type differs', () => {
+    expect(() =>
+      CLValue.newCLResult(
+        new CLTypeList(CLTypeUInt8),
+        CLTypeUInt8,
+        CLValue.newCLList(CLTypeString, []),
+        true
+      )
+    ).to.throw(Error);
   });
 });

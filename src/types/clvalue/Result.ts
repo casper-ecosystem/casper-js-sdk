@@ -4,6 +4,7 @@ import { CLTypeResult } from './cltype';
 import { CLValue, IResultWithBytes } from './CLValue';
 import { CLValueParser } from './Parser';
 import { CLValueUInt8 } from './Numeric';
+import { Conversions } from '../Conversions';
 
 /**
  * Represents a Result type in the Casper type system.
@@ -21,12 +22,14 @@ export class CLValueResult {
    * @param inner - The CLValue contained within the Result.
    */
   constructor(type: CLTypeResult, isSuccess: boolean, inner: CLValue) {
-    const expectedTypeName = isSuccess
-      ? type.innerOk.getName()
-      : type.innerErr.getName();
-    const actualTypeName = inner.getType().getName();
+    const expectedType = isSuccess ? type.innerOk : type.innerErr;
+    const expectedTypeName = expectedType.toString();
+    const actualTypeName = inner.getType().toString();
 
-    if (expectedTypeName !== actualTypeName) {
+    if (
+      Conversions.encodeBase16(expectedType.toBytes()) !==
+      Conversions.encodeBase16(inner.getType().toBytes())
+    ) {
       throw new Error(
         `Inner value's type (${actualTypeName}) does not match the expected type (${expectedTypeName}) for ${
           isSuccess ? 'Ok' : 'Error'

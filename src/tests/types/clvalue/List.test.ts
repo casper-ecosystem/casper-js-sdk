@@ -9,6 +9,8 @@ import {
   CLValueParser,
   Conversions,
   CLTypeUInt32,
+  CLTypeUInt8,
+  CLTypeString,
   CLValueList,
   CLValue,
   toBytesU32
@@ -255,5 +257,34 @@ describe('CLValueList.fromBytes bounds', () => {
     );
     expect(bytes.length).toBe(0);
     expect(Date.now() - start).toBeLessThan(100);
+  });
+});
+
+describe('CLValue.newCLList and display', () => {
+  it('throws on an element of the wrong type', () => {
+    expect(() =>
+      CLValue.newCLList(CLTypeUInt8, [CLValue.newCLString('x')])
+    ).to.throw(/^CLValue\.newCLList:/);
+  });
+
+  it('accepts a nested list of the declared element type', () => {
+    expect(() =>
+      CLValue.newCLList(new CLTypeList(CLTypeUInt8), [
+        CLValue.newCLList(CLTypeUInt8, [CLValue.newCLUint8(1)])
+      ])
+    ).not.to.throw();
+  });
+
+  it('escapes elements in toString', () => {
+    const l = CLValue.newCLList(CLTypeString, [CLValue.newCLString('a","b')]);
+    expect(l.list!.toString()).to.equal('["a\\",\\"b"]');
+  });
+
+  it('keeps plain toString unchanged', () => {
+    const l = CLValue.newCLList(CLTypeString, [
+      CLValue.newCLString('a'),
+      CLValue.newCLString('b')
+    ]);
+    expect(l.list!.toString()).to.equal('["a","b"]');
   });
 });

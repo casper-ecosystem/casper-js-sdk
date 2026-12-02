@@ -6,6 +6,9 @@ import {
   CLTypeInt32,
   CLTypeMap,
   CLTypeString,
+  CLTypeList,
+  CLTypeUInt8,
+  Conversions,
   CLValueParser,
   CLValue
 } from '../../../types';
@@ -16,7 +19,7 @@ describe('CLValue CLMap implementation', () => {
     const testMap = new CLValueMap(mapType);
     testMap.append(CLValue.newCLValueBool(true), CLValue.newCLValueBool(false));
 
-    expect(testMap.toString()).to.be.eq('(true="false")');
+    expect(testMap.toString()).to.be.eq('("true"="false")');
   });
 
   it('Should be able to create Map with proper values - correct by construction', () => {
@@ -136,5 +139,76 @@ describe('CLValueMap.fromBytes bounds', () => {
       '02000000' + '0100000061' + '01000000' + '0100000062' + 'ff'.repeat(8)
     );
     expect(v.map!.length()).toBe(1);
+  });
+});
+
+describe('CLValueMap entries and types', () => {
+  const parseMap = (keyType: any, hex: string) =>
+    CLValueParser.fromJSON({
+      cl_type: { Map: { key: keyType, value: 'U8' } },
+      bytes: hex,
+      parsed: null
+    });
+
+  const noneSomeHex = '02000000' + '00' + '01' + '01' + '00000000' + '02';
+
+  it('keeps None and Some("") keys as two entries and round-trips', () => {
+    const v = parseMap({ Option: 'String' }, noneSomeHex);
+    expect(v.map!.length()).to.equal(2);
+    expect(CLValueParser.toJSON(v).bytes).to.equal(noneSomeHex);
+  });
+
+  it('displays every entry of the None/Some("") map', () => {
+    const v = parseMap({ Option: 'String' }, noneSomeHex);
+    expect(v.map!.toString().match(/\(.*?\)/g)).to.have.length(2);
+  });
+
+  it('rejects a true duplicate key', () => {
+    let caught: any;
+    try {
+      parseMap('U8', '02000000' + '0101' + '0102');
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).to.be.instanceOf(Error);
+    expect(caught.message).to.equal('Failed to parse map entry 1');
+    expect(caught.cause).to.be.instanceOf(Error);
+    expect(caught.cause.message).to.match(/already exists/);
+  });
+
+  it('accepts a structurally equal key type', () => {
+    const m = CLValue.newCLMap(new CLTypeList(CLTypeUInt8), CLTypeUInt8);
+    const key = CLValue.newCLList(CLTypeUInt8, [CLValue.newCLUint8(1)]);
+    expect(m.map!.append(key, CLValue.newCLUint8(1))).to.equal(null);
+  });
+
+  it('rejects a wrong value type', () => {
+    const m = new CLValueMap(new CLTypeMap(CLTypeString, CLTypeUInt8));
+    const err = m.append(CLValue.newCLString('k'), CLValue.newCLString('x'));
+    expect(err).to.be.instanceOf(Error);
+  });
+
+  it('keeps "__proto__" as an own entry of getMap()', () => {
+    const m = new CLValueMap(new CLTypeMap(CLTypeString, CLTypeUInt8));
+    const val = CLValue.newCLUint8(7);
+    expect(m.append(CLValue.newCLString('__proto__'), val)).to.equal(null);
+    const plain = m.getMap();
+    expect(Object.keys(plain)).to.deep.equal(['__proto__']);
+    expect(plain['__proto__']).to.equal(val);
+    expect(Object.getPrototypeOf(plain)).to.equal(Object.prototype);
+  });
+
+  it('round-trips an Any map that stops early (StoredValue fixture count)', () => {
+    const bytes =
+      '080000000a0000004665654368616e6765640100000003000000666565081000000046656557616c6c65744368616e676564010000000a0000006665655f77616c6c65740b0d0000004f666665724163636570746564040000000a000000636f6c6c656374696f6e0b08000000746f6b656e5f69640a070000006f6666657265720b050000006f776e65720b0d0000004f6666657243616e63656c6564030000000a000000636f6c6c656374696f6e0b08000000746f6b656e5f69640a070000006f6666657265720b0d000000546f6b656e44656c6973746564020000000a000000636f6c6c656374696f6e0b08000000746f6b656e5f69640a0b000000546f6b656e4c6973746564040000000a000000636f6c6c656374696f6e0b08000000746f6b656e5f69640a050000006f776e65720b050000007072696365080c000000546f6b656e4f666665726564050000000a000000636f6c6c656374696f6e0b08000000746f6b656e5f69640a070000006f6666657265720b05000000707269636508140000006164646974696f6e616c5f726563697069656e740d0b09000000546f6b656e536f6c64040000000a000000636f6c6c656374696f6e0b08000000746f6b656e5f69640a0500000062757965720b140000006164646974696f6e616c5f726563697069656e740d0b';
+    const v = CLValueParser.fromJSON({
+      cl_type: {
+        Map: { key: 'String', value: { List: { Tuple2: ['String', 'Any'] } } }
+      },
+      bytes,
+      parsed: null
+    });
+    expect(CLValueParser.toJSON(v).bytes).to.equal(bytes);
+    expect(Conversions.encodeBase16(v.bytes())).to.equal(bytes);
   });
 });

@@ -48,7 +48,7 @@ export class CLValueList {
    * @returns A string in the format "[elem1, elem2, ...]".
    */
   public toString(): string {
-    const strData = this.elements.map(one => `"${one.toString()}"`);
+    const strData = this.elements.map(one => JSON.stringify(one.toString()));
     return `[${strData.join(',')}]`;
   }
 

@@ -16,6 +16,17 @@ import { CLValueUInt32 } from './Numeric';
 import { CLValueParser } from './Parser';
 import { minEncodedSize } from './encodedSize';
 import { toBytesU32 } from '../ByteConverters';
+import { Conversions } from '../Conversions';
+
+const hex = (bytes: Uint8Array): string => Conversions.encodeBase16(bytes);
+
+function sameType(a: CLType, b: CLType): boolean {
+  return a === b || hex(a.toBytes()) === hex(b.toBytes());
+}
+
+function typeMismatch(declared: CLType, actual: CLType): boolean {
+  return declared.getTypeID() !== TypeID.Any && !sameType(declared, actual);
+}
 
 function containsAny(type: CLType): boolean {
   const id = type.getTypeID();
@@ -66,6 +77,11 @@ export class CLValueMap {
    */
   private indexedData: Map<string, CLValue> = new Map();
 
+  private keyHexes: Set<string> = new Set();
+
+  /** Entry count read from the wire when decoding stopped early on `Any`. */
+  private declaredCount?: number;
+
   /**
    * Initializes a new instance of the CLValueMap class.
    * @param mapType - The CLTypeMap representing the type of the map.
@@ -80,6 +96,7 @@ export class CLValueMap {
     this.type = mapType;
     this.data = data ?? [];
     this.indexedData = indexedData ?? new Map();
+    this.data.forEach(t => this.keyHexes.add(hex(t.inner1.bytes())));
   }
 
   /**
@@ -93,7 +110,10 @@ export class CLValueMap {
       return concat([byteKey, byteVal]);
     });
 
-    return concat([toBytesU32(this.data.length), ...kvBytes]);
+    return concat([
+      toBytesU32(this.declaredCount ?? this.data.length),
+      ...kvBytes
+    ]);
   }
 
   /**
@@ -103,7 +123,12 @@ export class CLValueMap {
   public getMap(): Record<string, CLValue> {
     const result: Record<string, CLValue> = {};
     this.indexedData.forEach((v, k) => {
-      result[k] = v;
+      Object.defineProperty(result, k, {
+        value: v,
+        enumerable: true,
+        writable: true,
+        configurable: true
+      });
     });
     return result;
   }
@@ -121,11 +146,14 @@ export class CLValueMap {
    * @returns A string representation of the map entries.
    */
   public toString(): string {
-    const b: string[] = [];
-    this.indexedData.forEach((value, key) => {
-      b.push(`(${key}="${value.toString()}")`);
-    });
-    return b.join('');
+    return this.data
+      .map(
+        t =>
+          `(${JSON.stringify(t.inner1.toString())}=${JSON.stringify(
+            t.inner2.toString()
+          )})`
+      )
+      .join('');
   }
 
   /**
@@ -186,7 +214,7 @@ export class CLValueMap {
    * @returns The number of entries in the map.
    */
   public length(): number {
-    return this.indexedData.size;
+    return this.data.length;
   }
 
   /**
@@ -196,15 +224,15 @@ export class CLValueMap {
    * @returns null if successful, or an Error if the types are invalid or the key already exists.
    */
   public append(key: CLValue, val: CLValue): Error | null {
-    if (key.type !== this.type.key) {
+    if (typeMismatch(this.type.key, key.type)) {
       return new Error('invalid key type');
     }
-    if (val.type !== this.type.val) {
+    if (typeMismatch(this.type.val, val.type)) {
       return new Error('invalid value type');
     }
 
-    const keyString = key.toString();
-    if (this.indexedData.has(keyString)) {
+    const keyHex = hex(key.bytes());
+    if (this.keyHexes.has(keyHex)) {
       return new Error('map key already exists');
     }
 
@@ -215,7 +243,9 @@ export class CLValueMap {
     }
 
     this.data.push(tuple);
-    this.indexedData.set(keyString, val);
+    this.keyHexes.add(keyHex);
+    this.declaredCount = undefined;
+    this.indexedData.set(key.toString(), val);
     return null;
   }
 
@@ -258,6 +288,7 @@ export class CLValueMap {
     for (let i = 0; i < size; i++) {
       // An `Any` consumes every remaining byte, so the loop is already bounded.
       if (anyBoundsLoop && remainder.length === 0) {
+        mapResult.declaredCount = size;
         break;
       }
       try {
@@ -267,7 +298,8 @@ export class CLValueMap {
         const valVal = CLValueParser.fromBytesByType(keyVal.bytes, mapType.val);
         remainder = valVal?.bytes ?? [];
 
-        mapResult.append(keyVal?.result, valVal?.result);
+        const err = mapResult.append(keyVal?.result, valVal?.result);
+        if (err) throw err;
       } catch (e) {
         // Continuing would leave `remainder` advanced past a key whose value
         // failed to parse: the caller gets a map missing entries and a byte

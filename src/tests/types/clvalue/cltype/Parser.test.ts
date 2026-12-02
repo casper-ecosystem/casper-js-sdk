@@ -5,6 +5,11 @@ import {
   CLValueParser,
   Conversions,
   CLTypeByteArray,
+  CLTypeOption,
+  CLTypeResult,
+  CLTypeList,
+  CLTypeString,
+  CLTypeUInt8,
   TypeID
 } from '../../../../types';
 
@@ -146,5 +151,19 @@ describe('CLType Parser', () => {
         'type name is not registered'
       );
     });
+  });
+});
+
+describe('CLType toString of nested types', () => {
+  it('prints the inner type of Option', () => {
+    expect(new CLTypeOption(new CLTypeList(CLTypeUInt8)).toString()).to.equal(
+      '(Option: (List of U8))'
+    );
+  });
+
+  it('prints the inner types of Result', () => {
+    expect(
+      new CLTypeResult(new CLTypeList(CLTypeUInt8), CLTypeString).toString()
+    ).to.equal('(Result: Ok((List of U8)), Err(String))');
   });
 });
