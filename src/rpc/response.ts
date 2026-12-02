@@ -338,7 +338,8 @@ export class InfoGetTransactionResult {
     deserializer: json => {
       if (!json) return;
       return Transaction.fromJSON(json);
-    }
+    },
+    serializer: value => value.toJSON()
   })
   transaction: Transaction;
 
@@ -364,18 +365,31 @@ export class InfoGetTransactionResult {
   }
 
   static fromJSON(json: any): InfoGetTransactionResult | null {
-    const serializer = new TypedJSON(InfoGetTransactionResultV1Compatible);
-    const temp = serializer.parse(json);
+    const wrapper = json?.transaction;
+    const isOwnShape =
+      !!wrapper &&
+      typeof wrapper === 'object' &&
+      !('Deploy' in wrapper) &&
+      !('Version1' in wrapper);
 
-    if (temp) {
-      return InfoGetTransactionResultV1Compatible.newInfoGetTransactionResultFromV1Compatible(
-        temp,
-        json
-      );
+    if (isOwnShape) {
+      const ownSerializer = new TypedJSON(InfoGetTransactionResult, {
+        errorHandler: e => {
+          throw e;
+        }
+      });
+      return ownSerializer.parse(json) ?? null;
     }
 
-    const transactionResultSerializer = new TypedJSON(InfoGetTransactionResult);
-    return transactionResultSerializer.parse(json) ?? null;
+    const temp = new TypedJSON(InfoGetTransactionResultV1Compatible).parse(
+      json
+    );
+    if (!temp) return null;
+
+    return InfoGetTransactionResultV1Compatible.newInfoGetTransactionResultFromV1Compatible(
+      temp,
+      json
+    );
   }
 }
 
@@ -490,7 +504,7 @@ export class InfoGetTransactionResultV1Compatible {
             parsedResult.blockHeight
           );
           executionInfo.executionResult.initiator = new InitiatorAddr(
-            parsedResult.deploy!.header.account
+            parsedResult.transaction.deploy.header.account
           );
           info.executionInfo = executionInfo;
         }
@@ -927,7 +941,7 @@ export class SpeculativeExecResult {
         execJson
       );
     } else {
-      console.warn('Unknown execution_result format:', execJson);
+      throw new Error('Unknown execution_result format');
     }
 
     return result;
