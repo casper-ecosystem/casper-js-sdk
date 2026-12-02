@@ -136,3 +136,26 @@ describe('CLValueResult inner type check', () => {
     ).to.throw(Error);
   });
 });
+
+describe('CLValueResult decode cost', () => {
+  const tree = (depth: number): unknown =>
+    depth === 0
+      ? 'U8'
+      : { Tuple3: [tree(depth - 1), tree(depth - 1), tree(depth - 1)] };
+
+  it('does not re-serialize a large inner type for every decoded element', () => {
+    const n = 2000;
+    const clType = { List: { Result: { ok: { Option: tree(8) }, err: 'U8' } } };
+    const hexCount = n
+      .toString(16)
+      .padStart(8, '0')
+      .match(/../g)!
+      .reverse()
+      .join('');
+    const bytes = hexCount + '0100'.repeat(n);
+    const start = Date.now();
+    const v = CLValueParser.fromJSON({ cl_type: clType, bytes } as any);
+    expect(Date.now() - start).to.be.lessThan(2000);
+    expect(v.list!.size()).to.equal(n);
+  });
+});

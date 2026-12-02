@@ -163,17 +163,28 @@ describe('CLValueMap entries and types', () => {
     expect(v.map!.toString().match(/\(.*?\)/g)).to.have.length(2);
   });
 
-  it('rejects a true duplicate key', () => {
-    let caught: any;
-    try {
-      parseMap('U8', '02000000' + '0101' + '0102');
-    } catch (e) {
-      caught = e;
-    }
-    expect(caught).to.be.instanceOf(Error);
-    expect(caught.message).to.equal('Failed to parse map entry 1');
-    expect(caught.cause).to.be.instanceOf(Error);
-    expect(caught.cause.message).to.match(/already exists/);
+  it('decodes a repeated key as the node does: both entries kept, lookup sees the last', () => {
+    const hex = '02000000' + '0101' + '0102';
+    const v = parseMap('U8', hex);
+    expect(v.map!.length()).to.equal(2);
+    expect(CLValueParser.toJSON(v).bytes).to.equal(hex);
+    expect(v.map!.get('1')!.ui8!.toNumber()).to.equal(2);
+  });
+
+  it('still rejects a repeated key in append()', () => {
+    const m = new CLValueMap(new CLTypeMap(CLTypeUInt8, CLTypeUInt8));
+    expect(m.append(CLValue.newCLUint8(1), CLValue.newCLUint8(1))).to.equal(
+      null
+    );
+    const err = m.append(CLValue.newCLUint8(1), CLValue.newCLUint8(2));
+    expect(err).to.be.instanceOf(Error);
+    expect(err!.message).to.match(/already exists/);
+  });
+
+  it('keeps the first entry for a key whose display string collides', () => {
+    const v = parseMap({ Option: 'String' }, noneSomeHex);
+    expect(v.map!.get('')!.ui8!.toNumber()).to.equal(1);
+    expect(v.map!.getMap()['']!.ui8!.toNumber()).to.equal(1);
   });
 
   it('accepts a structurally equal key type', () => {
@@ -210,5 +221,39 @@ describe('CLValueMap entries and types', () => {
     });
     expect(CLValueParser.toJSON(v).bytes).to.equal(bytes);
     expect(Conversions.encodeBase16(v.bytes())).to.equal(bytes);
+  });
+});
+
+describe('CLValueMap.fromBytes running out of input', () => {
+  const parse = (clType: any, bytes: string) =>
+    CLValueParser.fromJSON({ cl_type: clType, bytes });
+
+  it('throws when a map without Any runs out mid-map', () => {
+    let caught: any;
+    try {
+      parse({ Map: { key: 'U8', value: 'U512' } }, '02000000' + '01020500');
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught.message).to.match(
+      /^CLValueMap\.fromBytes: Failed to parse map entry 1: /
+    );
+    expect(caught.cause).to.be.instanceOf(Error);
+  });
+
+  it('throws when the type holds Any but no Any value consumed the input', () => {
+    expect(() =>
+      parse(
+        { Map: { key: 'String', value: { Option: 'Any' } } },
+        '02000000' + '05000000' + '6162636465' + '00'
+      )
+    ).to.throw(/^CLValueMap\.fromBytes: Failed to parse map entry 1/);
+  });
+
+  it('accepts an Any nested in a tuple on a zero-width side', () => {
+    const hex = '01000000' + 'aabb';
+    const v = parse({ Map: { key: 'Unit', value: { Tuple1: ['Any'] } } }, hex);
+    expect(v.map!.length()).to.equal(1);
+    expect(CLValueParser.toJSON(v).bytes).to.equal(hex);
   });
 });

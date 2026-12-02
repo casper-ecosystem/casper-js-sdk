@@ -176,3 +176,14 @@ describe('Numeric implementation tests', () => {
     });
   });
 });
+
+describe('decoded big uint bytes() isolation', () => {
+  for (const clType of ['U128', 'U256', 'U512']) {
+    it(`does not let a caller change a decoded ${clType} encoding`, () => {
+      const v = CLValueParser.fromJSON({ cl_type: clType, bytes: '020500' });
+      const out = v.bytes();
+      out[1] = 9;
+      expect(CLValueParser.toJSON(v).bytes).to.be.eq('020500');
+    });
+  }
+});

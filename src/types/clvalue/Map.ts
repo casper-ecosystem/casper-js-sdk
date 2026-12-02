@@ -1,22 +1,15 @@
 import { concat } from '@ethersproject/bytes';
 
 import { CLTypeMap, TypeID } from './cltype';
-import type {
-  CLType,
-  CLTypeList,
-  CLTypeOption,
-  CLTypeResult,
-  CLTypeTuple1,
-  CLTypeTuple2,
-  CLTypeTuple3
-} from './cltype';
+import type { CLType } from './cltype';
 import { CLValue, IResultWithBytes } from './CLValue';
 import { CLValueTuple2 } from './Tuple2';
 import { CLValueUInt32 } from './Numeric';
 import { CLValueParser } from './Parser';
-import { minEncodedSize } from './encodedSize';
+import { containsAny, holdsAnyValue, minEncodedSize } from './encodedSize';
 import { toBytesU32 } from '../ByteConverters';
 import { Conversions } from '../Conversions';
+import { toError } from '../../utils/errors';
 
 const hex = (bytes: Uint8Array): string => Conversions.encodeBase16(bytes);
 
@@ -26,35 +19,6 @@ function sameType(a: CLType, b: CLType): boolean {
 
 function typeMismatch(declared: CLType, actual: CLType): boolean {
   return declared.getTypeID() !== TypeID.Any && !sameType(declared, actual);
-}
-
-function containsAny(type: CLType): boolean {
-  const id = type.getTypeID();
-  if (id === TypeID.Any) return true;
-  if (id === TypeID.Option) return containsAny((type as CLTypeOption).inner);
-  if (id === TypeID.List) {
-    return containsAny((type as CLTypeList).elementsType);
-  }
-  if (id === TypeID.Map) {
-    const t = type as CLTypeMap;
-    return containsAny(t.key) || containsAny(t.val);
-  }
-  if (id === TypeID.Result) {
-    const t = type as CLTypeResult;
-    return containsAny(t.innerOk) || containsAny(t.innerErr);
-  }
-  if (id === TypeID.Tuple1) return containsAny((type as CLTypeTuple1).inner);
-  if (id === TypeID.Tuple2) {
-    const t = type as CLTypeTuple2;
-    return containsAny(t.inner1) || containsAny(t.inner2);
-  }
-  if (id === TypeID.Tuple3) {
-    const t = type as CLTypeTuple3;
-    return (
-      containsAny(t.inner1) || containsAny(t.inner2) || containsAny(t.inner3)
-    );
-  }
-  return false;
 }
 
 /**
@@ -79,6 +43,9 @@ export class CLValueMap {
 
   private keyHexes: Set<string> = new Set();
 
+  /** Which key (by bytes) owns each display string in `indexedData`. */
+  private displayOwners: Map<string, string> = new Map();
+
   /** Entry count read from the wire when decoding stopped early on `Any`. */
   private declaredCount?: number;
 
@@ -96,7 +63,14 @@ export class CLValueMap {
     this.type = mapType;
     this.data = data ?? [];
     this.indexedData = indexedData ?? new Map();
-    this.data.forEach(t => this.keyHexes.add(hex(t.inner1.bytes())));
+    this.data.forEach(t => {
+      const keyHex = hex(t.inner1.bytes());
+      this.keyHexes.add(keyHex);
+      const display = t.inner1.toString();
+      if (!this.displayOwners.has(display)) {
+        this.displayOwners.set(display, keyHex);
+      }
+    });
   }
 
   /**
@@ -224,6 +198,19 @@ export class CLValueMap {
    * @returns null if successful, or an Error if the types are invalid or the key already exists.
    */
   public append(key: CLValue, val: CLValue): Error | null {
+    return this.addEntry(key, val, false);
+  }
+
+  /**
+   * A repeated key is accepted only while decoding, where the node's `BTreeMap` accepts it
+   * too; string lookups then see its last value, and a different key whose display string
+   * collides never replaces the entry that claimed that string first.
+   */
+  private addEntry(
+    key: CLValue,
+    val: CLValue,
+    allowRepeatedKey: boolean
+  ): Error | null {
     if (typeMismatch(this.type.key, key.type)) {
       return new Error('invalid key type');
     }
@@ -232,7 +219,7 @@ export class CLValueMap {
     }
 
     const keyHex = hex(key.bytes());
-    if (this.keyHexes.has(keyHex)) {
+    if (!allowRepeatedKey && this.keyHexes.has(keyHex)) {
       return new Error('map key already exists');
     }
 
@@ -245,7 +232,13 @@ export class CLValueMap {
     this.data.push(tuple);
     this.keyHexes.add(keyHex);
     this.declaredCount = undefined;
-    this.indexedData.set(key.toString(), val);
+
+    const display = key.toString();
+    const owner = this.displayOwners.get(display);
+    if (owner === undefined || owner === keyHex) {
+      this.displayOwners.set(display, keyHex);
+      this.indexedData.set(display, val);
+    }
     return null;
   }
 
@@ -270,9 +263,10 @@ export class CLValueMap {
       return { result: mapResult, bytes: remainder };
     }
 
+    const mayRunOutOnAny = containsAny(mapType.key) || containsAny(mapType.val);
     const minEntrySize =
       minEncodedSize(mapType.key) + minEncodedSize(mapType.val);
-    if (minEntrySize === 0) {
+    if (minEntrySize === 0 && !mayRunOutOnAny) {
       throw new Error(
         `CLValueMap.fromBytes: ${size} entries of zero-width key and value types`
       );
@@ -283,11 +277,10 @@ export class CLValueMap {
       );
     }
 
-    const anyBoundsLoop = containsAny(mapType.key) || containsAny(mapType.val);
-
+    let lastHeldAny = false;
     for (let i = 0; i < size; i++) {
-      // An `Any` consumes every remaining byte, so the loop is already bounded.
-      if (anyBoundsLoop && remainder.length === 0) {
+      // A decoded `Any` consumed every remaining byte, so the entries left have none.
+      if (lastHeldAny && remainder.length === 0) {
         mapResult.declaredCount = size;
         break;
       }
@@ -298,13 +291,21 @@ export class CLValueMap {
         const valVal = CLValueParser.fromBytesByType(keyVal.bytes, mapType.val);
         remainder = valVal?.bytes ?? [];
 
-        const err = mapResult.append(keyVal?.result, valVal?.result);
+        const err = mapResult.addEntry(keyVal.result, valVal.result, true);
         if (err) throw err;
+        lastHeldAny =
+          mayRunOutOnAny &&
+          (holdsAnyValue(keyVal.result) || holdsAnyValue(valVal.result));
       } catch (e) {
         // Continuing would leave `remainder` advanced past a key whose value
         // failed to parse: the caller gets a map missing entries and a byte
         // offset mid-entry, misaligning everything decoded after it.
-        throw new Error(`Failed to parse map entry ${i}`, { cause: e });
+        throw new Error(
+          `CLValueMap.fromBytes: Failed to parse map entry ${i}: ${
+            toError(e).message
+          }`,
+          { cause: e }
+        );
       }
     }
 

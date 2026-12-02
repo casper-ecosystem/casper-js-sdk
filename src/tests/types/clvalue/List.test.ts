@@ -13,6 +13,9 @@ import {
   CLTypeString,
   CLValueList,
   CLValue,
+  CLTypeDynamic,
+  CLTypeUInt64,
+  TypeID,
   toBytesU32
 } from '../../../types';
 
@@ -286,5 +289,70 @@ describe('CLValue.newCLList and display', () => {
       CLValue.newCLString('b')
     ]);
     expect(l.list!.toString()).to.equal('["a","b"]');
+  });
+});
+
+describe('CLValueList with Any inside the element type', () => {
+  const parse = (clType: any, bytes: string) =>
+    CLValueParser.fromJSON({ cl_type: clType, bytes });
+
+  it('parses an empty List<Any> and round-trips its count', () => {
+    const v = parse({ List: 'Any' }, '00000000');
+    expect(v.list!.size()).toBe(0);
+    expect(CLValueParser.toJSON(v).bytes).toBe('00000000');
+  });
+
+  it('parses an empty List<Any> from a framed value', () => {
+    const framed = Conversions.decodeBase16('04000000' + '00000000' + '0e15');
+    const { result, bytes } = CLValueParser.fromBytesWithType(framed);
+    expect(result.list!.size()).toBe(0);
+    expect(bytes.length).toBe(0);
+  });
+
+  it('keeps the bytes after an empty List<Any> for the next element', () => {
+    const v = parse({ Tuple2: [{ List: 'Any' }, 'U8'] }, '0000000007');
+    expect(v.tuple2!.inner2.ui8!.toNumber()).toBe(7);
+  });
+
+  it('parses a List of Tuple1<Any>', () => {
+    const hex = '01000000' + 'aabb';
+    const v = parse({ List: { Tuple1: ['Any'] } }, hex);
+    expect(v.list!.size()).toBe(1);
+    expect(CLValueParser.toJSON(v).bytes).toBe(hex);
+  });
+
+  it('round-trips a Tuple1<Any> list whose Any consumed the later elements', () => {
+    const hex = '02000000' + 'aa';
+    const v = parse({ List: { Tuple1: ['Any'] } }, hex);
+    expect(v.list!.size()).toBe(1);
+    expect(CLValueParser.toJSON(v).bytes).toBe(hex);
+  });
+
+  it('throws when the type holds Any but no Any value consumed the input', () => {
+    expect(() =>
+      parse(
+        { List: { Tuple2: ['String', { Option: 'Any' }] } },
+        '02000000' + '05000000' + '6162636465' + '00'
+      )
+    ).toThrow();
+  });
+
+  it('sizes a Dynamic element type by its type tag', () => {
+    const { result } = CLValueList.fromBytes(
+      Conversions.decodeBase16('02000000' + '05' + '05'),
+      new CLTypeList(new CLTypeDynamic(TypeID.U64, CLTypeUInt64))
+    );
+    expect(result.size()).toBe(2);
+  });
+});
+
+describe('CLValueList running out of input', () => {
+  it('throws when a list runs out mid-list past the count bound', () => {
+    expect(() =>
+      CLValueParser.fromJSON({
+        cl_type: { List: 'U512' },
+        bytes: '02000000020500'
+      })
+    ).toThrow();
   });
 });

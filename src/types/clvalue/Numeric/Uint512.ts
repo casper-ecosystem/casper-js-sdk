@@ -20,7 +20,7 @@ export class CLValueUInt512 extends CLValueNumeric {
    * @returns A Uint8Array representing the bytes of the UInt512 value.
    */
   public bytes(): Uint8Array {
-    return this.originalBytes ?? toBytesU512(this.value);
+    return this.originalBytes?.slice() ?? toBytesU512(this.value);
   }
 
   /**

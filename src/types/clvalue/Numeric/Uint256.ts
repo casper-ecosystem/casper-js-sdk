@@ -18,7 +18,7 @@ export class CLValueUInt256 extends CLValueNumeric {
    * @returns A Uint8Array representing the bytes of the UInt256 value.
    */
   public bytes(): Uint8Array {
-    return this.originalBytes ?? toBytesU256(this.value);
+    return this.originalBytes?.slice() ?? toBytesU256(this.value);
   }
 
   /**

@@ -167,3 +167,46 @@ describe('CLType toString of nested types', () => {
     ).to.equal('(Result: Ok((List of U8)), Err(String))');
   });
 });
+
+describe('CLType byte-path depth limit for every composite tag', () => {
+  const leaf = 0x03;
+  // [tag, extra leaves each nesting level appends after the nested slot]
+  const firstSlot: [string, number, number][] = [
+    ['List', 0x0e, 0],
+    ['Result', 0x10, 1],
+    ['Map', 0x11, 1],
+    ['Tuple1', 0x12, 0],
+    ['Tuple2', 0x13, 1],
+    ['Tuple3', 0x14, 2]
+  ];
+
+  for (const [name, tag, trailing] of firstSlot) {
+    it(`rejects ${name} nested 5000 times without a RangeError`, () => {
+      const times = 5000;
+      const bytes = Uint8Array.from([
+        ...Array(times).fill(tag),
+        leaf,
+        ...Array(times * trailing).fill(leaf)
+      ]);
+      let err: any;
+      try {
+        CLTypeParser.matchBytesToCLType(bytes);
+      } catch (e) {
+        err = e;
+      }
+      expect(err).to.be.instanceOf(Error);
+      expect(err.name).not.to.equal('RangeError');
+      expect(err.message).to.match(/^CLTypeParser:.*depth/);
+    });
+  }
+
+  it('rejects nesting through the Map value slot', () => {
+    const bytes = Uint8Array.from([
+      ...Array(5000).fill([0x11, leaf]).flat(),
+      leaf
+    ]);
+    expect(() => CLTypeParser.matchBytesToCLType(bytes)).to.throw(
+      /^CLTypeParser:.*depth/
+    );
+  });
+});

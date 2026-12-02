@@ -23,15 +23,17 @@ export class CLValueResult {
    */
   constructor(type: CLTypeResult, isSuccess: boolean, inner: CLValue) {
     const expectedType = isSuccess ? type.innerOk : type.innerErr;
-    const expectedTypeName = expectedType.toString();
-    const actualTypeName = inner.getType().toString();
+    const actualType = inner.getType();
 
+    // Identity first: a decoded inner value shares the declared type object, and
+    // serializing a large type per element would make decoding quadratic.
     if (
+      expectedType !== actualType &&
       Conversions.encodeBase16(expectedType.toBytes()) !==
-      Conversions.encodeBase16(inner.getType().toBytes())
+        Conversions.encodeBase16(actualType.toBytes())
     ) {
       throw new Error(
-        `Inner value's type (${actualTypeName}) does not match the expected type (${expectedTypeName}) for ${
+        `Inner value's type (${actualType.toString()}) does not match the expected type (${expectedType.toString()}) for ${
           isSuccess ? 'Ok' : 'Error'
         }.`
       );
