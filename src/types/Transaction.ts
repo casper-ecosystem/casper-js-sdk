@@ -763,7 +763,10 @@ export class TransactionWrapper {
    * The deployment object associated with the transaction, if applicable.
    * This will contain the details of the deploy transaction.
    */
-  @jsonMember(() => Deploy, { name: 'Deploy' })
+  @jsonMember(() => Deploy, {
+    name: 'Deploy',
+    deserializer: json => (json ? Deploy.fromJSON(json) : undefined)
+  })
   deploy?: Deploy;
 
   /**

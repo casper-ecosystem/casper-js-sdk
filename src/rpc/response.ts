@@ -281,7 +281,11 @@ export class InfoGetDeployResult {
   @jsonMember({ name: 'api_version', constructor: String })
   apiVersion: string;
 
-  @jsonMember({ name: 'deploy', constructor: Deploy })
+  @jsonMember({
+    name: 'deploy',
+    constructor: Deploy,
+    deserializer: json => (json ? Deploy.fromJSON(json) : undefined)
+  })
   deploy: Deploy;
 
   @jsonMember({ name: 'execution_info', constructor: DeployExecutionInfo })
@@ -379,7 +383,10 @@ export class InfoGetDeployResultV1Compatible {
   @jsonMember({ name: 'api_version', constructor: String })
   apiVersion: string;
 
-  @jsonMember({ constructor: Deploy })
+  @jsonMember({
+    constructor: Deploy,
+    deserializer: json => (json ? Deploy.fromJSON(json) : undefined)
+  })
   deploy: Deploy;
 
   @jsonArrayMember(DeployExecutionResult, { name: 'execution_results' })
@@ -420,7 +427,10 @@ export class InfoGetTransactionResultV1Compatible {
   @jsonMember({ constructor: TransactionWrapper })
   transaction?: TransactionWrapper;
 
-  @jsonMember({ constructor: Deploy })
+  @jsonMember({
+    constructor: Deploy,
+    deserializer: json => (json ? Deploy.fromJSON(json) : undefined)
+  })
   deploy?: Deploy;
 
   @jsonMember({ constructor: ExecutionInfo, name: 'execution_info' })
