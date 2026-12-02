@@ -55,6 +55,8 @@ interface Hop {
 
 class RedirectError extends Error {}
 
+class OversizeError extends Error {}
+
 export class HttpHandler implements IHandler {
   private endpoint: string;
   private client: 'axios' | 'fetch';
@@ -124,6 +126,7 @@ export class HttpHandler implements IHandler {
 
   private async processAxiosRequest(body: string): Promise<RpcResponse> {
     const deadline = Date.now() + this.requestTimeout;
+    let text: string;
 
     try {
       const response = await this.followRedirects(
@@ -134,23 +137,33 @@ export class HttpHandler implements IHandler {
             headers: { 'Content-Type': 'application/json', ...headers },
             data: body,
             timeout: Math.max(1, deadline - Date.now()),
-            maxContentLength: this.maxResponseSize,
+            // The cap is enforced by readBodyText: axios's maxContentLength
+            // errors inside Response.text(), which Chromium reports as a network error.
+            responseType: 'stream',
             ...(manual ? { maxRedirects: 0, validateStatus: () => true } : {})
           };
-          const res = await this.httpClient!.request<RpcResponse>(config);
+          const res =
+            await this.httpClient!.request<ReadableStream<Uint8Array> | null>(
+              config
+            );
           return {
             status: res.status,
             statusText: res.statusText,
             location: res.headers?.['location'] as string | undefined,
             opaque: res.status === 0,
-            data: res.data
+            body: res.data ?? null,
+            contentLength: res.headers?.['content-length'] as string | undefined
           };
         }
       );
       if (response.status < 200 || response.status >= 300) {
         throw new HttpError(response.status, new Error(response.statusText));
       }
-      return response.data;
+      text = await this.readBodyText(
+        response.body,
+        response.contentLength,
+        async () => ''
+      );
     } catch (err) {
       if (axios.isAxiosError(err) && err.response) {
         throw new HttpError(
@@ -159,15 +172,10 @@ export class HttpHandler implements IHandler {
         );
       }
       if (
-        axios.isAxiosError(err) &&
-        err.message.startsWith('maxContentLength size')
+        err instanceof HttpError ||
+        err instanceof RedirectError ||
+        err instanceof OversizeError
       ) {
-        throw new Error(oversizeMessage(this.maxResponseSize), {
-          // eslint-disable-next-line preserve-caught-error -- the raw error carries request config
-          cause: this.sanitize(err)
-        });
-      }
-      if (err instanceof HttpError || err instanceof RedirectError) {
         throw err;
       }
       throw new Error(
@@ -177,6 +185,13 @@ export class HttpHandler implements IHandler {
         // eslint-disable-next-line preserve-caught-error -- the raw error carries request config
         { cause: this.sanitize(err) }
       );
+    }
+
+    // Lenient like axios's default JSON parsing: invalid JSON is returned as text.
+    try {
+      return JSON.parse(text);
+    } catch {
+      return text as unknown as RpcResponse;
     }
   }
 
@@ -223,7 +238,11 @@ export class HttpHandler implements IHandler {
 
       let text: string;
       try {
-        text = await this.readBodyText(response);
+        text = await this.readBodyText(
+          response.body,
+          response.headers.get('content-length'),
+          () => response.text()
+        );
       } catch (err) {
         if (timedOut) throw this.wrapFetchError(err, timedOut);
         throw err;
@@ -320,21 +339,26 @@ export class HttpHandler implements IHandler {
     });
   }
 
-  private async readBodyText(response: Response): Promise<string> {
+  /** `readWhole` is used only when there is no body stream to read. */
+  private async readBodyText(
+    body: ReadableStream<Uint8Array> | null,
+    contentLength: string | null | undefined,
+    readWhole: () => Promise<string>
+  ): Promise<string> {
     const max = this.maxResponseSize;
-    const declared = Number(response.headers.get('content-length'));
+    const declared = Number(contentLength);
     if (Number.isFinite(declared) && declared > max) {
-      await response.body?.cancel().catch(() => undefined);
-      throw new Error(oversizeMessage(max));
+      await body?.cancel().catch(() => undefined);
+      throw new OversizeError(oversizeMessage(max));
     }
 
-    if (!response.body) {
-      const text = await response.text();
-      if (utf8Length(text) > max) throw new Error(oversizeMessage(max));
+    if (!body) {
+      const text = await readWhole();
+      if (utf8Length(text) > max) throw new OversizeError(oversizeMessage(max));
       return text;
     }
 
-    const reader = response.body.getReader();
+    const reader = body.getReader();
     const decoder = new TextDecoder();
     let received = 0;
     let text = '';
@@ -344,7 +368,7 @@ export class HttpHandler implements IHandler {
       received += value.byteLength;
       if (received > max) {
         await reader.cancel().catch(() => undefined);
-        throw new Error(oversizeMessage(max));
+        throw new OversizeError(oversizeMessage(max));
       }
       text += decoder.decode(value, { stream: true });
     }
