@@ -1,4 +1,5 @@
 import { jsonObject, jsonMember, jsonArrayMember, TypedJSON } from 'typedjson';
+import { parseJsonLossless } from '../utils/json';
 
 import {
   Effect,
@@ -152,7 +153,7 @@ export class BlockAddedEvent {
       throw new Error('Parse JSON on null or undefined data');
     }
 
-    const parsedData = JSON.parse(data);
+    const parsedData = parseJsonLossless(data);
 
     if (parsedData.BlockAdded && parsedData.BlockAdded.block) {
       const serializer = new TypedJSON(BlockAddedWrapper);
@@ -348,7 +349,7 @@ export class TransactionAcceptedEvent {
     }
 
     try {
-      const parsed = JSON.parse(data);
+      const parsed = parseJsonLossless(data);
       const transactionEvent = new TransactionAcceptedEvent();
 
       const wrapper = TypedJSON.parse(
@@ -417,7 +418,7 @@ export class TransactionExpiredEvent {
     }
 
     try {
-      const parsedData = JSON.parse(data);
+      const parsedData = parseJsonLossless(data);
 
       const transactionEvent = new TransactionExpiredEvent();
       const transactionExpiredPayload = TypedJSON.parse(
@@ -533,7 +534,7 @@ export class TransactionProcessedEvent {
     }
 
     try {
-      const parsedData = JSON.parse(data);
+      const parsedData = parseJsonLossless(data);
       const transactionEvent = new TransactionProcessedEvent();
       const parsedTransactionPayload = TypedJSON.parse(
         parsedData.TransactionProcessed,
@@ -776,7 +777,7 @@ export class FinalitySignatureEvent {
     }
 
     try {
-      const parsed = JSON.parse(data);
+      const parsed = parseJsonLossless(data);
       const wrapped = TypedJSON.parse(
         parsed.FinalitySignature,
         FinalitySignatureWrapper
