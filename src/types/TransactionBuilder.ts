@@ -33,7 +33,7 @@ import {
 } from './ExecutableDeployItem';
 import { Deploy, DeployHeader } from './Deploy';
 import { resolveAuctionContractHash } from '../utils/auction-contract';
-import { toError } from '../utils/errors';
+import { toU64String } from '../utils/params';
 import { AuctionManagerEntryPoint } from '../@types';
 
 /**
@@ -162,9 +162,10 @@ abstract class TransactionBuilder<T extends TransactionBuilder<T>> {
     deployHeader.timestamp = this._timestamp;
     deployHeader.ttl = this._ttl;
 
-    if (this._pricingMode.paymentLimited?.gasPriceTolerance) {
-      deployHeader.gasPrice =
-        this._pricingMode.paymentLimited?.gasPriceTolerance;
+    const gasPriceTolerance =
+      this._pricingMode?.paymentLimited?.gasPriceTolerance;
+    if (gasPriceTolerance !== undefined) {
+      deployHeader.gasPrice = gasPriceTolerance;
     }
 
     return deployHeader;
@@ -178,13 +179,12 @@ abstract class TransactionBuilder<T extends TransactionBuilder<T>> {
    * @protected
    */
   protected _getStandardPayment(): ExecutableDeployItem {
-    if (!this._pricingMode?.paymentLimited?.paymentAmount) {
+    const paymentAmount = this._pricingMode?.paymentLimited?.paymentAmount;
+    if (paymentAmount === undefined) {
       throw new Error('PaymentAmount is not specified');
     }
 
-    return ExecutableDeployItem.standardPayment(
-      this._pricingMode.paymentLimited.paymentAmount.toString()
-    );
+    return ExecutableDeployItem.standardPayment(paymentAmount.toString());
   }
 
   /**
@@ -231,7 +231,7 @@ export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuil
   private _publicKey?: PublicKey;
   private _amount: CLValue = CLValue.newCLUInt512('0');
   private _amountRow: BigNumber | string = '0';
-  private _idTransfer?: BigNumberish;
+  private _idTransfer?: string;
 
   constructor() {
     super();
@@ -280,11 +280,15 @@ export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuil
   /**
    * Sets the transfer ID for tracking purposes.
    *
-   * @param id - A unique u64 identifier for this transfer
+   * @param id - A unique u64 identifier for this transfer; `null` or `''` means no id
    * @returns The builder instance for method chaining
+   * @throws {RangeError} If the id is not an integer from 0 to 2^64 - 1
    */
   public id(id: BigNumberish): NativeTransferBuilder {
-    this._idTransfer = id;
+    this._idTransfer =
+      id === null || id === undefined || id === ''
+        ? undefined
+        : toU64String(id, 'id');
     return this;
   }
 
@@ -330,20 +334,9 @@ export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuil
       this._idTransfer
     );
 
-    let payment: ExecutableDeployItem;
-    try {
-      payment = this._getStandardPayment();
-    } catch (error) {
-      if (toError(error).message === 'PaymentAmount is not specified') {
-        payment = ExecutableDeployItem.standardPayment('100000000'); // Assign default payment value
-      } else {
-        throw error;
-      }
-    }
-
     const deploy = Deploy.makeDeploy(
       this._getDefaultDeployHeader(),
-      payment,
+      this._getStandardPayment(),
       session
     );
 

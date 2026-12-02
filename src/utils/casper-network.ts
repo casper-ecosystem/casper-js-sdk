@@ -1,4 +1,4 @@
-import { BigNumber } from '@ethersproject/bignumber';
+import { BigNumber, BigNumberish } from '@ethersproject/bignumber';
 
 import {
   InfoGetTransactionResult,
@@ -213,17 +213,19 @@ export class CasperNetwork {
     amountMotes: string,
     deployCost: number,
     ttl: number,
-    id: number,
+    id?: BigNumberish,
     gasPriceTolerance?: number
   ): Transaction {
-    const transferBuilder = new NativeTransferBuilder()
+    let transferBuilder = new NativeTransferBuilder()
       .from(senderPublicKey)
       .target(recipientPublicKey)
       .amount(amountMotes)
       .chainName(networkName)
       .payment(deployCost, gasPriceTolerance)
-      .ttl(ttl)
-      .id(id);
+      .ttl(ttl);
+    if (id !== undefined) {
+      transferBuilder = transferBuilder.id(id);
+    }
     if (this.apiVersion === 2) {
       return transferBuilder.build();
     }

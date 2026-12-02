@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   isCasper2OrLater,
+  parseGasPrice,
   parsePaymentAmount,
   parseTransferId
 } from '../../utils/params';
@@ -78,5 +79,14 @@ describe('isCasper2OrLater', () => {
   });
   it.each(['v2.0.0', '2x', 'casper'])('throws on %j', version => {
     expect(() => isCasper2OrLater(version)).to.throw(version);
+  });
+});
+
+describe('parseGasPrice', () => {
+  it.each([1, 255])('accepts %s', v => {
+    expect(parseGasPrice(v)).to.equal(v);
+  });
+  it.each([0, 256, 1.5, -1, NaN])('throws on %s', v => {
+    expect(() => parseGasPrice(v)).to.throw(/gasPrice/);
   });
 });

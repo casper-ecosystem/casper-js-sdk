@@ -472,6 +472,37 @@ describe('createTransferTransaction', () => {
       expected.getDeploy()!.session.bytes()
     );
   });
+
+  const transfer = (apiVersion: number, id?: string) =>
+    new CasperNetwork(mockRpcClient(), apiVersion).createTransferTransaction(
+      SENDER,
+      VALIDATOR,
+      CasperNetworkName.Testnet,
+      '25000000000',
+      100_500_000,
+      1_800_000,
+      id
+    );
+
+  it('sends no id when id is omitted on Casper 2.x', () => {
+    const args = transfer(2).getTransactionV1()!.payload.fields.args;
+    expect(args.getByName('id')).toBeUndefined();
+  });
+
+  it('sends id None when id is omitted on Casper 1.5.x', () => {
+    const id = transfer(1).getDeploy()!.session.transfer!.args.getByName('id');
+    expect(id?.option?.isEmpty()).toBe(true);
+  });
+
+  it.each([2, 1])('keeps an id above 2^53 exact on apiVersion %s', v => {
+    const tx = transfer(v, '9007199254740993');
+    const args = tx.getDeploy()
+      ? tx.getDeploy()!.session.transfer!.args
+      : tx.getTransactionV1()!.payload.fields.args;
+    expect(args.getByName('id')?.option?.inner?.ui64?.toString()).toBe(
+      '9007199254740993'
+    );
+  });
 });
 
 describe('createContractCallTransaction', () => {

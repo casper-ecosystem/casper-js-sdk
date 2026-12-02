@@ -7,6 +7,8 @@ import { AuctionManagerEntryPoint, CasperNetworkName } from '../../@types';
 
 const PK_HEX =
   '0202f5a92ab6da536e7b1a351406f3744224bec85d7acbab1497b65de48a1a707b64';
+const NEW_HEX =
+  '01f0b77e728673aef7f984fd41d38a9424fd1796e07968534625c5b24b997ab34b';
 const { delegate, undelegate, redelegate } = AuctionManagerEntryPoint;
 
 const base = {
@@ -34,8 +36,9 @@ describe('makeAuctionManagerDeploy', () => {
   });
 
   it('includes new_validator for redelegate', () => {
-    const args = deployArgs(redelegate, { newValidatorPublicKeyHex: PK_HEX });
-    expect(args.args.has('new_validator')).toBe(true);
+    const args = deployArgs(redelegate, { newValidatorPublicKeyHex: NEW_HEX });
+    expect(args.getByName('new_validator')!.publicKey!.toHex()).toBe(NEW_HEX);
+    expect(args.getByName('validator')!.publicKey!.toHex()).toBe(PK_HEX);
   });
 
   it.each([delegate, undelegate] as const)(
@@ -119,6 +122,29 @@ describe('makeAuctionManagerTransaction', () => {
       ).toThrow(/paymentAmount/);
     }
   );
+
+  it('puts the new validator into a 2.x redelegate', () => {
+    const tx = makeAuctionManagerTransaction({
+      ...base,
+      contractEntryPoint: redelegate,
+      newValidatorPublicKeyHex: NEW_HEX,
+      casperNetworkApiVersion: '2.0.0'
+    });
+    const args = tx.getTransactionV1()!.payload.fields.args;
+    expect(args.getByName('new_validator')!.publicKey!.toHex()).toBe(NEW_HEX);
+    expect(args.getByName('validator')!.publicKey!.toHex()).toBe(PK_HEX);
+  });
+
+  it.each(['1.5.6', '2.0.0'])('throws for gasPrice 256 on %s', version => {
+    expect(() =>
+      makeAuctionManagerTransaction({
+        ...base,
+        contractEntryPoint: delegate,
+        gasPrice: 256,
+        casperNetworkApiVersion: version
+      })
+    ).toThrow(/gasPrice/);
+  });
 
   it('builds a TransactionV1 for 3.x', () => {
     const tx = makeAuctionManagerTransaction({

@@ -18,7 +18,7 @@ import {
   Transaction
 } from '../types';
 import { CasperNetworkName, NFTTokenStandard } from '../@types';
-import { isCasper2OrLater, parsePaymentAmount } from './params';
+import { isCasper2OrLater, parseGasPrice, parsePaymentAmount } from './params';
 
 function getNftTransferEntryPoint(
   nftStandard: NFTTokenStandard
@@ -88,6 +88,7 @@ export const makeNftTransferDeploy = ({
   gasPrice = 1
 }: IMakeNftTransferDeployParams): Deploy => {
   parsePaymentAmount(paymentAmount);
+  parseGasPrice(gasPrice);
 
   const senderPublicKey = PublicKey.newPublicKey(senderPublicKeyHex);
 
@@ -148,7 +149,7 @@ export const makeNftTransferTransaction = ({
       .from(PublicKey.fromHex(senderPublicKeyHex))
       .chainName(chainName)
       .ttl(ttl)
-      .payment(parsePaymentAmount(paymentAmount), gasPrice)
+      .payment(parsePaymentAmount(paymentAmount), parseGasPrice(gasPrice))
       .runtimeArgs(
         getRuntimeArgsForNftTransfer({
           nftStandard,

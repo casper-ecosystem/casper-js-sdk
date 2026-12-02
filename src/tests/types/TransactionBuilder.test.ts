@@ -385,6 +385,26 @@ describe('NativeTransferBuilder id and recipient', () => {
     expect(deployId(base())).toBeFalsy();
   });
 
+  it.each([null, ''])('id %j adds no id arg on the V1 path', v => {
+    const args = base()
+      .id(v as any)
+      .build()
+      .getTransactionV1()!.payload.fields.args;
+    expect(args.getByName('id')).toBeUndefined();
+  });
+
+  it.each([null, ''])('id %j is None on the Deploy path', v => {
+    expect(deployId(base().id(v as any))).toBeFalsy();
+  });
+
+  it.each(['abc', '1e3', ' 12 ', -1, 1.5, '18446744073709551616'])(
+    'id %j throws a RangeError naming id',
+    v => {
+      expect(() => base().id(v)).toThrow(RangeError);
+      expect(() => base().id(v)).toThrow(/\bid\b/);
+    }
+  );
+
   it('target then targetAccountHash sends to the account hash', () => {
     const args = base().targetAccountHash(AH2).build().getTransactionV1()!
       .payload.fields.args;
@@ -415,6 +435,32 @@ describe('TransactionBuilder.payment', () => {
   it.each([1.5, -1, NaN, 2 ** 53])('rejects %s with a RangeError', v => {
     expect(() => make().payment(v)).toThrow(RangeError);
     expect(() => make().payment(v)).toThrow(/paymentAmount/);
+  });
+
+  const deployOf = (b: NativeTransferBuilder) =>
+    b.chainName('casper-test').buildFor1_5().getDeploy()!;
+
+  it('signs payment 0 as 0 on the Deploy path', () => {
+    const deploy = deployOf(make().payment(0));
+    expect(deploy.payment.getArgByName('amount')!.ui512!.toString()).toBe('0');
+  });
+
+  it('signs gas price tolerance 0 as gasPrice 0 on the Deploy path', () => {
+    expect(deployOf(make().payment(5, 0)).header.gasPrice).toBe(0);
+  });
+
+  it('throws on the Deploy path when payment() was not called', () => {
+    expect(() => deployOf(make())).toThrow('PaymentAmount is not specified');
+  });
+
+  it('builds with the largest safe integer on the V1 path', () => {
+    const tx = make()
+      .chainName('casper-test')
+      .payment(Number.MAX_SAFE_INTEGER)
+      .build();
+    expect(
+      tx.getTransactionV1()!.payload.pricingMode.paymentLimited?.paymentAmount
+    ).toBe(Number.MAX_SAFE_INTEGER);
   });
 
   it('accepts a safe integer', () => {

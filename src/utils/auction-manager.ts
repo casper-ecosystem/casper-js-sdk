@@ -17,7 +17,7 @@ import {
 } from '../types';
 import { AuctionManagerEntryPoint, CasperNetworkName } from '../@types';
 import { resolveAuctionContractHash } from './auction-contract';
-import { isCasper2OrLater, parsePaymentAmount } from './params';
+import { isCasper2OrLater, parseGasPrice, parsePaymentAmount } from './params';
 
 export interface IMakeAuctionManagerDeployParams {
   contractEntryPoint:
@@ -55,13 +55,14 @@ export interface IMakeAuctionManagerDeployParams {
  *                        This value must be represented in its smallest unit (motes).
  *                        For example, to transfer 2.5 CSPR, provide the value `2500000000` (2.5 * 10^9 motes).
  * @param params.chainName - (Optional) The name of the Casper network chain - {CasperNetworkName}.
- *                           Must be either `'casper'` (mainnet) or `'casper-test'` (testnet).
  *                           Defaults to `'CasperNetworkName.Mainnet'` if not specified.
  * @param params.ttl - (Optional) The time-to-live (TTL) for the `Deploy` in milliseconds.
  *                      Specifies how long the `Deploy` is valid before it expires.
  *                      Defaults 1800000 (30 minutes)
  * @param params.timestamp - (Optional) The timestamp in ISO 8601 format
- * @param params.contractHash - (Optional) The custom contract hash
+ * @param params.contractHash - The auction contract hash. Required for any chain other than
+ *                              `'casper'`, `'casper-test'` and `'integration-test'`.
+ * @param params.gasPrice - (Optional) Gas price, an integer from 1 to 255. Defaults to 1.
  *
  * @returns A deploy object that can be signed and sent to the network.
  *
@@ -104,6 +105,7 @@ export const makeAuctionManagerDeploy = ({
       ? PublicKey.newPublicKey(newValidatorPublicKeyHex)
       : null;
   parsePaymentAmount(paymentAmount);
+  parseGasPrice(gasPrice);
   const auctionContractHash = resolveAuctionContractHash(
     chainName,
     contractHash
@@ -162,6 +164,7 @@ export const makeAuctionManagerTransaction = ({
 }: IMakeAuctionManagerTransactionParams): Transaction => {
   if (isCasper2OrLater(casperNetworkApiVersion)) {
     const payment = parsePaymentAmount(paymentAmount);
+    parseGasPrice(gasPrice);
 
     switch (contractEntryPoint) {
       case AuctionManagerEntryPoint.delegate: {

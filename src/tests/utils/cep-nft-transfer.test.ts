@@ -347,6 +347,40 @@ describe('CSDK-280 NFT helper fixes', () => {
     });
   }
 
+  for (const version of ['1.5.6', '2.0.0']) {
+    it(`rejects gasPrice 256 on ${version}`, () => {
+      expect(() =>
+        makeNftTransferTransaction({
+          ...base,
+          nftStandard: NFTTokenStandard.CEP47,
+          gasPrice: 256,
+          casperNetworkApiVersion: version
+        })
+      ).to.throw(/gasPrice/);
+    });
+  }
+
+  it('builds a TransactionV1 for a 3.x network', () => {
+    const tx = makeNftTransferTransaction({
+      ...base,
+      nftStandard: NFTTokenStandard.CEP47,
+      casperNetworkApiVersion: '3.0.0'
+    });
+
+    expect(tx.getTransactionV1()).to.exist;
+    expect(tx.getDeploy()).to.be.undefined;
+  });
+
+  it('throws on an unparseable version', () => {
+    expect(() =>
+      makeNftTransferTransaction({
+        ...base,
+        nftStandard: NFTTokenStandard.CEP47,
+        casperNetworkApiVersion: 'latest'
+      })
+    ).to.throw('latest');
+  });
+
   it('calls transfer_from in a CEP-95 Deploy', () => {
     const deploy = makeNftTransferDeploy({
       ...base,

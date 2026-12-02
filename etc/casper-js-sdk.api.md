@@ -602,7 +602,7 @@ export class CasperNetwork {
     // (undocumented)
     createSessionWasmTransaction(senderPublicKey: PublicKey, networkName: string, deployCost: number, ttl: number, bytes: Uint8Array, args: Args, gasPriceTolerance?: number): Transaction;
     // (undocumented)
-    createTransferTransaction(senderPublicKey: PublicKey, recipientPublicKey: PublicKey, networkName: string, amountMotes: string, deployCost: number, ttl: number, id: number, gasPriceTolerance?: number): Transaction;
+    createTransferTransaction(senderPublicKey: PublicKey, recipientPublicKey: PublicKey, networkName: string, amountMotes: string, deployCost: number, ttl: number, id?: BigNumberish, gasPriceTolerance?: number): Transaction;
     // (undocumented)
     createUndelegateTransaction(delegatorPublicKey: PublicKey, validatorPublicKey: PublicKey, networkName: string, amountMotes: string | BigNumber, deployCost: number, ttl: number, auctionContractHash?: string, gasPriceTolerance?: number): Transaction;
     // (undocumented)

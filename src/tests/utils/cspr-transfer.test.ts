@@ -3,7 +3,14 @@ import {
   makeCsprTransferDeploy,
   makeCsprTransferTransaction
 } from '../../utils/cspr-transfer';
-import { Args, CLValue, Transaction } from '../../types';
+import {
+  Args,
+  CLValue,
+  CLValueParser,
+  Deploy,
+  Transaction,
+  TransactionV1
+} from '../../types';
 
 const SENDER_HEX =
   '0202f5a92ab6da536e7b1a351406f3744224bec85d7acbab1497b65de48a1a707b64';
@@ -154,6 +161,44 @@ describe('makeCsprTransferTransaction', () => {
         ).to.throw(/paymentAmount/);
       });
     }
+  }
+
+  for (const version of [V2, V1]) {
+    it(`throws on gasPrice 256 for ${version}`, () => {
+      expect(() =>
+        makeCsprTransferTransaction({
+          ...base,
+          gasPrice: 256,
+          casperNetworkApiVersion: version
+        })
+      ).to.throw(/gasPrice/);
+    });
+  }
+
+  for (const memo of ['9007199254740993', '18446744073709551615']) {
+    it(`encodes memo ${memo} to the same bytes on both paths and through JSON`, () => {
+      const idHex = (tx: Transaction) =>
+        Buffer.from(CLValueParser.toBytesWithType(idArg(tx)!)).toString('hex');
+      const v2 = makeCsprTransferTransaction({
+        ...base,
+        memo,
+        casperNetworkApiVersion: V2
+      });
+      const v1 = makeCsprTransferTransaction({
+        ...base,
+        memo,
+        casperNetworkApiVersion: V1
+      });
+      expectIdSome(v1, memo);
+      expect(idHex(v1)).to.equal(idHex(v2));
+
+      const v2Back = TransactionV1.fromJSON(
+        TransactionV1.toJSON(v2.getTransactionV1()!)
+      );
+      const v1Back = Deploy.fromJSON(Deploy.toJSON(v1.getDeploy()!));
+      expect(idHex(Transaction.fromTransactionV1(v2Back))).to.equal(idHex(v2));
+      expect(idHex(Transaction.fromDeploy(v1Back))).to.equal(idHex(v1));
+    });
   }
 
   it('builds a TransactionV1 for a 3.x node', () => {

@@ -56,6 +56,18 @@ describe('makeCep18TransferTransaction', () => {
     }
   }
 
+  for (const version of ['1.5.6', '2.0.0']) {
+    it(`rejects gasPrice 256 on ${version}`, () => {
+      expect(() =>
+        makeCep18TransferTransaction({
+          ...params,
+          gasPrice: 256,
+          casperNetworkApiVersion: version
+        })
+      ).to.throw(/gasPrice/);
+    });
+  }
+
   it('builds a TransactionV1 for a 3.x network', () => {
     const tx = makeCep18TransferTransaction({
       ...params,

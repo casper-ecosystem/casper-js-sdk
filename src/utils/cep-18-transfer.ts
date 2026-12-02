@@ -16,7 +16,7 @@ import {
   Transaction
 } from '../types';
 import { CasperNetworkName } from '../@types';
-import { isCasper2OrLater, parsePaymentAmount } from './params';
+import { isCasper2OrLater, parseGasPrice, parsePaymentAmount } from './params';
 
 export interface IMakeCep18TransferDeployParams {
   contractPackageHash: string;
@@ -80,6 +80,7 @@ export const makeCep18TransferDeploy = ({
   gasPrice = 1
 }: IMakeCep18TransferDeployParams): Deploy => {
   parsePaymentAmount(paymentAmount);
+  parseGasPrice(gasPrice);
 
   const senderPublicKey = PublicKey.newPublicKey(senderPublicKeyHex);
   const recipientPublicKey = PublicKey.newPublicKey(recipientPublicKeyHex);
@@ -138,7 +139,7 @@ export const makeCep18TransferTransaction = ({
       .entryPoint('transfer')
       .from(PublicKey.fromHex(senderPublicKeyHex))
       .chainName(chainName)
-      .payment(parsePaymentAmount(paymentAmount), gasPrice)
+      .payment(parsePaymentAmount(paymentAmount), parseGasPrice(gasPrice))
       .ttl(ttl)
       .runtimeArgs(
         Args.fromMap({

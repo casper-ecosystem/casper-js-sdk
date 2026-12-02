@@ -55,13 +55,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Auction builders' `buildFor1_5()` fell back to the Mainnet auction contract for an unknown chain
 - `CasperNetwork` and the helpers treated any API version other than `2.x` (including `3.x`) as Casper 1.5
 - `CasperNetwork.queryLatestBalance()` on Casper 1.x returned `undefined` for a non-URef identifier
+- Casper 2.x transactions with a payment amount of `Number.MAX_SAFE_INTEGER` failed to build
+- Builders' `buildFor1_5()` signed `payment(0)` as 100000000 motes and gas price tolerance `0` as `gasPrice` 1
+- `NativeTransferBuilder.buildFor1_5()` used a 100000000-mote payment when `payment()` was not called
 
 ### Changed
 
 - `NativeTransferBuilder.id()` accepts `BigNumberish`
 - `TransactionBuilder.payment()` throws `RangeError` for a negative, fractional or unsafe amount
 - `AuctionManagerContractHashMap[CasperNetworkName.DevNet]` is empty
-- `CasperNetwork` throws `RangeError` for an `apiVersion` below 1
+- `CasperNetwork` throws `RangeError` for an `apiVersion` below 1, and `CasperNetwork.create()` no longer auto-detects for `0` or `NaN`
+- `CasperNetwork.createTransferTransaction()` takes an optional `BigNumberish` `id`, and sends id `0` as transfer id 0
+- `NativeTransferBuilder.id()` throws `RangeError` for a value outside u64, and treats `null` and `''` as no id
+- `TransferDeployItem.newTransfer()` treats id `''` as no id
+- `makeCsprTransferDeploy()`, `makeCep18TransferDeploy()`, `makeNftTransferDeploy()`, `makeAuctionManagerDeploy()` and their `make*Transaction()` counterparts throw for a `gasPrice` outside 1–255
 
 ### [5.3.1] - 2026-11-02
 

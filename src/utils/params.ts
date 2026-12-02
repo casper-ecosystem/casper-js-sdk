@@ -1,4 +1,4 @@
-import { BigNumber } from '@ethersproject/bignumber';
+import { BigNumber, BigNumberish } from '@ethersproject/bignumber';
 
 const DECIMAL = /^\d+$/;
 const API_MAJOR = /^(\d+)(?:\.|$)/;
@@ -15,6 +15,22 @@ export function parseTransferId(memo: string | undefined): string | undefined {
   return BigNumber.from(memo).toString();
 }
 
+/** Normalises a u64 to a decimal string; throws a RangeError naming `name`. */
+export function toU64String(value: BigNumberish, name: string): string {
+  let parsed: BigNumber | undefined;
+  try {
+    parsed = BigNumber.from(value);
+  } catch {
+    parsed = undefined;
+  }
+  if (!parsed || parsed.isNegative() || parsed.gt(U64_MAX)) {
+    throw new RangeError(
+      `Invalid ${name}: expected an integer from 0 to 18446744073709551615`
+    );
+  }
+  return parsed.toString();
+}
+
 /** Parses a payment amount in motes; must be decimal and a safe integer. */
 export function parsePaymentAmount(paymentAmount: string): number {
   const value = Number(paymentAmount);
@@ -24,6 +40,16 @@ export function parsePaymentAmount(paymentAmount: string): number {
     );
   }
   return value;
+}
+
+/** Validates a gas price, which Casper 2.x carries as a u8 tolerance. */
+export function parseGasPrice(gasPrice: number): number {
+  if (!Number.isInteger(gasPrice) || gasPrice < 1 || gasPrice > 255) {
+    throw new Error(
+      `Invalid gasPrice ${gasPrice}: expected an integer from 1 to 255`
+    );
+  }
+  return gasPrice;
 }
 
 /** True when a Casper API version's major is 2 or above; throws on an unparseable version. */
