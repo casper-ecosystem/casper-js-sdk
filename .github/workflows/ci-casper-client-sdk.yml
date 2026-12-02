@@ -63,7 +63,10 @@ jobs:
       # Catches a tarball swapped out from under a version that already resolved.
       # `--min-release-age=0` overrides `.npmrc`: this re-resolves against the
       # registry, where a freshness filter would check a different version set.
+      # Runs on 24.x only: npm 10 (Node 22) intermittently fails with
+      # EMISSINGSIGNATUREKEY on attestations npm 11 verifies; the lockfile is shared.
       - name: Registry signatures and provenance attestations
+        if: matrix.node-version == '24.x'
         run: npm audit signatures --min-release-age=0
 
       - name: Lints
