@@ -44,31 +44,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `InitiatorAddr.fromJSON()` accepted `{}` and lowercase keys
 - `CalltableSerialization.fromBytes()` accepted non-canonical layouts
 - `TransactionV1.fromJSON()` hid the underlying parse error
-- `makeCsprTransferTransaction()` dropped memo `"0"` and non-numeric memos, and rewrote memos like `"1e3"`
-- `NativeTransferBuilder` and `TransferDeployItem.newTransfer()` dropped transfer id `0`
+- `makeCsprTransferTransaction()` dropped memo `"0"` and non-numeric memos, and rewrote `"1e3"`
+- `NativeTransferBuilder`, `CasperNetwork.createTransferTransaction()` and `TransferDeployItem.newTransfer()` dropped transfer id `0`
 - `NativeTransferBuilder.buildFor1_5()` used the `target()` key after `targetAccountHash()`
-- The transfer, CEP-18, NFT and auction helpers' Deploy fallback ignored `gasPrice` (and `paymentAmount` for CSPR transfers)
-- The helpers parsed `paymentAmount` with `Number()` on Casper 2.x
+- Helpers' Deploy fallback ignored `gasPrice`, and `paymentAmount` for CSPR transfers
+- Helpers parsed `paymentAmount` with `Number()` on Casper 2.x
 - `makeNftTransferDeploy()` called `transfer` instead of `transfer_from` for CEP-95
-- `getRuntimeArgsForCep78Transfer()` accepted both `tokenId` and `tokenHash`, and never reported an out-of-range `tokenId`
-- `makeAuctionManagerDeploy()` built `redelegate` without `new_validator`, and added `new_validator` to `delegate`/`undelegate`
-- Auction builders' `buildFor1_5()` fell back to the Mainnet auction contract for an unknown chain
-- `CasperNetwork` and the helpers treated any API version other than `2.x` (including `3.x`) as Casper 1.5
+- `getRuntimeArgsForCep78Transfer()` accepted both `tokenId` and `tokenHash`, and ignored an out-of-range `tokenId`
+- `makeAuctionManagerDeploy()` built `redelegate` without `new_validator`, and added it to `delegate`/`undelegate`
+- Auction builders' `buildFor1_5()` used the Mainnet auction contract for an unknown chain
+- `CasperNetwork` and the helpers treated any API version other than `2.x` as Casper 1.5
 - `CasperNetwork.queryLatestBalance()` on Casper 1.x returned `undefined` for a non-URef identifier
-- Casper 2.x transactions with a payment amount of `Number.MAX_SAFE_INTEGER` failed to build
-- Builders' `buildFor1_5()` signed `payment(0)` as 100000000 motes and gas price tolerance `0` as `gasPrice` 1
-- `NativeTransferBuilder.buildFor1_5()` used a 100000000-mote payment when `payment()` was not called
+- A payment amount of `Number.MAX_SAFE_INTEGER` failed to build on Casper 2.x
+- Builders' `buildFor1_5()` replaced payment `0`, gas price tolerance `0` and a missing payment with defaults
 
 ### Changed
 
-- `NativeTransferBuilder.id()` accepts `BigNumberish`
+- `NativeTransferBuilder.id()` accepts `BigNumberish` and throws `RangeError` outside u64
+- `CasperNetwork.createTransferTransaction()` takes an optional `BigNumberish` `id`
 - `TransactionBuilder.payment()` throws `RangeError` for a negative, fractional or unsafe amount
+- `CasperNetwork` and `CasperNetwork.create()` throw `RangeError` for an `apiVersion` of `0`, `NaN` or a non-integer
 - `AuctionManagerContractHashMap[CasperNetworkName.DevNet]` is empty
-- `CasperNetwork` throws `RangeError` for an `apiVersion` below 1, and `CasperNetwork.create()` no longer auto-detects for `0` or `NaN`
-- `CasperNetwork.createTransferTransaction()` takes an optional `BigNumberish` `id`, and sends id `0` as transfer id 0
-- `NativeTransferBuilder.id()` throws `RangeError` for a value outside u64, and treats `null` and `''` as no id
-- `TransferDeployItem.newTransfer()` treats id `''` as no id
-- `makeCsprTransferDeploy()`, `makeCep18TransferDeploy()`, `makeNftTransferDeploy()`, `makeAuctionManagerDeploy()` and their `make*Transaction()` counterparts throw for a `gasPrice` outside 1–255
+- The `make*Deploy()` and `make*Transaction()` helpers throw for a `gasPrice` outside 1–255
 
 ### [5.3.1] - 2026-11-02
 

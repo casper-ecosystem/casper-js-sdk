@@ -313,7 +313,7 @@ describe('makeNftTransferTransaction', () => {
   });
 });
 
-describe('CSDK-280 NFT helper fixes', () => {
+describe('NFT helper fees, versions and entry points', () => {
   const base = {
     contractPackageHash: CONTRACT_PACKAGE_HASH,
     senderPublicKeyHex: SENDER_HEX,
