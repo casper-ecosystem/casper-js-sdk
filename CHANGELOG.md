@@ -45,21 +45,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `InitiatorAddr.fromJSON()` accepted `{}` and lowercase keys
 - `CalltableSerialization.fromBytes()` accepted non-canonical layouts
 - `TransactionV1.fromJSON()` hid the underlying parse error
-- `getDeploy`, `getTransactionByTransactionHash`, `getTransactionByDeployHash` and their finalized-approval variants reject a response whose body does not validate or whose hash differs from the requested one
-- Deploy, transaction, finalized-approval and block-transfer getters and `SpeculativeClient` reject a response with a malformed member instead of resolving as a partial object
-- u64 values above 2^53 in RPC and SSE responses, in any number notation, are no longer rounded; the strict getters and, on other methods, a `number` field holding one reject the call
-- `Deploy.fromJSON()` re-encoded `List<List<U8>>` args holding `List<U8>` bytes as `List<U8>`, so such a deploy did not validate; `CLValueParser.fromBytesWithType()` now reads those args back
-- A serialized `InfoGetTransactionResult` writes `transaction` via `Transaction.toJSON()`, so `InfoGetTransactionResult.fromJSON()` reads it back
+- Deploy, transaction and block-transfer getters reject a response that does not validate or does not match the requested hash
+- These getters and `SpeculativeClient` reject a malformed response instead of returning a partial object
+- u64 values above 2^53 in RPC and SSE responses are no longer rounded; a `number` field holding one rejects the call
+- Deploys with `List<List<U8>>` args holding `List<U8>` bytes failed validation
+- `InfoGetTransactionResult.fromJSON()` could not read a serialized `InfoGetTransactionResult`
 - JSON-RPC error bodies no longer make `HttpError.isNotFound()` true
 - An unknown speculative `execution_result` throws
-- With custom headers set, `HttpHandler` sends them only to the endpoint's origin when following a 307/308 redirect; other redirects reject
-- Network errors no longer carry request headers, the URL query or URL credentials; `cause` is a sanitized copy of the original error chain
+- With custom headers set, `HttpHandler` sends them only to the endpoint's origin; 301/302/303 redirects reject
+- Network errors no longer expose request headers, URL credentials or the query string
 - SSE parse errors name the payload that failed and carry its cause
 
 ### Changed
 
-- RPC requests time out after 30 s and responses are capped at 64 MiB; use `HttpHandler.setRequestTimeout()` / `setMaxResponseSize()` to change; on React Native the cap applies after the body is read
-- Each request has its own JSON-RPC id; a response whose `id` or `jsonrpc` is present but does not match is rejected
+- RPC requests time out after 30 s and responses are capped at 64 MiB; change with `HttpHandler.setRequestTimeout()` / `setMaxResponseSize()`
+- Each request has a unique JSON-RPC id; a response with a mismatched `id` or `jsonrpc` is rejected
 
 ### [5.3.1] - 2026-11-02
 
