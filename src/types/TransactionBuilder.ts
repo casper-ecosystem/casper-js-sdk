@@ -32,9 +32,9 @@ import {
   TransferDeployItem
 } from './ExecutableDeployItem';
 import { Deploy, DeployHeader } from './Deploy';
-import { AuctionManagerContractHashMap } from '../utils';
+import { resolveAuctionContractHash } from '../utils/auction-contract';
 import { toError } from '../utils/errors';
-import { AuctionManagerEntryPoint, CasperNetworkName } from '../@types';
+import { AuctionManagerEntryPoint } from '../@types';
 
 /**
  * Abstract base class for building Transaction V1 instances.
@@ -530,16 +530,10 @@ export class NativeAddBidBuilder extends TransactionBuilder<NativeAddBidBuilder>
 
     this._runtimeArgs = runtimeArgs;
 
-    const contractHash =
-      this._contractHash ??
-      AuctionManagerContractHashMap[this._chainName as CasperNetworkName] ??
-      AuctionManagerContractHashMap.casper;
-
-    if (!contractHash) {
-      throw new Error(
-        `Contract hash is undefined. Check _contractHash or _chainName: ${this._chainName}`
-      );
-    }
+    const contractHash = resolveAuctionContractHash(
+      this._chainName,
+      this._contractHash
+    );
 
     const session = new ExecutableDeployItem();
     session.storedContractByHash = new StoredContractByHash(
@@ -634,16 +628,10 @@ export class NativeWithdrawBidBuilder extends TransactionBuilder<NativeWithdrawB
       amount: this._amount
     });
 
-    const contractHash =
-      this._contractHash ??
-      AuctionManagerContractHashMap[this._chainName as CasperNetworkName] ??
-      AuctionManagerContractHashMap.casper;
-
-    if (!contractHash) {
-      throw new Error(
-        `Contract hash is undefined. Check _contractHash or _chainName: ${this._chainName}`
-      );
-    }
+    const contractHash = resolveAuctionContractHash(
+      this._chainName,
+      this._contractHash
+    );
 
     const session = new ExecutableDeployItem();
     session.storedContractByHash = new StoredContractByHash(
@@ -743,16 +731,10 @@ export class NativeDelegateBuilder extends TransactionBuilder<NativeDelegateBuil
       throw new Error('Initiator addr is not specified');
     }
 
-    const contractHash =
-      this._contractHash ??
-      AuctionManagerContractHashMap[this._chainName as CasperNetworkName] ??
-      AuctionManagerContractHashMap.casper;
-
-    if (!contractHash) {
-      throw new Error(
-        `Contract hash is undefined. Check _contractHash or _chainName: ${this._chainName}`
-      );
-    }
+    const contractHash = resolveAuctionContractHash(
+      this._chainName,
+      this._contractHash
+    );
 
     const session = new ExecutableDeployItem();
     session.storedContractByHash = new StoredContractByHash(
@@ -856,16 +838,10 @@ export class NativeUndelegateBuilder extends TransactionBuilder<NativeUndelegate
       throw new Error('Initiator addr is not specified');
     }
 
-    const contractHash =
-      this._contractHash ??
-      AuctionManagerContractHashMap[this._chainName as CasperNetworkName] ??
-      AuctionManagerContractHashMap.casper;
-
-    if (!contractHash) {
-      throw new Error(
-        `Contract hash is undefined. Check _contractHash or _chainName: ${this._chainName}`
-      );
-    }
+    const contractHash = resolveAuctionContractHash(
+      this._chainName,
+      this._contractHash
+    );
 
     const session = new ExecutableDeployItem();
     session.storedContractByHash = new StoredContractByHash(
@@ -984,16 +960,10 @@ export class NativeRedelegateBuilder extends TransactionBuilder<NativeRedelegate
       throw new Error('Initiator addr is not specified');
     }
 
-    const contractHash =
-      this._contractHash ??
-      AuctionManagerContractHashMap[this._chainName as CasperNetworkName] ??
-      AuctionManagerContractHashMap.casper;
-
-    if (!contractHash) {
-      throw new Error(
-        `Contract hash is undefined. Check _contractHash or _chainName: ${this._chainName}`
-      );
-    }
+    const contractHash = resolveAuctionContractHash(
+      this._chainName,
+      this._contractHash
+    );
 
     const session = new ExecutableDeployItem();
     session.storedContractByHash = new StoredContractByHash(
@@ -1078,16 +1048,10 @@ export class NativeActivateBidBuilder extends TransactionBuilder<NativeActivateB
       validator: this._validator
     });
 
-    const contractHash =
-      this._contractHash ??
-      AuctionManagerContractHashMap[this._chainName as CasperNetworkName] ??
-      AuctionManagerContractHashMap.casper;
-
-    if (!contractHash) {
-      throw new Error(
-        `Contract hash is undefined. Check _contractHash or _chainName: ${this._chainName}`
-      );
-    }
+    const contractHash = resolveAuctionContractHash(
+      this._chainName,
+      this._contractHash
+    );
 
     const session = new ExecutableDeployItem();
     session.storedContractByHash = new StoredContractByHash(

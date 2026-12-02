@@ -16,7 +16,7 @@ import {
   Transaction
 } from '../types';
 import { AuctionManagerEntryPoint, CasperNetworkName } from '../@types';
-import { AuctionManagerContractHashMap } from './constants';
+import { resolveAuctionContractHash } from './auction-contract';
 
 export interface IMakeAuctionManagerDeployParams {
   contractEntryPoint:
@@ -96,14 +96,10 @@ export const makeAuctionManagerDeploy = ({
   const newValidatorValidatorPublicKey = newValidatorPublicKeyHex
     ? PublicKey.newPublicKey(newValidatorPublicKeyHex)
     : null;
-  const auctionContractHash =
-    contractHash ?? AuctionManagerContractHashMap[chainName];
-
-  if (!auctionContractHash) {
-    throw new Error(
-      `Auction contract hash is undefined for chain: ${chainName}`
-    );
-  }
+  const auctionContractHash = resolveAuctionContractHash(
+    chainName,
+    contractHash
+  );
 
   const session = new ExecutableDeployItem();
   session.storedContractByHash = new StoredContractByHash(

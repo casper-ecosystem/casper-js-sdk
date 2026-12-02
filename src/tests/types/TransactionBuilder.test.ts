@@ -15,8 +15,13 @@ import {
   PrivateKey,
   KeyAlgorithm,
   ContractCallBuilder,
+  NativeActivateBidBuilder,
+  NativeAddBidBuilder,
   NativeBurnBuilder,
   NativeDelegateBuilder,
+  NativeRedelegateBuilder,
+  NativeUndelegateBuilder,
+  NativeWithdrawBidBuilder,
   NativeTransferBuilder,
   SessionBuilder,
   TransactionEntryPointEnum,
@@ -417,5 +422,48 @@ describe('TransactionBuilder.payment', () => {
     expect(
       tx.getTransactionV1()!.payload.pricingMode.paymentLimited?.paymentAmount
     ).toBe(100000000);
+  });
+});
+
+describe('auction builders buildFor1_5 contract hash', () => {
+  const HASH = 'ab'.repeat(32);
+  const builders: [string, () => any][] = [
+    [
+      'AddBid',
+      () =>
+        new NativeAddBidBuilder().validator(PK).amount('1').delegationRate(5)
+    ],
+    ['WithdrawBid', () => new NativeWithdrawBidBuilder().validator(PK)],
+    ['Delegate', () => new NativeDelegateBuilder().validator(PK).amount('1')],
+    ['Undelegate', () => new NativeUndelegateBuilder().validator(PK)],
+    [
+      'Redelegate',
+      () => new NativeRedelegateBuilder().validator(PK).newValidator(PK)
+    ],
+    ['ActivateBid', () => new NativeActivateBidBuilder().validator(PK)]
+  ];
+  const configure = (b: any) => b.from(PK).payment(100_000_000);
+
+  it.each(builders)('%s throws for an unknown chain', (_name, make) => {
+    const b = configure(make()).chainName('casper-net-1');
+    expect(() => b.buildFor1_5()).toThrow(/casper-net-1/);
+  });
+
+  it.each(builders)('%s calls an explicit contractHash', (_name, make) => {
+    const b = configure(make()).chainName('casper-net-1').contractHash(HASH);
+    const deploy = b.buildFor1_5().getDeploy()!;
+    expect(deploy.session.storedContractByHash!.hash.hash.toHex()).toBe(HASH);
+  });
+
+  it('makeAuctionManagerDeploy throws for DevNet', () => {
+    expect(() =>
+      makeAuctionManagerDeploy({
+        contractEntryPoint: AuctionManagerEntryPoint.delegate,
+        delegatorPublicKeyHex: PK_HEX,
+        validatorPublicKeyHex: PK_HEX,
+        amount: '1',
+        chainName: CasperNetworkName.DevNet
+      } as any)
+    ).toThrow(/dev-net/);
   });
 });
