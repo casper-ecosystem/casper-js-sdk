@@ -47,8 +47,9 @@ const utf8Length = (text: string): number => {
 
 const MAX_REDIRECTS = 5;
 const MAX_CAUSE_DEPTH = 5;
-/** Shorter header or query values are not treated as secrets, so `1` or `0` cannot mangle a message. */
+/** Header and query values shorter than this are left in messages unless their name looks like a credential. */
 const MIN_SECRET_LENGTH = 6;
+const CREDENTIAL_NAME = /auth|key|token|secret|pass|cookie|session|sig/i;
 const NETWORK_ERROR_FIELDS = [
   'code',
   'errno',
@@ -350,10 +351,18 @@ export class HttpHandler implements IHandler {
   }
 
   private redact(text: string): string {
-    const secrets = new Set<string>(Object.values(this.customHeaders));
+    const secrets = new Set<string>();
+    const addNamed = (name: string, value: string) => {
+      if (value.length >= MIN_SECRET_LENGTH || CREDENTIAL_NAME.test(name)) {
+        secrets.add(value);
+      }
+    };
+    for (const [name, value] of Object.entries(this.customHeaders)) {
+      addNamed(name, value);
+    }
     try {
       const url = new URL(this.endpoint);
-      url.searchParams.forEach(value => secrets.add(value));
+      url.searchParams.forEach((value, name) => addNamed(name, value));
       for (const part of [url.username, url.password]) {
         secrets.add(part);
         secrets.add(safeDecode(part));
@@ -364,7 +373,7 @@ export class HttpHandler implements IHandler {
     }
     const forms = new Set<string>();
     for (const secret of Array.from(secrets)) {
-      if (secret.length < MIN_SECRET_LENGTH) continue;
+      if (!secret) continue;
       forms.add(secret);
       forms.add(encodeURIComponent(secret));
     }

@@ -818,6 +818,26 @@ describe('HttpHandler', () => {
           expect(texts).to.not.include('SECRET');
         });
 
+        it('redacts short credentials whatever their length', async () => {
+          fetchStub.rejects(
+            new TypeError('fetch failed for u1:pw2 key=k3 tok=t4', {
+              cause: new Error('connect ECONNREFUSED u1:pw2 k3 t4')
+            })
+          );
+          const handler = new HttpHandler(
+            'https://u1:pw2@n/rpc?api_key=k3',
+            client
+          );
+          handler.setCustomHeaders({ 'X-Auth-Token': 't4' });
+
+          const thrown = await rejection(handler);
+          for (const text of textsOf(thrown!)) {
+            for (const secret of ['u1', 'pw2', 'k3', 't4']) {
+              expect(text).to.not.include(secret);
+            }
+          }
+        });
+
         it('keeps the stack and network fields of the original failure, redacted', async () => {
           const reason = Object.assign(
             new Error('connect ECONNREFUSED n?apikey=SECRET'),
