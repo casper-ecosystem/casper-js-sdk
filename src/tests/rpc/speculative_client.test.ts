@@ -283,3 +283,31 @@ describe('SpeculativeClient — node responses', () => {
     expect(failure.transfers).to.have.lengthOf(0);
   });
 });
+
+describe('SpeculativeClient — envelope', () => {
+  it('generates a distinct request id per call when none is supplied', async () => {
+    const { handler, requests } = createHandler(request => ({
+      jsonrpc: '2.0',
+      id: request.id?.toJSON(),
+      result: { execution_result: v2ExecutionResult }
+    }));
+    const client = new SpeculativeClient(handler);
+
+    await client.speculativeExec('', buildDeploy());
+    await client.speculativeExec('', buildDeploy());
+
+    expect(requests[0].id?.toString()).not.to.equal(requests[1].id?.toString());
+  });
+
+  it('rejects a response whose id differs from the request', async () => {
+    const { handler } = createHandler(() => ({
+      jsonrpc: '2.0',
+      id: 'other',
+      result: { execution_result: v2ExecutionResult }
+    }));
+
+    await expect(
+      new SpeculativeClient(handler).speculativeExec('7', buildDeploy())
+    ).rejects.toThrow('RPC response id mismatch');
+  });
+});

@@ -9,6 +9,7 @@ import {
 import { RpcResponse, SpeculativeExecResult } from './response';
 import { IHandler } from './client';
 import { IDValue } from './id_value';
+import { assertResponseEnvelope, nextRequestId } from './envelope';
 import { Deploy } from '../types';
 
 /**
@@ -61,9 +62,7 @@ export class SpeculativeClient {
       serializer.toPlainJson(speculativeParams)
     );
 
-    if (reqID && reqID !== '0') {
-      request.id = new IDValue(reqID);
-    }
+    request.id = reqID && reqID !== '0' ? new IDValue(reqID) : nextRequestId();
 
     const resp = await this.handler.processCall(request);
 
@@ -77,18 +76,28 @@ export class SpeculativeClient {
       );
     }
 
+    let data: RpcResponse | undefined;
     try {
       const responseSerializer = new TypedJSON(RpcResponse, {
         errorHandler: error => {
           throw error;
         }
       });
-      const data = responseSerializer.parse(resp);
+      data = responseSerializer.parse(resp);
 
       if (!data) {
         throw new Error(`Error parsing JSON`);
       }
+    } catch (error) {
+      throw new Error(`Error parsing JSON, details: ${error}`, {
+        cause: error
+      });
+    }
 
+    // After the strict parse, so a mistyped envelope member reports as a parse failure.
+    assertResponseEnvelope(data, request.id);
+
+    try {
       return SpeculativeExecResult.fromJSON(data);
     } catch (error) {
       throw new Error(`Error parsing JSON, details: ${error}`, {

@@ -58,7 +58,6 @@ import {
   StateGetBalanceRequest,
   StateGetDictionaryRequest
 } from './request';
-import { IDValue } from './id_value';
 import {
   TransactionHash,
   Deploy,
@@ -67,7 +66,11 @@ import {
   Transaction,
   AuctionState
 } from '../types';
-import { HttpError } from './error';
+import {
+  assertResponseEnvelope,
+  nextRequestId,
+  toRpcFailure
+} from './envelope';
 import { sleep } from '../utils';
 import { toError } from '../utils/errors';
 
@@ -1555,19 +1558,17 @@ export class RpcClient implements IClient {
 
   private async processRequest<Request>(
     method: Method,
-    params: Request,
-    reqID = '0'
+    params: Request
   ): Promise<RpcResponse> {
     const request = RpcRequest.defaultRpcRequest(method, params);
-
-    if (reqID !== '0') {
-      request.id = IDValue.fromString(reqID);
-    }
+    request.id = nextRequestId();
 
     const resp = await this.handler.processCall(request);
 
+    assertResponseEnvelope(resp, request.id);
+
     if (resp.error) {
-      throw new HttpError(resp.error.code, resp.error);
+      throw toRpcFailure(resp.error);
     }
 
     return resp;
