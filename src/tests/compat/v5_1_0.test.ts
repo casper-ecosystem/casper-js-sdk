@@ -13,6 +13,7 @@ import {
 import {
   Bid,
   Conversions,
+  Deploy,
   EraSummary,
   Hash,
   Key,
@@ -186,7 +187,9 @@ describe('compatibility with casper-js-sdk@5.1.0', () => {
       'eraSummary/example':
         'cdf048fa84310f4e669fcc0c3b7a09c36e874c417ce18b2a786f2f0d27e280d0',
       'eraSummary/v2DelegatorKind':
-        '9ad998e81dcc45d7fcc6e014da0cc1e9fcd2e1e9b93705f631ed3828f992efb9'
+        '9ad998e81dcc45d7fcc6e014da0cc1e9fcd2e1e9b93705f631ed3828f992efb9',
+      'rpc/transactionWithListU8':
+        'e9b5f3955a6ed3342e72e85e262d7933c41ba51b9e12b772986dbe18b584bf34'
     };
 
     it('covers every case the golden recorded', () => {
@@ -362,8 +365,20 @@ describe('compatibility with casper-js-sdk@5.1.0', () => {
       ).to.deep.equal(Object.keys(golden.transactionBytes).sort());
     });
 
+    // Bytes that deliberately differ from 5.1.0's: it rewrote the declared
+    // `List<List<U8>>` args to `List<U8>`, which is not the node's encoding.
+    const BYTES_DIVERGING_FROM_5_1_0: Record<string, string> = {
+      'rpc/transactionWithListU8':
+        '0001160d0693764ce3146e9793e88267f4cf16ec3b82b15a8e74e5a92a9a516ee3d757e104b79b01000040771b000000000001000000000000005f90323f050f737e0e5efbe565dbe93052511dc7796572fc8d7c3f448d4b57f8000000000b0000006361737065722d74657374a0ee9a6124b46a08771d9db5c41add4e711e365cd76f0468a9d7d96039435b4600000000000100000006000000616d6f756e740500000004005ed0b208014ce6b9ec80fde0158f7ab13f37cff883660048c1d457e9e48130cc884ce830730f000000657865637574655f6d657373616765060000000c0000007372635f636861696e5f696404000000a736aa00040b0000007372635f676174657761792400000020000000e6f75a8e2d21eefd33a5eca76215bb20dbe0bb1f0000000000000000000000000e0e0308000000726563656976657224000000200000002ede3272d048e81c344c68f65db55141e1132d70da6443770ac0de443534d36e0e0e03050000006e6f6e6365080000000b0000000000000005070000007061796c6f61640500000001000000310e0e03090000007369676e6174757265450000004100000026fbddfe2d8237709e45f8f832b7aaeff70a472f71d7ba88382bcad7de24f5645e3c3449a323cec9efeb02ff05a61067435fc0a9c015ebfea8fe064b616ca785010e0e030100000001160d0693764ce3146e9793e88267f4cf16ec3b82b15a8e74e5a92a9a516ee3d7012b17e3d90bc9d35b7d66f5aa1f61414718c4cb5288caa7db070522eaa99ef3b4df58ca03a3a8bf514651f285fe5578dcd7dd8ca64aa924a0cdd159690c3e660a'
+    };
+
     TRANSACTIONS.forEach(([name, input]) => {
-      it(`encodes the transaction in ${name} to the same bytes`, () => {
+      const diverged = BYTES_DIVERGING_FROM_5_1_0[name];
+      const title = diverged
+        ? `encodes the transaction in ${name} to its documented post-5.1.0 bytes`
+        : `encodes the transaction in ${name} to the same bytes`;
+
+      it(title, () => {
         const expected = (
           golden.transactionBytes as Record<
             string,
@@ -373,7 +388,17 @@ describe('compatibility with casper-js-sdk@5.1.0', () => {
         const { transaction } = InfoGetTransactionResult.fromJSON(input)!;
 
         expect(transaction.hash.toHex()).to.equal(expected.hash);
-        expect(hex(transaction.toBytes())).to.equal(expected.bytes);
+
+        if (diverged) {
+          expect(hex(transaction.toBytes())).to.equal(diverged);
+          // A match means the divergence is gone and this entry is stale.
+          expect(diverged).to.not.equal(expected.bytes);
+          expect(() =>
+            Deploy.fromJSON(input.transaction.Deploy)
+          ).to.not.throw();
+        } else {
+          expect(hex(transaction.toBytes())).to.equal(expected.bytes);
+        }
       });
     });
 
