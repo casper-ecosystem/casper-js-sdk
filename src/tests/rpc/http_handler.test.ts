@@ -283,4 +283,142 @@ describe('HttpHandler', () => {
       expect(axiosInstance.defaults.adapter).to.equal('fetch');
     });
   });
+
+  describe('request timeout and response-size cap', () => {
+    const okBody = JSON.stringify(mockRpcResponse);
+    const clients = ['fetch', 'axios'] as const;
+
+    const stallUntilAborted = () => {
+      let signal: AbortSignal | undefined;
+      fetchStub.callsFake((input: any, init?: RequestInit) => {
+        signal = init?.signal ?? input?.signal ?? undefined;
+        return new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError'))
+          );
+        });
+      });
+      return () => signal;
+    };
+
+    const streamOf = (bytes: number, headers?: Record<string, string>) =>
+      new Response(
+        new ReadableStream({
+          start(c) {
+            c.enqueue(new Uint8Array(bytes).fill(0x20));
+            c.close();
+          }
+        }),
+        { status: 200, headers }
+      );
+
+    it('has a 30 000 ms timeout and a 64 MiB cap by default', () => {
+      const handler = new HttpHandler(endpoint) as any;
+      expect(handler.requestTimeout).to.equal(30000);
+      expect(handler.maxResponseSize).to.equal(67108864);
+    });
+
+    for (const client of clients) {
+      describe(client, () => {
+        it('rejects a stalled request after the timeout and aborts the signal', async () => {
+          const getSignal = stallUntilAborted();
+          const handler = new HttpHandler(endpoint, client);
+          handler.setRequestTimeout(50);
+
+          try {
+            await handler.processCall(mockRequest);
+            expect.fail('Expected a timeout');
+          } catch (err) {
+            expect((err as Error).message).to.include(
+              ErrProcessHttpRequest.message
+            );
+            expect((err as Error).message).to.match(/timed? ?out|abort/i);
+          }
+          expect(getSignal()?.aborted).to.be.true;
+        });
+
+        it('rejects a body over the cap streamed without content-length', async () => {
+          fetchStub.callsFake(async () => streamOf(11));
+          const handler = new HttpHandler(endpoint, client);
+          handler.setMaxResponseSize(10);
+
+          try {
+            await handler.processCall(mockRequest);
+            expect.fail('Expected a size error');
+          } catch (err) {
+            expect((err as Error).message).to.include('exceeds');
+            expect((err as Error).message).to.include('10');
+          }
+        });
+
+        it('resolves a body of exactly the cap', async () => {
+          const exact = '{"id":"1"}';
+          expect(exact.length).to.equal(10);
+          fetchStub.callsFake(async () => new Response(exact, { status: 200 }));
+          const handler = new HttpHandler(endpoint, client);
+          handler.setMaxResponseSize(10);
+
+          const result = await handler.processCall(mockRequest);
+          expect(result).to.deep.equal({ id: '1' });
+        });
+      });
+    }
+
+    it('fetch: rejects on Content-Length over the cap without reading the body', async () => {
+      const response = new Response(okBody, {
+        status: 200,
+        headers: { 'content-length': '11' }
+      });
+      const textSpy = sinon.spy(response, 'text');
+      const jsonSpy = sinon.spy(response, 'json');
+      fetchStub.resolves(response);
+      const handler = new HttpHandler(endpoint, 'fetch');
+      handler.setMaxResponseSize(10);
+
+      try {
+        await handler.processCall(mockRequest);
+        expect.fail('Expected a size error');
+      } catch (err) {
+        expect((err as Error).message).to.include('exceeds');
+        expect((err as Error).message).to.include('10');
+      }
+      expect(textSpy.called).to.be.false;
+      expect(jsonSpy.called).to.be.false;
+    });
+
+    it('fetch: falls back to text() when the response has no body stream', async () => {
+      const make = (text: string) => {
+        const r = new Response(text, { status: 200 });
+        Object.defineProperty(r, 'body', { value: null });
+        return r;
+      };
+      const handler = new HttpHandler(endpoint, 'fetch');
+      handler.setMaxResponseSize(10);
+
+      fetchStub.resolves(make('{"id":"1"}'));
+      expect(await handler.processCall(mockRequest)).to.deep.equal({
+        id: '1'
+      });
+
+      // 10 characters, 12 UTF-8 bytes
+      fetchStub.resolves(make('{"a":"éé"}'));
+      try {
+        await handler.processCall(mockRequest);
+        expect.fail('Expected a size error');
+      } catch (err) {
+        expect((err as Error).message).to.include('exceeds');
+        expect((err as Error).message).to.include('10');
+      }
+    });
+
+    for (const setter of ['setRequestTimeout', 'setMaxResponseSize'] as const) {
+      it(`${setter} rejects non-positive-integer input`, () => {
+        const handler = new HttpHandler(endpoint);
+        for (const bad of [0, -1, NaN, 1.5, Infinity]) {
+          expect(() => handler[setter](bad)).to.throw(RangeError);
+        }
+        expect(() => handler[setter](1)).to.not.throw();
+      });
+    }
+  });
 });

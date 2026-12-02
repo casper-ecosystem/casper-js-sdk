@@ -2343,8 +2343,10 @@ export class HttpHandler implements IHandler {
     processCall(params: RpcRequest): Promise<RpcResponse>;
     // (undocumented)
     setCustomHeaders(headers: Record<string, string>): void;
+    setMaxResponseSize(bytes: number): void;
     // (undocumented)
     setReferrer(url: string): void;
+    setRequestTimeout(ms: number): void;
 }
 
 // @public
