@@ -36,6 +36,7 @@ export const ErrInvalidBidAddrFormat = new Error('Invalid BidAddr format');
 const UnifiedOrValidatorAddrLen = 33; // BidAddrTag(1) + Hash(32)
 const CreditAddrLen = 41; // BidAddrTag(1) + Hash(32) + EraId(8)
 const ValidatorHashDelegatorAddrLen = 65; // BidAddrTag(1) + Hash(32) + Hash(32)
+const PurseAddrLen = 32;
 
 /**
  * Represents a bid address, which stores information such as unified, validator, delegator, or credit data types.
@@ -198,8 +199,13 @@ export class BidAddr {
       input: Uint8Array
     ): { validator: Hash; delegator: string; bytes: Uint8Array } => {
       const { result: validator, bytes: nextBytes } = Hash.fromBytes(input);
-      const hexBytes = new HexBytes(nextBytes!);
-      return { validator, delegator: hexBytes.toHex(), bytes: hexBytes.bytes };
+      if (nextBytes!.length < PurseAddrLen) throw ErrInvalidBidAddrFormat;
+      const purse = new HexBytes(nextBytes!.subarray(0, PurseAddrLen));
+      return {
+        validator,
+        delegator: purse.toHex(),
+        bytes: nextBytes!.subarray(PurseAddrLen)
+      };
     };
 
     switch (bidAddrTag) {
