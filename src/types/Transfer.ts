@@ -309,7 +309,12 @@ export class Transfer {
    * @throws Error if the transfer format is invalid or unrecognized.
    */
   public static fromJSON(data: any): Transfer {
-    const versioned = TypedJSON.parse(data, TransferVersioned);
+    const throwOnError = (error: Error): never => {
+      throw error;
+    };
+    const versioned = new TypedJSON(TransferVersioned, {
+      errorHandler: throwOnError
+    }).parse(data);
 
     if (versioned?.Version2) {
       const transfer = new Transfer();
@@ -329,7 +334,9 @@ export class Transfer {
       return Transfer.fromTransferV1(versioned.Version1);
     }
 
-    const v1Compatible = TypedJSON.parse(data, TransferV1);
+    const v1Compatible = new TypedJSON(TransferV1, {
+      errorHandler: throwOnError
+    }).parse(data);
 
     if (v1Compatible) {
       return Transfer.fromTransferV1(v1Compatible);
