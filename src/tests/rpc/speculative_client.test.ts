@@ -2,7 +2,7 @@ import { expect, vi } from 'vitest';
 
 import { SpeculativeClient } from '../../rpc/speculative_client';
 import { IHandler } from '../../rpc/client';
-import { RpcResponse } from '../../rpc/response';
+import { RpcResponse, SpeculativeExecResult } from '../../rpc/response';
 import { BlockIdentifier, Method, RpcRequest } from '../../rpc/request';
 import {
   KeyAlgorithm,
@@ -309,5 +309,32 @@ describe('SpeculativeClient — envelope', () => {
     await expect(
       new SpeculativeClient(handler).speculativeExec('7', buildDeploy())
     ).rejects.toThrow('RPC response id mismatch');
+  });
+});
+
+describe('SpeculativeExecResult.fromJSON — execution_result shapes', () => {
+  it('throws on an unknown execution_result', () => {
+    expect(() =>
+      SpeculativeExecResult.fromJSON({
+        result: { api_version: '2', execution_result: { foo: 1 } }
+      })
+    ).toThrow(/Unknown execution_result format/);
+  });
+
+  it('throws when execution_result is absent', () => {
+    expect(() =>
+      SpeculativeExecResult.fromJSON({ result: { api_version: '2' } })
+    ).toThrow(/Unknown execution_result format/);
+  });
+
+  it.each([
+    ['v2 success', specExecCep18TransferSuccessV200Json],
+    ['v2 failure', specExecTransferFailureV200Json],
+    ['v1 success', specExecTransferSuccessV158Json],
+    ['v1 failure', specExecTransferFailureV158Json]
+  ])('still parses the %s fixture', (_name, json) => {
+    const result = SpeculativeExecResult.fromJSON(json);
+
+    expect(result.isV1 || result.isV2).to.be.true;
   });
 });
