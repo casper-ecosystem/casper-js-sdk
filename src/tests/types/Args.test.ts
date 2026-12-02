@@ -297,6 +297,26 @@ describe('fromBytes strictness', () => {
     expect(arg.value.toString()).toBe('01020304');
   });
 
+  it('Args.fromBytes() result does not share memory with a Buffer input', () => {
+    const input = Buffer.from(
+      Args.fromMap({
+        b: CLValue.newCLByteArray(Uint8Array.of(1, 2, 3, 4))
+      }).toBytes()
+    );
+    const args = Args.fromBytes(input);
+    input.fill(0xff);
+    expect(args.getByName('b')!.toString()).toBe('01020304');
+  });
+
+  it('NamedArg.fromBytes() result does not share memory with a Buffer input', () => {
+    const input = Buffer.from(
+      new NamedArg('b', CLValue.newCLByteArray(Uint8Array.of(1, 2, 3, 4))).toBytes()
+    );
+    const arg = NamedArg.fromBytes(input);
+    input.fill(0xff);
+    expect(arg.value.toString()).toBe('01020304');
+  });
+
   it('rejects a count larger than the content', () => {
     const one = new NamedArg('a', CLValue.newCLUint8(1)).toBytes();
     expect(() => Args.fromBytes(cat(u32(2), one))).toThrow();
