@@ -1,7 +1,9 @@
 import { expect, vi } from 'vitest';
 import { TypedJSON } from 'typedjson';
+import sinon from 'sinon';
 
 import { RpcClient } from '../../rpc/rpc_client';
+import { HttpHandler } from '../../rpc/http_handler';
 import { IHandler } from '../../rpc/client';
 import {
   InfoGetDeployResultV1Compatible,
@@ -29,6 +31,7 @@ import {
   UrefAccess
 } from '../../types';
 import {
+  auctionStateV2Json,
   getStatusJson,
   getBlockByHashJson,
   infoGetDeployJson,
@@ -1772,5 +1775,98 @@ describe('RpcClient — responses are bound to the requested hash', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('RpcClient — lossless transport through HttpHandler', () => {
+  const endpoint = 'http://localhost:7777/rpc';
+  const transfersBody = (id: string) =>
+    '{"jsonrpc":"2.0","result":{"api_version":"2.0.0","block_hash":"' +
+    HASH_HEX +
+    '","transfers":[{"Version2":{"amount":"100","transaction_hash":{"Version1":"' +
+    HASH_HEX_2 +
+    '"},"from":{"AccountHash":"account-hash-' +
+    '11'.repeat(32) +
+    '"},"gas":"0","id":' +
+    id +
+    ',"source":"uref-' +
+    '33'.repeat(32) +
+    '-007","target":"uref-' +
+    '44'.repeat(32) +
+    '-004","to":null}}]}}';
+
+  const clientFor = (kind: 'fetch' | 'axios', body: string) => {
+    sinon.stub(global, 'fetch').resolves(new Response(body, { status: 200 }));
+    return new RpcClient(new HttpHandler(endpoint, kind));
+  };
+
+  afterEach(() => {
+    sinon.restore();
+  });
+
+  for (const kind of ['fetch', 'axios'] as const) {
+    it(`${kind}: getBlockTransfersByHash rejects a transfer id above 2^53`, async () => {
+      const client = clientFor(kind, transfersBody('9007199254740993'));
+      let thrown: unknown;
+      try {
+        await client.getBlockTransfersByHash(HASH_HEX);
+      } catch (err) {
+        thrown = err;
+      }
+      expect(thrown).to.be.instanceOf(Error);
+    });
+  }
+
+  it('getBlockTransfersByHash resolves a safe transfer id exactly', async () => {
+    const client = clientFor('fetch', transfersBody('9007199254740991'));
+    const result = await client.getBlockTransfersByHash(HASH_HEX);
+    expect(result.transfers[0].id).to.equal(9007199254740991);
+  });
+
+  it('getBlockTransfersByHash resolves a null transfer id', async () => {
+    const client = clientFor('fetch', transfersBody('null'));
+    const result = await client.getBlockTransfersByHash(HASH_HEX);
+    expect(result.transfers[0].id ?? undefined).to.equal(undefined);
+  });
+
+  it('keeps a bid maximum_delegation_amount above 2^53 exact', async () => {
+    const auction = JSON.parse(JSON.stringify(auctionStateV2Json));
+    const text = JSON.stringify({
+      jsonrpc: '2.0',
+      result: { api_version: '2.0.0', auction_state: auction }
+    }).replace(
+      '"maximum_delegation_amount":"1000000000000000"',
+      '"maximum_delegation_amount":1000000000000000001'
+    );
+    expect(text).to.contain(':1000000000000000001');
+    const client = clientFor('fetch', text);
+    const result = await client.getLatestAuctionInfoV2();
+    expect(
+      result.auctionState.bids[0].bid.validator?.maximumDelegationAmount
+    ).to.equal(BigInt('1000000000000000001'));
+  });
+
+  it('getStatus never rounds a lenient number member above 2^53', async () => {
+    const result = {
+      ...getStatusJson.result,
+      available_block_range: { low: 0, high: 1 }
+    };
+    const text = JSON.stringify({ jsonrpc: '2.0', result }).replace(
+      '"high":1}',
+      '"high":9007199254740993}'
+    );
+    expect(text).to.contain(':9007199254740993');
+    const client = clientFor('fetch', text);
+    let status: Awaited<ReturnType<RpcClient['getStatus']>> | undefined;
+    let thrown: unknown;
+    try {
+      status = await client.getStatus();
+    } catch (err) {
+      thrown = err;
+    }
+    expect(status?.availableBlockRange?.high).to.not.equal(9007199254740992);
+    expect((thrown as Error).message).to.contain(
+      'Error parsing InfoGetStatusResult response data'
+    );
   });
 });

@@ -55,6 +55,25 @@ describe('Transfer', () => {
     });
   });
 
+  describe('strict id', () => {
+    it('throws on an id above 2^53 (as the string the lossless transport yields)', () => {
+      expect(() =>
+        Transfer.fromJSON({
+          Version2: {
+            amount: '1',
+            transaction_hash: { Version1: deployHash },
+            from: { AccountHash: fromAccountHash },
+            gas: '0',
+            id: '9007199254740993',
+            source: sourceUref,
+            target: targetUref,
+            to: toAccountHash
+          }
+        })
+      ).to.throw();
+    });
+  });
+
   describe('V2 wire format', () => {
     const transferV2Json = {
       Version2: {

@@ -6,6 +6,7 @@ import { RpcRequest } from './request';
 import { RpcResponse } from './response';
 import { IHandler } from './client';
 import { toError } from '../utils/errors';
+import { parseJsonLossless } from '../utils/json';
 
 export const ErrParamsJsonStringifyHandler = new Error(
   "failed to stringify json rpc request's params"
@@ -189,7 +190,7 @@ export class HttpHandler implements IHandler {
 
     // Lenient like axios's default JSON parsing: invalid JSON is returned as text.
     try {
-      return JSON.parse(text);
+      return parseJsonLossless(text);
     } catch {
       return text as unknown as RpcResponse;
     }
@@ -247,7 +248,7 @@ export class HttpHandler implements IHandler {
         if (timedOut) throw this.wrapFetchError(err, timedOut);
         throw err;
       }
-      return JSON.parse(text);
+      return parseJsonLossless(text);
     } finally {
       clearTimeout(timer);
     }
