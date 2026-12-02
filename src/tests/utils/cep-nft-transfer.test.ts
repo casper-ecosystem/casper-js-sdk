@@ -312,3 +312,116 @@ describe('makeNftTransferTransaction', () => {
     );
   });
 });
+
+describe('CSDK-280 NFT helper fixes', () => {
+  const base = {
+    contractPackageHash: CONTRACT_PACKAGE_HASH,
+    senderPublicKeyHex: SENDER_HEX,
+    recipientPublicKeyHex: RECIPIENT_HEX,
+    paymentAmount: '3000000000',
+    chainName: CasperNetworkName.Testnet,
+    tokenId: '1'
+  };
+
+  it('forwards gasPrice to the Deploy header on the legacy path', () => {
+    const tx = makeNftTransferTransaction({
+      ...base,
+      nftStandard: NFTTokenStandard.CEP47,
+      gasPrice: 3,
+      casperNetworkApiVersion: '1.5.6'
+    });
+
+    expect(tx.getDeploy()!.header.gasPrice).to.equal(3);
+  });
+
+  for (const version of ['1.5.6', '2.0.0']) {
+    it(`rejects an empty paymentAmount on ${version}`, () => {
+      expect(() =>
+        makeNftTransferTransaction({
+          ...base,
+          nftStandard: NFTTokenStandard.CEP47,
+          paymentAmount: '',
+          casperNetworkApiVersion: version
+        })
+      ).to.throw('paymentAmount');
+    });
+  }
+
+  it('calls transfer_from in a CEP-95 Deploy', () => {
+    const deploy = makeNftTransferDeploy({
+      ...base,
+      nftStandard: NFTTokenStandard.CEP95
+    });
+
+    expect(deploy.session.storedVersionedContractByHash!.entryPoint).to.equal(
+      'transfer_from'
+    );
+  });
+
+  it('calls transfer_from in the CEP-95 fallback Deploy', () => {
+    const tx = makeNftTransferTransaction({
+      ...base,
+      nftStandard: NFTTokenStandard.CEP95,
+      casperNetworkApiVersion: '1.5.6'
+    });
+
+    expect(
+      tx.getDeploy()!.session.storedVersionedContractByHash!.entryPoint
+    ).to.equal('transfer_from');
+  });
+
+  it('calls transfer_from for CEP-95 on 2.x', () => {
+    const tx = makeNftTransferTransaction({
+      ...base,
+      nftStandard: NFTTokenStandard.CEP95,
+      casperNetworkApiVersion: '2.0.0'
+    });
+
+    expect(
+      tx.getTransactionV1()!.payload.fields.entryPoint.customEntryPoint
+    ).to.equal('transfer_from');
+  });
+
+  for (const standard of [NFTTokenStandard.CEP47, NFTTokenStandard.CEP78]) {
+    it(`calls transfer in a ${standard} Deploy`, () => {
+      const deploy = makeNftTransferDeploy({ ...base, nftStandard: standard });
+
+      expect(deploy.session.storedVersionedContractByHash!.entryPoint).to.equal(
+        'transfer'
+      );
+    });
+  }
+
+  it('rejects tokenId together with tokenHash', () => {
+    expect(() =>
+      getRuntimeArgsForCep78Transfer({
+        tokenId: '1',
+        tokenHash: 'h',
+        recipientPublicKeyHex: RECIPIENT_HEX,
+        senderPublicKeyHex: SENDER_HEX
+      })
+    ).to.throw(/tokenId.*tokenHash/);
+  });
+
+  it('rejects tokenId together with tokenHash through the Deploy helper', () => {
+    expect(() =>
+      makeNftTransferDeploy({
+        ...base,
+        nftStandard: NFTTokenStandard.CEP78,
+        tokenHash: 'h'
+      })
+    ).to.throw(/tokenId.*tokenHash/);
+  });
+
+  it('rejects a tokenId above u64', () => {
+    expect(() =>
+      getRuntimeArgsForCep78Transfer({
+        tokenId: '18446744073709551616',
+        recipientPublicKeyHex: RECIPIENT_HEX,
+        senderPublicKeyHex: SENDER_HEX
+      })
+    ).to.throw(
+      'Invalid "tokenId" value. It should be uint64. Consider to use "tokenHash" param'
+    );
+  });
+});
