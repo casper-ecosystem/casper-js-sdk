@@ -4,6 +4,7 @@ import { CLTypeList, TypeID } from './cltype';
 import { CLValue, IResultWithBytes } from './CLValue';
 import { CLValueUInt32 } from './Numeric';
 import { CLValueParser } from './Parser';
+import { minEncodedSize } from './encodedSize';
 import { toBytesU32 } from '../ByteConverters';
 
 /**
@@ -136,32 +137,43 @@ export class CLValueList {
     source: Uint8Array,
     clType: CLTypeList
   ): IResultWithBytes<CLValueList> {
-    const { result: u32, bytes: u32Bytes } = CLValueUInt32.fromBytes(source);
+    const elementType = clType.elementsType;
+    const { result: u32, bytes: afterCount } = CLValueUInt32.fromBytes(source);
     const size = u32.toNumber();
-    let remainder =
-      clType?.elementsType?.getTypeID() === TypeID.Any ? source : u32Bytes;
-    const elements: CLValue[] = [];
 
-    for (let i = 0; i < size; i++) {
-      if (remainder.length) {
-        const {
-          result: inner,
-          bytes: innerBytes
-        } = CLValueParser.fromBytesByType(remainder, clType.elementsType);
-
-        if (!inner) {
-          continue;
-        }
-
-        elements.push(inner);
-        remainder = innerBytes;
+    if (elementType?.getTypeID() === TypeID.Any) {
+      if (size === 0) {
+        return { result: new CLValueList(clType, []), bytes: source };
       }
+      const { result: inner, bytes } = CLValueParser.fromBytesByType(
+        source,
+        elementType
+      );
+      return { result: new CLValueList(clType, [inner]), bytes };
     }
 
-    if (elements.length === 0) {
-      return { result: new CLValueList(clType, []), bytes: remainder };
+    const minSize = minEncodedSize(elementType);
+    if (minSize === 0 && size > 0) {
+      throw new Error(
+        `CLValueList.fromBytes: ${size} elements of zero-width type ${elementType.toString()}`
+      );
+    }
+    if (size * minSize > afterCount.length) {
+      throw new Error(
+        `CLValueList.fromBytes: count ${size} exceeds the ${afterCount.length} bytes left`
+      );
     }
 
+    let remainder = afterCount;
+    const elements: CLValue[] = [];
+    for (let i = 0; i < size; i++) {
+      const { result: inner, bytes } = CLValueParser.fromBytesByType(
+        remainder,
+        elementType
+      );
+      elements.push(inner);
+      remainder = bytes;
+    }
     return { result: new CLValueList(clType, elements), bytes: remainder };
   }
 }

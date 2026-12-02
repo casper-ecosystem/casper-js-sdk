@@ -1,11 +1,50 @@
 import { concat } from '@ethersproject/bytes';
 
-import { CLTypeMap } from './cltype';
+import { CLTypeMap, TypeID } from './cltype';
+import type {
+  CLType,
+  CLTypeList,
+  CLTypeOption,
+  CLTypeResult,
+  CLTypeTuple1,
+  CLTypeTuple2,
+  CLTypeTuple3
+} from './cltype';
 import { CLValue, IResultWithBytes } from './CLValue';
 import { CLValueTuple2 } from './Tuple2';
 import { CLValueUInt32 } from './Numeric';
 import { CLValueParser } from './Parser';
+import { minEncodedSize } from './encodedSize';
 import { toBytesU32 } from '../ByteConverters';
+
+function containsAny(type: CLType): boolean {
+  const id = type.getTypeID();
+  if (id === TypeID.Any) return true;
+  if (id === TypeID.Option) return containsAny((type as CLTypeOption).inner);
+  if (id === TypeID.List) {
+    return containsAny((type as CLTypeList).elementsType);
+  }
+  if (id === TypeID.Map) {
+    const t = type as CLTypeMap;
+    return containsAny(t.key) || containsAny(t.val);
+  }
+  if (id === TypeID.Result) {
+    const t = type as CLTypeResult;
+    return containsAny(t.innerOk) || containsAny(t.innerErr);
+  }
+  if (id === TypeID.Tuple1) return containsAny((type as CLTypeTuple1).inner);
+  if (id === TypeID.Tuple2) {
+    const t = type as CLTypeTuple2;
+    return containsAny(t.inner1) || containsAny(t.inner2);
+  }
+  if (id === TypeID.Tuple3) {
+    const t = type as CLTypeTuple3;
+    return (
+      containsAny(t.inner1) || containsAny(t.inner2) || containsAny(t.inner3)
+    );
+  }
+  return false;
+}
 
 /**
  * Represents a Map value in the Casper type system.
@@ -201,11 +240,26 @@ export class CLValueMap {
       return { result: mapResult, bytes: remainder };
     }
 
-    for (let i = 0; i < size; i++) {
-      if (!remainder.length) {
-        continue;
-      }
+    const minEntrySize =
+      minEncodedSize(mapType.key) + minEncodedSize(mapType.val);
+    if (minEntrySize === 0) {
+      throw new Error(
+        `CLValueMap.fromBytes: ${size} entries of zero-width key and value types`
+      );
+    }
+    if (size * minEntrySize > remainder.length) {
+      throw new Error(
+        `CLValueMap.fromBytes: count ${size} exceeds the ${remainder.length} bytes left`
+      );
+    }
 
+    const anyBoundsLoop = containsAny(mapType.key) || containsAny(mapType.val);
+
+    for (let i = 0; i < size; i++) {
+      // An `Any` consumes every remaining byte, so the loop is already bounded.
+      if (anyBoundsLoop && remainder.length === 0) {
+        break;
+      }
       try {
         const keyVal = CLValueParser.fromBytesByType(remainder, mapType.key);
         remainder = keyVal?.bytes ?? [];

@@ -64,8 +64,10 @@ describe('CLValue CLMap implementation', () => {
     clValueMap.map?.append(myKey, myVal);
 
     const bytes = clValueMap.bytes();
-    const fromBytes = CLValueParser.fromBytesByType(bytes, clValueMap.type)
-      .result;
+    const fromBytes = CLValueParser.fromBytesByType(
+      bytes,
+      clValueMap.type
+    ).result;
 
     expect(fromBytes).to.be.deep.eq(clValueMap);
   });
@@ -88,5 +90,51 @@ describe('CLValue CLMap implementation', () => {
     expect(fromJson.map?.get('ABC')?.i32?.toNumber()).to.be.deep.eq(
       myVal.i32?.toNumber()
     );
+  });
+});
+
+describe('CLValueMap.fromBytes bounds', () => {
+  const parse = (clType: any, bytes: string) =>
+    CLValueParser.fromJSON({ cl_type: clType, bytes });
+
+  it('rejects a huge Map<U8,U8> count, within 100 ms', () => {
+    const start = Date.now();
+    expect(() =>
+      parse({ Map: { key: 'U8', value: 'U8' } }, 'ffffffff')
+    ).toThrow(/^CLValueMap\.fromBytes:/);
+    expect(Date.now() - start).toBeLessThan(100);
+  });
+
+  it('rejects entries whose key and value are both zero-width', () => {
+    expect(() =>
+      parse({ Map: { key: { ByteArray: 0 }, value: 'Unit' } }, '01000000')
+    ).toThrow(/^CLValueMap\.fromBytes:/);
+  });
+
+  it('parses a map with one zero-width side', () => {
+    const v = parse({ Map: { key: 'Unit', value: 'U8' } }, '01000000' + '05');
+    expect(v.map!.length()).toBe(1);
+    expect(CLValueParser.toJSON(v).bytes).toBe('0100000005');
+  });
+
+  it('parses a valid Map<U8,U8>', () => {
+    const v = parse(
+      { Map: { key: 'U8', value: 'U8' } },
+      '02000000' + '0102' + '0304'
+    );
+    expect(v.map!.length()).toBe(2);
+  });
+
+  it('stops early when an Any inside the value type consumed every byte', () => {
+    const v = parse(
+      {
+        Map: {
+          key: 'String',
+          value: { List: { Tuple2: ['String', 'Any'] } }
+        }
+      },
+      '02000000' + '0100000061' + '01000000' + '0100000062' + 'ff'.repeat(8)
+    );
+    expect(v.map!.length()).toBe(1);
   });
 });
