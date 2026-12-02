@@ -4,6 +4,7 @@ import { Timestamp } from './Time';
 import { CLValue } from './clvalue';
 import { CalltableSerialization } from './CalltableSerialization';
 import { fromBytesU64, toBytesU64 } from './ByteConverters';
+import { exactlyOne, singleVariantKey } from './variant';
 
 /**
  * Enum representing the scheduling tags for transaction scheduling types.
@@ -29,6 +30,25 @@ function toTransactionSchedulingTag(
   return (Object.values(TransactionSchedulingTag) as unknown[]).includes(tag)
     ? (tag as TransactionSchedulingTag)
     : undefined;
+}
+
+const UTC_ISO_TIMESTAMP =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,3})?Z$/;
+
+/** Accepts only `YYYY-MM-DDTHH:MM:SS[.fff]Z` with real calendar components. */
+function isUtcIsoTimestamp(value: unknown): value is string {
+  const m = typeof value === 'string' ? UTC_ISO_TIMESTAMP.exec(value) : null;
+  if (!m) return false;
+  const [year, month, day, hour, minute, second] = m.slice(1, 7).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day &&
+    date.getUTCHours() === hour &&
+    date.getUTCMinutes() === minute &&
+    date.getUTCSeconds() === second
+  );
 }
 
 /**
@@ -158,6 +178,11 @@ export class TransactionScheduling {
    * @returns A `Uint8Array` representing the transaction scheduling.
    */
   toBytes(): Uint8Array {
+    exactlyOne(
+      [this.standard, this.futureEra, this.futureTimestamp],
+      'TransactionScheduling'
+    );
+
     if (this.standard) {
       const calltableSerialization = new CalltableSerialization();
       calltableSerialization.addField(0, Uint8Array.of(0));
@@ -182,22 +207,37 @@ export class TransactionScheduling {
     if (json === 'Standard') {
       return new TransactionScheduling({});
     }
-    if (typeof json === 'object') {
-      if ('FutureEra' in json) {
-        return new TransactionScheduling(
-          undefined,
-          new FutureEraScheduling(json.FutureEra)
+    const key = singleVariantKey(
+      json,
+      ['FutureEra', 'FutureTimestamp'],
+      'TransactionScheduling'
+    );
+
+    if (key === 'FutureEra') {
+      const value = exactlyOne([json.FutureEra], 'TransactionScheduling');
+      if (!Number.isSafeInteger(value) || value < 0) {
+        throw new Error(
+          'TransactionScheduling FutureEra must be a non-negative safe integer'
         );
       }
-      if ('FutureTimestamp' in json) {
-        return new TransactionScheduling(
-          undefined,
-          undefined,
-          new FutureTimestampScheduling(json.FutureEra)
-        );
-      }
+      return new TransactionScheduling(
+        undefined,
+        new FutureEraScheduling(value)
+      );
     }
-    throw new Error('Invalid JSON format for TransactionScheduling');
+
+    const value = json.FutureTimestamp;
+    if (!isUtcIsoTimestamp(value)) {
+      throw new Error(
+        'TransactionScheduling FutureTimestamp must be an ISO 8601 string'
+      );
+    }
+
+    return new TransactionScheduling(
+      undefined,
+      undefined,
+      new FutureTimestampScheduling(Timestamp.fromJSON(value))
+    );
   }
 
   /**

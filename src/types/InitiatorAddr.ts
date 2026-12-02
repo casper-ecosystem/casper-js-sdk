@@ -3,6 +3,7 @@ import { jsonObject, jsonMember } from 'typedjson';
 import { PublicKey } from './keypair';
 import { AccountHash } from './key';
 import { CalltableSerialization } from './CalltableSerialization';
+import { exactlyOne, singleVariantKey } from './variant';
 
 /**
  * Represents an address for an initiator, which can either be a public key or an account hash.
@@ -45,6 +46,8 @@ export class InitiatorAddr {
    * @returns A `Uint8Array` representing the initiator address.
    */
   public toBytes(): Uint8Array {
+    exactlyOne([this.publicKey, this.accountHash], 'InitiatorAddr');
+
     if (this.accountHash) {
       const calltableSerialization = new CalltableSerialization();
 
@@ -66,23 +69,22 @@ export class InitiatorAddr {
 
   /**
    * Creates an `InitiatorAddr` instance from a JSON object.
-   * The JSON object can contain either a `publicKey` or an `accountHash` string.
+   * The JSON object must hold exactly one of `PublicKey` or `AccountHash`.
    *
    * @param json The JSON object containing the address data.
    * @returns A new `InitiatorAddr` instance.
+   * @throws Error unless the JSON holds exactly one of those keys.
    */
   static fromJSON(json: any): InitiatorAddr {
-    const initiatorAddr = new InitiatorAddr();
-    const jsonPubKey = json?.publicKey || json?.PublicKey;
-    const jsonAccountHash = json?.accountHash || json?.AccountHash;
+    const key = singleVariantKey(
+      json,
+      ['PublicKey', 'AccountHash'],
+      'InitiatorAddr'
+    );
 
-    if (jsonPubKey) {
-      initiatorAddr.publicKey = PublicKey.fromHex(jsonPubKey);
-    } else if (jsonAccountHash) {
-      initiatorAddr.accountHash = AccountHash.fromString(jsonAccountHash);
-    }
-
-    return initiatorAddr;
+    return key === 'PublicKey'
+      ? new InitiatorAddr(PublicKey.fromHex(json.PublicKey))
+      : new InitiatorAddr(undefined, AccountHash.fromString(json.AccountHash));
   }
 
   /**

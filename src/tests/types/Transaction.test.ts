@@ -26,6 +26,7 @@ import {
   Hash,
   TransactionHash
 } from '../../types';
+import txWithKeys from '../data/transaction/transaction_with_keys.json';
 
 describe('Test Transaction', () => {
   it('should create a TransactionV1 with correct payload instance', async () => {
@@ -269,5 +270,65 @@ describe('TransactionEntryPoint', () => {
     expect(TransactionEntryPoint.fromBytes(entryPoint.toBytes()).type).to.equal(
       TransactionEntryPointEnum.Burn
     );
+  });
+});
+
+const v1 = () => structuredClone(txWithKeys) as any;
+const fields = (j: any) => j.transaction.Version1.payload.fields;
+// The prefix marks a parse-time rejection; validate() re-checks toBytes with the same phrase but no prefix.
+const PARSE_REJECTED = /^Serialization error: .*exactly one variant/;
+
+describe('TransactionV1.fromJSON single-variant unions', () => {
+  it('parses the unmodified fixture', () => {
+    const tx = TransactionV1.fromJSON(v1());
+    expect(tx.payload.fields.target.stored?.id.byHash).toBeDefined();
+    expect(tx.payload.fields.target.toJSON()).toEqual(fields(v1()).target);
+  });
+
+  it.each([
+    ['ByPackageHash', { addr: 'cc'.repeat(32), version: null }],
+    ['ByPackageName', { name: 'trusted_token', version: null }],
+    ['ByName', 'x']
+  ])('rejects ByHash together with %s', (key, value) => {
+    const j = v1();
+    fields(j).target.Stored.id[key] = value;
+    expect(() => TransactionV1.fromJSON(j)).toThrow(PARSE_REJECTED);
+  });
+
+  it.each([[{}], [{ ByFoo: 'x' }]])('rejects invocation target %j', id => {
+    const j = v1();
+    fields(j).target.Stored.id = id;
+    expect(() => TransactionV1.fromJSON(j)).toThrow(PARSE_REJECTED);
+  });
+
+  it.each([['Foo'], [{}]])('rejects target %j', target => {
+    const j = v1();
+    fields(j).target = target;
+    expect(() => TransactionV1.fromJSON(j)).toThrow(PARSE_REJECTED);
+  });
+
+  it('rejects Stored together with Session', () => {
+    const j = v1();
+    fields(j).target.Session = {
+      module_bytes: '',
+      runtime: 'VmCasperV1',
+      is_install_upgrade: false
+    };
+    expect(() => TransactionV1.fromJSON(j)).toThrow(PARSE_REJECTED);
+  });
+
+  it.each([
+    ['Fixed', { gas_price_tolerance: 1, additional_computation_factor: 0 }],
+    ['Prepaid', { receipt: 'ab'.repeat(32) }]
+  ])('rejects PaymentLimited together with %s', (key, value) => {
+    const j = v1();
+    j.transaction.Version1.payload.pricing_mode[key] = value;
+    expect(() => TransactionV1.fromJSON(j)).toThrow(PARSE_REJECTED);
+  });
+
+  it.each([[{}], [{ PaymentLimited: null }]])('rejects pricing_mode %j', pm => {
+    const j = v1();
+    j.transaction.Version1.payload.pricing_mode = pm;
+    expect(() => TransactionV1.fromJSON(j)).toThrow(PARSE_REJECTED);
   });
 });

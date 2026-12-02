@@ -8,10 +8,7 @@ import { TransactionTarget } from './TransactionTarget';
 import { TransactionEntryPoint } from './TransactionEntryPoint';
 import { TransactionScheduling } from './TransactionScheduling';
 import { CalltableSerialization } from './CalltableSerialization';
-import {
-  deserializeArgs,
-  serializeArgs
-} from './SerializationUtils';
+import { deserializeArgs, serializeArgs } from './SerializationUtils';
 import { CLValue } from './clvalue';
 import {
   expandBuffer,
@@ -260,7 +257,11 @@ export class TransactionV1Payload {
   /**
    * Pricing mode used for the transaction.
    */
-  @jsonMember({ name: 'pricing_mode', constructor: PricingMode })
+  @jsonMember({
+    name: 'pricing_mode',
+    constructor: PricingMode,
+    deserializer: json => PricingMode.fromJSON(json)
+  })
   public pricingMode: PricingMode;
 
   /**

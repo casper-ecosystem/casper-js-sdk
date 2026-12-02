@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { TypedJSON } from 'typedjson';
 
-import { PricingMode } from '../../types';
+import { PricingMode, PaymentLimitedMode } from '../../types';
 import { CalltableSerialization } from '../../types/CalltableSerialization';
 import { expectJsonRoundTrip } from '../roundtrip';
 
@@ -103,5 +103,39 @@ describe('PricingMode', () => {
       };
       expect(() => strictParser().parse(json)).to.throw();
     });
+  });
+
+  it('parses a Fixed-only pricing mode', () => {
+    const pm = PricingMode.fromJSON({
+      Fixed: { gas_price_tolerance: 2, additional_computation_factor: 1 }
+    });
+    expect(pm.paymentLimited).toBeUndefined();
+    expect(pm.toBytes()).toEqual(pm.fixed!.toBytes());
+  });
+
+  it.each([
+    [
+      {
+        PaymentLimited: {
+          gas_price_tolerance: 1,
+          payment_amount: 100,
+          standard_payment: true
+        },
+        Fixed: { gas_price_tolerance: 1, additional_computation_factor: 0 }
+      }
+    ],
+    [{}],
+    [{ PaymentLimited: null }],
+    [{ paymentLimited: {} }]
+  ])('fromJSON rejects %j', json => {
+    expect(() => PricingMode.fromJSON(json)).toThrow(/exactly one variant/);
+  });
+
+  it('toBytes throws when two variants are set', () => {
+    const pm = PricingMode.fromJSON({
+      Fixed: { gas_price_tolerance: 2, additional_computation_factor: 1 }
+    });
+    pm.paymentLimited = new PaymentLimitedMode();
+    expect(() => pm.toBytes()).toThrow(/exactly one variant/);
   });
 });

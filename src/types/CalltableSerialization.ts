@@ -109,12 +109,20 @@ export class CalltableSerialization {
    * @throws An error if the byte array is invalid or missing required fields.
    */
   static fromBytes(bytes: Uint8Array): CalltableSerialization {
+    if (bytes.length < 8) {
+      throw new Error('Invalid calltable: input too short');
+    }
+
     const instance = new CalltableSerialization();
     let offset = 0;
 
-    // Read the number of fields
     const fieldCount = parseU32(bytes.slice(offset, offset + 4));
     offset += 4;
+
+    // Checked before any loop so an untrusted count cannot drive the work.
+    if (4 + 6 * fieldCount + 4 > bytes.length) {
+      throw new Error('Invalid calltable: field count exceeds input length');
+    }
 
     const fields: Field[] = [];
     for (let i = 0; i < fieldCount; i++) {
@@ -123,15 +131,34 @@ export class CalltableSerialization {
       const fieldOffset = parseU32(bytes.slice(offset, offset + 4));
       offset += 4;
 
-      // Initialize each field with an empty value
+      if (i > 0 && index <= fields[i - 1].index) {
+        throw new Error(
+          'Invalid calltable: indices must be strictly increasing'
+        );
+      }
+      if (i === 0 && fieldOffset !== 0) {
+        throw new Error('Invalid calltable: first offset must be 0');
+      }
+      if (i > 0 && fieldOffset < fields[i - 1].offset) {
+        throw new Error('Invalid calltable: offsets must not decrease');
+      }
+
       fields.push(new Field(index, fieldOffset, new Uint8Array()));
     }
 
-    // Read the total payload size
     const payloadSize = parseU32(bytes.slice(offset, offset + 4));
     offset += 4;
 
-    // Extract field values based on their offsets
+    if (fields.length > 0 && fields[fields.length - 1].offset > payloadSize) {
+      throw new Error('Invalid calltable: offset exceeds payload size');
+    }
+    if (fields.length === 0 && payloadSize !== 0) {
+      throw new Error('Invalid calltable: payload without fields');
+    }
+    if (offset + payloadSize !== bytes.length) {
+      throw new Error('Invalid calltable: payload size does not match input');
+    }
+
     for (let i = 0; i < fields.length; i++) {
       const start = fields[i].offset;
       const end = i + 1 < fields.length ? fields[i + 1].offset : payloadSize;
