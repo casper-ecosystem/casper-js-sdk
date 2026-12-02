@@ -72,6 +72,21 @@ describe('Transfer', () => {
         })
       ).to.throw();
     });
+
+    it('throws on an id above 2^53 in the bare (unwrapped) V1 shape', () => {
+      expect(() =>
+        Transfer.fromJSON({
+          amount: '1',
+          deploy_hash: deployHash,
+          from: fromAccountHash,
+          gas: '0',
+          id: '9007199254740993',
+          source: sourceUref,
+          target: targetUref,
+          to: toAccountHash
+        })
+      ).to.throw(/TransferV1\.id/);
+    });
   });
 
   describe('V2 wire format', () => {

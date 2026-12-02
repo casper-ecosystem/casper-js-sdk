@@ -11,7 +11,8 @@ import {
   CLTypeString,
   CLTypeList,
   CLTypeTuple2,
-  CLType
+  CLType,
+  CLTypeUInt8
 } from '../../../types';
 import { transactionWithListU8 } from '../../data/transaction';
 
@@ -265,6 +266,45 @@ describe('CLValue Parser', () => {
       };
       const json = CLValueParser.toJSON(CLValueParser.fromJSON(wellFormed));
       expect(json).toEqual(wellFormed);
+    });
+
+    it('round-trips through toBytesWithType and fromBytesWithType', () => {
+      const encoded = CLValueParser.toBytesWithType(
+        CLValueParser.fromJSON(arg)
+      );
+      const decoded = CLValueParser.fromBytesWithType(encoded);
+      expect(decoded.bytes).toHaveLength(0);
+      expect(decoded.result.type.toJSON()).toEqual(declared);
+      expect(
+        Conversions.encodeBase16(CLValueParser.toBytesWithType(decoded.result))
+      ).toBe(Conversions.encodeBase16(encoded));
+    });
+
+    it('decodes genuine List<List<U8>> bytes as nested lists', () => {
+      // Genuine nested bytes are at least 4 + 4n long, so they never match the 4 + n List<U8> layout.
+      const cases: number[][][] = [[[]], [[0x31]], [[0x31], [0x32, 0x33]]];
+      for (const nested of cases) {
+        const value = CLValue.newCLList(
+          new CLTypeList(CLTypeUInt8),
+          nested.map(inner =>
+            CLValue.newCLList(
+              CLTypeUInt8,
+              inner.map(b => CLValue.newCLUint8(b))
+            )
+          )
+        );
+        const encoded = CLValueParser.toBytesWithType(value);
+        const decoded = CLValueParser.fromBytesWithType(encoded).result;
+        expect(decoded.type.toJSON()).toEqual(declared);
+        expect(
+          decoded.list?.elements.map(inner =>
+            inner.list?.elements.map(e => e.ui8?.toNumber())
+          )
+        ).toEqual(nested);
+        expect(
+          Conversions.encodeBase16(CLValueParser.toBytesWithType(decoded))
+        ).toBe(Conversions.encodeBase16(encoded));
+      }
     });
   });
 });

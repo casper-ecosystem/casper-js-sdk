@@ -288,7 +288,6 @@ describe('HttpHandler', () => {
   });
 
   describe('request timeout and response-size cap', () => {
-    const okBody = JSON.stringify(mockRpcResponse);
     const clients = ['fetch', 'axios'] as const;
 
     const stallUntilAborted = () => {
@@ -367,50 +366,88 @@ describe('HttpHandler', () => {
       });
     }
 
-    it('fetch: rejects on Content-Length over the cap without reading the body', async () => {
-      const response = new Response(okBody, {
-        status: 200,
-        headers: { 'content-length': '11' }
-      });
-      const textSpy = sinon.spy(response, 'text');
-      const jsonSpy = sinon.spy(response, 'json');
-      fetchStub.resolves(response);
-      const handler = new HttpHandler(endpoint, 'fetch');
-      handler.setMaxResponseSize(10);
+    for (const client of clients) {
+      it(`${client}: rejects on Content-Length over the cap before reading the body`, async () => {
+        // The body itself fits, so only the declared length can reject it.
+        fetchStub.callsFake(
+          async () =>
+            new Response('{"id":"1"}', {
+              status: 200,
+              headers: { 'content-length': '11' }
+            })
+        );
+        const handler = new HttpHandler(endpoint, client);
+        handler.setMaxResponseSize(10);
 
-      try {
-        await handler.processCall(mockRequest);
-        expect.fail('Expected a size error');
-      } catch (err) {
-        expect((err as Error).message).to.include('exceeds');
-        expect((err as Error).message).to.include('10');
+        try {
+          await handler.processCall(mockRequest);
+          expect.fail('Expected a size error');
+        } catch (err) {
+          expect((err as Error).message).to.include('exceeds');
+          expect((err as Error).message).to.include('10');
+        }
+      });
+
+      it(`${client}: times out when the body stalls after the headers`, async () => {
+        fetchStub.callsFake(async (input: any, init?: RequestInit) => {
+          const signal: AbortSignal | undefined = init?.signal ?? input?.signal;
+          const body = new ReadableStream<Uint8Array>({
+            start(c) {
+              c.enqueue(new TextEncoder().encode('{"id":'));
+              signal?.addEventListener('abort', () =>
+                c.error(new DOMException('aborted', 'AbortError'))
+              );
+            }
+          });
+          return new Response(body, { status: 200 });
+        });
+        const handler = new HttpHandler(endpoint, client);
+        handler.setRequestTimeout(50);
+
+        try {
+          await handler.processCall(mockRequest);
+          expect.fail('Expected a timeout');
+        } catch (err) {
+          expect((err as Error).message).to.include(
+            ErrProcessHttpRequest.message
+          );
+          expect((err as Error).message).to.match(/timed? ?out|abort/i);
+        }
+      }, 2000);
+    }
+
+    describe('without response body streams', () => {
+      class NoStreamResponse extends Response {
+        get body() {
+          return null;
+        }
       }
-      expect(textSpy.called).to.be.false;
-      expect(jsonSpy.called).to.be.false;
-    });
 
-    it('fetch: falls back to text() when the response has no body stream', async () => {
-      const make = (text: string) => {
-        const r = new Response(text, { status: 200 });
-        Object.defineProperty(r, 'body', { value: null });
-        return r;
-      };
-      const handler = new HttpHandler(endpoint, 'fetch');
-      handler.setMaxResponseSize(10);
+      for (const client of clients) {
+        it(`${client}: reads the whole body and still enforces the cap`, async () => {
+          sinon.replace(globalThis, 'Response', NoStreamResponse as any);
+          const handler = new HttpHandler(endpoint, client);
+          handler.setMaxResponseSize(10);
 
-      fetchStub.resolves(make('{"id":"1"}'));
-      expect(await handler.processCall(mockRequest)).to.deep.equal({
-        id: '1'
-      });
+          fetchStub.callsFake(
+            async () => new NoStreamResponse('{"id":"1"}', { status: 200 })
+          );
+          expect(await handler.processCall(mockRequest)).to.deep.equal({
+            id: '1'
+          });
 
-      // 10 characters, 12 UTF-8 bytes
-      fetchStub.resolves(make('{"a":"éé"}'));
-      try {
-        await handler.processCall(mockRequest);
-        expect.fail('Expected a size error');
-      } catch (err) {
-        expect((err as Error).message).to.include('exceeds');
-        expect((err as Error).message).to.include('10');
+          // 10 characters, 12 UTF-8 bytes
+          fetchStub.callsFake(
+            async () => new NoStreamResponse('{"a":"éé"}', { status: 200 })
+          );
+          try {
+            await handler.processCall(mockRequest);
+            expect.fail('Expected a size error');
+          } catch (err) {
+            expect((err as Error).message).to.include('exceeds');
+            expect((err as Error).message).to.include('10');
+          }
+        });
       }
     });
 
@@ -450,6 +487,7 @@ describe('HttpHandler', () => {
         url: String(req?.url ?? input),
         method: String(init?.method ?? req?.method),
         headers,
+        redirect: init?.redirect ?? req?.redirect,
         body: req ? await req.clone().text() : String(init?.body)
       };
     };
@@ -499,6 +537,10 @@ describe('HttpHandler', () => {
           expect(second.method).to.equal('POST');
           expect(second.body).to.equal(first.body);
           expect(second.headers.get('x-api-key')).to.equal('K');
+          expect([first.redirect, second.redirect]).to.deep.equal([
+            'manual',
+            'manual'
+          ]);
         });
 
         it('drops custom headers on a cross-origin 308', async () => {
@@ -512,6 +554,10 @@ describe('HttpHandler', () => {
           expect(second.method).to.equal('POST');
           expect(second.body).to.equal(first.body);
           expect(second.headers.has('x-api-key')).to.be.false;
+          expect([first.redirect, second.redirect]).to.deep.equal([
+            'manual',
+            'manual'
+          ]);
         });
 
         it('treats a scheme downgrade as cross-origin', async () => {
@@ -574,30 +620,131 @@ describe('HttpHandler', () => {
   });
 
   describe('error redaction', () => {
+    const rejection = async (handler: HttpHandler) => {
+      try {
+        await handler.processCall(mockRequest);
+      } catch (err) {
+        return err as Error;
+      }
+      return undefined;
+    };
+
+    /** Every text an error reporter could print, from the error and each cause. */
+    const textsOf = (err: Error) => {
+      const texts = [JSON.stringify(err), String(err), err.message];
+      for (let cause: any = err.cause; cause; cause = cause.cause) {
+        for (const key of ['config', 'request', 'response', 'headers']) {
+          expect(cause).to.not.have.property(key);
+        }
+        texts.push(JSON.stringify(cause), String(cause), cause.message);
+      }
+      return texts;
+    };
+
+    const causesOf = (err: Error) => {
+      const causes: any[] = [];
+      for (let cause: any = err.cause; cause; cause = cause.cause) {
+        causes.push(cause);
+      }
+      return causes;
+    };
+
     for (const client of ['axios', 'fetch'] as const) {
-      it(`${client}: a network error carries no secrets or request config`, async () => {
-        fetchStub.rejects(new TypeError('fetch failed'));
-        const handler = new HttpHandler('https://n/rpc?apikey=SECRET', client);
-        handler.setCustomHeaders({ Authorization: 'TOKEN' });
+      describe(client, () => {
+        const echoes = [
+          new TypeError('fetch failed for https://n/rpc?apikey=SECRET'),
+          new TypeError('Headers.append: "Bearer TOKEN/1" is an invalid value'),
+          new Error('bad header Bearer%20TOKEN%2F1'),
+          new TypeError('fetch failed', {
+            cause: Object.assign(
+              new Error('connect ECONNREFUSED n?apikey=SECRET'),
+              { code: 'ECONNREFUSED', config: { headers: { a: 'TOKEN' } } }
+            )
+          })
+        ];
 
-        let thrown: Error | undefined;
-        try {
-          await handler.processCall(mockRequest);
-        } catch (err) {
-          thrown = err as Error;
-        }
-        expect(thrown).to.be.instanceOf(Error);
-        expect(thrown!.message).to.match(/^failed to send http request/);
+        for (const echo of echoes) {
+          it(`redacts secrets echoed in "${echo.message}"`, async () => {
+            fetchStub.rejects(echo);
+            const handler = new HttpHandler(
+              'https://n/rpc?apikey=SECRET',
+              client
+            );
+            handler.setCustomHeaders({ Authorization: 'Bearer TOKEN/1' });
 
-        const texts = [JSON.stringify(thrown), String(thrown), thrown!.message];
-        for (let cause: any = thrown!.cause; cause; cause = cause.cause) {
-          expect(cause).to.not.have.property('config');
-          texts.push(JSON.stringify(cause), String(cause), cause.message);
+            const thrown = await rejection(handler);
+            expect(thrown).to.be.instanceOf(Error);
+            expect(thrown!.message).to.match(/^failed to send http request/);
+            const texts = textsOf(thrown!);
+            expect(texts.join('\n')).to.include('[redacted]');
+            for (const text of texts) {
+              expect(text).to.not.include('SECRET');
+              expect(text).to.not.include('TOKEN');
+            }
+          });
         }
-        for (const text of texts) {
-          expect(text).to.not.include('SECRET');
-          expect(text).to.not.include('TOKEN');
-        }
+
+        it('redacts the credentials of the endpoint URL', async () => {
+          fetchStub.callsFake(async (input: any, init?: RequestInit) => {
+            new Request(input, init);
+            return new Response(JSON.stringify(mockRpcResponse));
+          });
+          const handler = new HttpHandler(
+            'https://us%40er:S%40CRET@n/rpc',
+            client
+          );
+
+          const thrown = await rejection(handler);
+          // axios moves URL credentials into a header, so only fetch rejects.
+          if (client === 'fetch') expect(thrown).to.be.instanceOf(Error);
+          for (const text of thrown ? textsOf(thrown) : []) {
+            for (const secret of ['S%40CRET', 'S@CRET', 'us%40er', 'us@er']) {
+              expect(text).to.not.include(secret);
+            }
+          }
+        });
+
+        it('redacts an endpoint that does not parse', async () => {
+          fetchStub.callsFake(async (input: any, init?: RequestInit) => {
+            new Request(input, init);
+            return new Response(JSON.stringify(mockRpcResponse));
+          });
+          const handler = new HttpHandler(
+            'http://[bad/rpc?apikey=SECRET',
+            client
+          );
+
+          const thrown = await rejection(handler);
+          expect(thrown).to.be.instanceOf(Error);
+          for (const text of textsOf(thrown!)) {
+            expect(text).to.not.include('SECRET');
+          }
+        });
+
+        it('keeps the reason of a network failure in the cause chain', async () => {
+          fetchStub.rejects(
+            new TypeError('fetch failed', {
+              cause: Object.assign(
+                new Error('connect ECONNREFUSED 127.0.0.1:59999'),
+                { code: 'ECONNREFUSED' }
+              )
+            })
+          );
+          const thrown = await rejection(new HttpHandler(endpoint, client));
+
+          textsOf(thrown!);
+          const reason = causesOf(thrown!).find(c => c.code === 'ECONNREFUSED');
+          expect(reason?.message).to.include('ECONNREFUSED 127.0.0.1:59999');
+        });
+
+        it('caps a cyclic cause chain', async () => {
+          const loop: Error = new TypeError('fetch failed');
+          (loop as any).cause = loop;
+          fetchStub.rejects(loop);
+          const thrown = await rejection(new HttpHandler(endpoint, client));
+
+          expect(causesOf(thrown!).length).to.be.within(1, 10);
+        });
       });
     }
   });

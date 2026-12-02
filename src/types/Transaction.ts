@@ -754,6 +754,23 @@ export class Transaction {
 }
 
 /**
+ * Rejects a body that is not a plain object or that carries a key its `fromJSON`
+ * would unwrap, so the parsed body (and its hash) is the member itself.
+ */
+function assertBareBody(json: unknown, unwrapKeys: string[]): void {
+  if (
+    typeof json !== 'object' ||
+    json === null ||
+    Array.isArray(json) ||
+    unwrapKeys.some(key => key in json)
+  ) {
+    throw new Error(
+      `Transaction body must be a plain object without ${unwrapKeys.join('/')} keys`
+    );
+  }
+}
+
+/**
  * Wrapper class for transactions, allowing for both `Deploy` and `TransactionV1` to be stored
  * in the same object. This can be useful when working with multiple versions of transactions.
  */
@@ -765,7 +782,11 @@ export class TransactionWrapper {
    */
   @jsonMember(() => Deploy, {
     name: 'Deploy',
-    deserializer: json => (json ? Deploy.fromJSON(json) : undefined)
+    deserializer: json => {
+      if (!json) return;
+      assertBareBody(json, ['deploy', 'Deploy', 'transaction']);
+      return Deploy.fromJSON(json);
+    }
   })
   deploy?: Deploy;
 
@@ -778,6 +799,7 @@ export class TransactionWrapper {
     constructor: TransactionV1,
     deserializer: json => {
       if (!json) return;
+      assertBareBody(json, ['Version1', 'transaction']);
       return TransactionV1.fromJSON(json);
     }
   })

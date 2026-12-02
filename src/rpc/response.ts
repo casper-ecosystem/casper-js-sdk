@@ -40,6 +40,29 @@ import {
   Transfer
 } from '../types';
 
+function parseStrict<T>(
+  json: any,
+  type: new (...args: any[]) => T,
+  name: string
+): T {
+  const parsed = TypedJSON.parse(json, type, {
+    errorHandler: e => {
+      throw e;
+    }
+  });
+  if (!parsed) {
+    throw new Error(`Error parsing ${name}`);
+  }
+  return parsed;
+}
+
+// Routed through TransactionWrapper so a deploy member gets the same nested-body check.
+const deserializeDeployMember = (json: any): Deploy | undefined =>
+  json
+    ? parseStrict({ Deploy: json }, TransactionWrapper, 'TransactionWrapper')
+        .deploy
+    : undefined;
+
 @jsonObject
 export class RpcResponse {
   @jsonMember({ name: 'jsonrpc', constructor: String })
@@ -285,7 +308,7 @@ export class InfoGetDeployResult {
   @jsonMember({
     name: 'deploy',
     constructor: Deploy,
-    deserializer: json => (json ? Deploy.fromJSON(json) : undefined)
+    deserializer: deserializeDeployMember
   })
   deploy: Deploy;
 
@@ -400,7 +423,7 @@ export class InfoGetDeployResultV1Compatible {
 
   @jsonMember({
     constructor: Deploy,
-    deserializer: json => (json ? Deploy.fromJSON(json) : undefined)
+    deserializer: deserializeDeployMember
   })
   deploy: Deploy;
 
@@ -444,7 +467,7 @@ export class InfoGetTransactionResultV1Compatible {
 
   @jsonMember({
     constructor: Deploy,
-    deserializer: json => (json ? Deploy.fromJSON(json) : undefined)
+    deserializer: deserializeDeployMember
   })
   deploy?: Deploy;
 
@@ -913,6 +936,7 @@ export class SpeculativeExecResult {
   /**
    * Parses and returns a version-aware SpeculativeExecResult from raw JSON.
    * Supports both Casper v1.5.x and v2.0 formats.
+   * @throws Error if any member of the execution result fails to parse.
    */
   static fromJSON(json: any): SpeculativeExecResult {
     const result = new SpeculativeExecResult();
@@ -932,13 +956,17 @@ export class SpeculativeExecResult {
         execJson.consumed !== undefined)
     ) {
       // Casper v2.0
-      result.executionResult = new TypedJSON(SpeculativeExecutionResult).parse(
-        execJson
+      result.executionResult = parseStrict(
+        execJson,
+        SpeculativeExecutionResult,
+        'SpeculativeExecutionResult'
       );
     } else if (execJson && ('Success' in execJson || 'Failure' in execJson)) {
       // Casper v1.5.x
-      result.executionResultV1 = new TypedJSON(ExecutionResultV1).parse(
-        execJson
+      result.executionResultV1 = parseStrict(
+        execJson,
+        ExecutionResultV1,
+        'ExecutionResultV1'
       );
     } else {
       throw new Error('Unknown execution_result format');

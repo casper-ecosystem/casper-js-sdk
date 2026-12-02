@@ -46,6 +46,23 @@ const utf8Length = (text: string): number => {
 };
 
 const MAX_REDIRECTS = 5;
+const MAX_CAUSE_DEPTH = 5;
+
+const supportsResponseStreams = (): boolean => {
+  try {
+    return typeof new Response('').body?.getReader === 'function';
+  } catch {
+    return false;
+  }
+};
+
+const safeDecode = (text: string): string => {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+};
 
 interface Hop {
   status: number;
@@ -62,6 +79,7 @@ export class HttpHandler implements IHandler {
   private endpoint: string;
   private client: 'axios' | 'fetch';
   private httpClient?: AxiosInstance;
+  private responseStreams = false;
   private referrer?: string;
   private customHeaders: Record<string, string> = {};
   private requestTimeout = DEFAULT_REQUEST_TIMEOUT_MS;
@@ -71,7 +89,16 @@ export class HttpHandler implements IHandler {
     this.endpoint = endpoint;
     this.client = client;
     if (client === 'axios') {
-      this.httpClient = axios.create({ adapter: 'fetch' });
+      this.responseStreams = supportsResponseStreams();
+      // Pinned so axios judges stream support from the Response checked above.
+      this.httpClient = axios.create({
+        adapter: 'fetch',
+        env: {
+          Response: globalThis.Response as NonNullable<
+            AxiosRequestConfig['env']
+          >['Response']
+        }
+      });
     }
   }
 
@@ -140,19 +167,21 @@ export class HttpHandler implements IHandler {
             timeout: Math.max(1, deadline - Date.now()),
             // The cap is enforced by readBodyText: axios's maxContentLength
             // errors inside Response.text(), which Chromium reports as a network error.
-            responseType: 'stream',
+            responseType: this.responseStreams ? 'stream' : 'text',
             ...(manual ? { maxRedirects: 0, validateStatus: () => true } : {})
           };
-          const res =
-            await this.httpClient!.request<ReadableStream<Uint8Array> | null>(
-              config
-            );
+          const res = await this.httpClient!.request<
+            ReadableStream<Uint8Array> | string | null
+          >(config);
+          const data = res.data ?? null;
           return {
             status: res.status,
             statusText: res.statusText,
             location: res.headers?.['location'] as string | undefined,
             opaque: res.status === 0,
-            body: res.data ?? null,
+            body: typeof data === 'string' ? null : data,
+            // A null stream is a response without a body.
+            text: typeof data === 'string' ? data : '',
             contentLength: res.headers?.['content-length'] as string | undefined
           };
         }
@@ -163,7 +192,7 @@ export class HttpHandler implements IHandler {
       text = await this.readBodyText(
         response.body,
         response.contentLength,
-        async () => ''
+        async () => response.text
       );
     } catch (err) {
       if (axios.isAxiosError(err) && err.response) {
@@ -307,24 +336,40 @@ export class HttpHandler implements IHandler {
   private redact(text: string): string {
     const secrets = new Set<string>(Object.values(this.customHeaders));
     try {
-      new URL(this.endpoint).searchParams.forEach(value => secrets.add(value));
+      const url = new URL(this.endpoint);
+      url.searchParams.forEach(value => secrets.add(value));
+      for (const part of [url.username, url.password]) {
+        secrets.add(part);
+        secrets.add(safeDecode(part));
+      }
     } catch {
-      // an unparsable endpoint has no query values to hide
+      // Platforms echo an unparsable URL verbatim, credentials and query included.
+      secrets.add(this.endpoint);
     }
-    let out = text;
+    const forms = new Set<string>();
     for (const secret of Array.from(secrets)) {
       if (!secret) continue;
-      for (const form of [secret, encodeURIComponent(secret)]) {
-        out = out.split(form).join('[redacted]');
-      }
+      forms.add(secret);
+      forms.add(encodeURIComponent(secret));
+    }
+    let out = text;
+    // Longest first, so a secret containing another is replaced whole.
+    for (const form of Array.from(forms).sort((a, b) => b.length - a.length)) {
+      out = out.split(form).join('[redacted]');
     }
     return out;
   }
 
-  /** Copy of `err` with only name, code and a redacted message; drops config, headers and the cause chain. */
-  private sanitize(err: unknown): Error {
+  /** Copy of `err` and its causes (depth-capped) with only name, code and a redacted message per level. */
+  private sanitize(err: unknown, depth = 0): Error {
     const source = toError(err);
-    const copy = new Error(this.redact(source.message));
+    const cause = (source as { cause?: unknown }).cause;
+    const copy = new Error(
+      this.redact(source.message),
+      cause !== undefined && depth < MAX_CAUSE_DEPTH
+        ? { cause: this.sanitize(cause, depth + 1) }
+        : undefined
+    );
     copy.name = source.name;
     const code = (source as { code?: unknown }).code;
     if (code !== undefined) (copy as { code?: unknown }).code = code;

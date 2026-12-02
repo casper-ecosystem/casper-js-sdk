@@ -15,6 +15,7 @@ import {
   CLTypeTuple1,
   CLTypeTuple2,
   CLTypeTuple3,
+  CLTypeUInt8,
   TypeID
 } from './cltype';
 import {
@@ -83,15 +84,20 @@ export class CLValueParser {
     if (typeof json.bytes !== 'string') return json;
 
     const raw = Conversions.decodeBase16(json.bytes);
-    const len = CLValueParser.readU32LE(raw);
-    if (len == null) return json;
-
-    // List<U8> layout is: [4 bytes length][payload len bytes]
-    if (raw.length === 4 + len) {
+    if (CLValueParser.hasListU8Layout(raw)) {
       return { ...json, cl_type: { List: 'U8' } };
     }
 
     return json;
+  }
+
+  /**
+   * List<U8> layout is [u32 len][len bytes]. Genuine List<List<U8>> bytes of n elements are at
+   * least 4 + 4n long, so the two only coincide on an empty list, whose bytes are identical.
+   */
+  private static hasListU8Layout(raw: Uint8Array): boolean {
+    const len = CLValueParser.readU32LE(raw);
+    return len != null && raw.length === 4 + len;
   }
 
   /**
@@ -348,7 +354,16 @@ export class CLValueParser {
     const valueBytes = u32.bytes.subarray(0, length);
     const typeBytes = u32.bytes.subarray(length);
     const clType = CLTypeParser.matchBytesToCLType(typeBytes);
-    const clValue = this.fromBytesByType(valueBytes, clType.result);
+    const declaredType = clType.result;
+    // Mirrors fromJSON: a declared List<List<U8>> may carry List<U8>-layout bytes.
+    const decodeAsListU8 =
+      CLValueParser.isListListU8(declaredType.toJSON()) &&
+      CLValueParser.hasListU8Layout(valueBytes);
+    const clValue = this.fromBytesByType(
+      valueBytes,
+      decodeAsListU8 ? new CLTypeList(CLTypeUInt8) : declaredType
+    );
+    if (decodeAsListU8) clValue.result.type = declaredType;
 
     // clType.bytes are after clValue bytes: [clvalue.bytes, cltype.bytes, remainder...]
     return { result: clValue.result, bytes: clType.bytes };
