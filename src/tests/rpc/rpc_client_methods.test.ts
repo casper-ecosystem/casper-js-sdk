@@ -1853,6 +1853,62 @@ describe('RpcClient — responses are bound to the requested hash', () => {
     ).rejects.toThrow(mismatch);
   });
 
+  describe('getBlockTransfersByHash', () => {
+    const transfersOf = (blockHash: string | null) => ({
+      api_version: '2.0.0',
+      block_hash: blockHash,
+      transfers: [
+        {
+          Version2: {
+            amount: '100',
+            transaction_hash: { Version1: HASH_HEX_2 },
+            from: { AccountHash: 'account-hash-' + '11'.repeat(32) },
+            gas: '0',
+            id: 1,
+            source: 'uref-' + '33'.repeat(32) + '-007',
+            target: 'uref-' + '44'.repeat(32) + '-004',
+            to: null
+          }
+        }
+      ]
+    });
+    const blockH = 'ab'.repeat(32);
+    const blockK = 'cd'.repeat(32);
+
+    it('resolves when the block hash matches, in any case', async () => {
+      const client = clientReturning(
+        Method.GetBlockTransfers,
+        transfersOf(blockH)
+      );
+
+      await expect(
+        client.getBlockTransfersByHash(blockH.toUpperCase())
+      ).resolves.toBeDefined();
+    });
+
+    it("rejects another block's transfers", async () => {
+      const client = clientReturning(
+        Method.GetBlockTransfers,
+        transfersOf(blockK)
+      );
+
+      await expect(client.getBlockTransfersByHash(blockH)).rejects.toThrow(
+        `RPC response hash mismatch: requested ${blockH}, got ${blockK}`
+      );
+    });
+
+    it('rejects transfers without a block hash', async () => {
+      const client = clientReturning(
+        Method.GetBlockTransfers,
+        transfersOf(null)
+      );
+
+      await expect(client.getBlockTransfersByHash(blockH)).rejects.toThrow(
+        'RPC response hash mismatch'
+      );
+    });
+  });
+
   it('waitForDeploy rejects with the mismatch in the cause chain', async () => {
     vi.useFakeTimers();
     try {

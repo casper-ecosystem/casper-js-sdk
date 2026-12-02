@@ -47,6 +47,16 @@ const utf8Length = (text: string): number => {
 
 const MAX_REDIRECTS = 5;
 const MAX_CAUSE_DEPTH = 5;
+/** Shorter header or query values are not treated as secrets, so `1` or `0` cannot mangle a message. */
+const MIN_SECRET_LENGTH = 6;
+const NETWORK_ERROR_FIELDS = [
+  'code',
+  'errno',
+  'syscall',
+  'address',
+  'port',
+  'hostname'
+] as const;
 
 const supportsResponseStreams = (): boolean => {
   try {
@@ -121,7 +131,9 @@ export class HttpHandler implements IHandler {
   }
 
   /**
-   * Sets the largest accepted response body in bytes (default 64 MiB).
+   * Sets the largest accepted response body in bytes (default 64 MiB). Where the
+   * platform has no response body streams (React Native), a body without
+   * Content-Length is checked only after it is fully read; there only the timeout bounds memory.
    * @throws {RangeError} unless `bytes` is a positive safe integer.
    */
   setMaxResponseSize(bytes: number) {
@@ -298,8 +310,12 @@ export class HttpHandler implements IHandler {
       return await send(this.endpoint, {}, false);
     }
 
-    const origin = new URL(this.endpoint).origin;
-    let url = this.endpoint;
+    // A relative endpoint resolves against the page, as fetch and axios resolve it.
+    let url = new URL(
+      this.endpoint,
+      (globalThis as { location?: { href?: string } }).location?.href
+    ).toString();
+    const origin = new URL(url).origin;
     for (let hop = 0; ; hop++) {
       const sameOrigin = new URL(url).origin === origin;
       const result = await send(
@@ -348,7 +364,7 @@ export class HttpHandler implements IHandler {
     }
     const forms = new Set<string>();
     for (const secret of Array.from(secrets)) {
-      if (!secret) continue;
+      if (secret.length < MIN_SECRET_LENGTH) continue;
       forms.add(secret);
       forms.add(encodeURIComponent(secret));
     }
@@ -360,7 +376,7 @@ export class HttpHandler implements IHandler {
     return out;
   }
 
-  /** Copy of `err` and its causes (depth-capped) with only name, code and a redacted message per level. */
+  /** Copy of `err` and its causes (depth-capped): name, redacted message and stack, and network fields, never request config. */
   private sanitize(err: unknown, depth = 0): Error {
     const source = toError(err);
     const cause = (source as { cause?: unknown }).cause;
@@ -371,8 +387,13 @@ export class HttpHandler implements IHandler {
         : undefined
     );
     copy.name = source.name;
-    const code = (source as { code?: unknown }).code;
-    if (code !== undefined) (copy as { code?: unknown }).code = code;
+    if (source.stack) copy.stack = this.redact(source.stack);
+    for (const field of NETWORK_ERROR_FIELDS) {
+      const value = (source as unknown as Record<string, unknown>)[field];
+      if (value === undefined) continue;
+      (copy as unknown as Record<string, unknown>)[field] =
+        typeof value === 'string' ? this.redact(value) : value;
+    }
     return copy;
   }
 

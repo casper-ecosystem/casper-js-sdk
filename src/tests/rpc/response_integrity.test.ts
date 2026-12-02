@@ -122,6 +122,18 @@ describe('RpcClient — strict getters reject an execution result they cannot re
     ).rejects.toThrow();
   });
 
+  it('getTransactionByTransactionHash rejects an effect whose key it cannot parse', async () => {
+    const result = clone(nativeBurnTransactionJson);
+    (result.execution_info.execution_result.Version2 as any).effects.push({
+      key: 'futurekind-1111111111111111111111111111111111111111111111111111111111111111',
+      kind: 'Identity'
+    });
+
+    await expect(
+      clientAnswering(result).getTransactionByTransactionHash(TX_HASH)
+    ).rejects.toThrow();
+  });
+
   it('getTransactionByTransactionHash rejects an execution_result element of the wrong type', async () => {
     const result = clone(nativeBurnTransactionJson);
     (result.execution_info.execution_result.Version2 as any).effects = [1];

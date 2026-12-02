@@ -18,28 +18,9 @@ const rethrow = (error: Error): never => {
   throw error;
 };
 
-/** Emits the versioned wrapper that `ExecutionResult.fromJSON` reads back. */
-const serializeVersionedExecutionResult = (value?: ExecutionResult) => {
-  if (!value) return value;
-  if (value.originExecutionResultV2) {
-    return {
-      Version2: TypedJSON.toPlainJson(
-        value.originExecutionResultV2,
-        ExecutionResultV2
-      )
-    };
-  }
-  if (value.originExecutionResultV1) {
-    return {
-      Version1: TypedJSON.toPlainJson(
-        value.originExecutionResultV1,
-        ExecutionResultV1
-      )
-    };
-  }
-  // A hand-built result has no origin; its own fields match the Version2 shape.
-  return { Version2: ExecutionResult.toJSON(value) };
-};
+/** Strict parse for the strict RPC getters; `ExecutionResult.fromJSON` stays lenient for SSE and direct callers. */
+const parseExecutionResultStrict = (json: any): ExecutionResult | undefined =>
+  json ? executionResultFromJSON(json, { errorHandler: rethrow }) : undefined;
 
 /**
  * Represents an operation performed during a transaction.
@@ -448,45 +429,10 @@ export class ExecutionResult {
    *
    * @param data The JSON data representing the execution result.
    * @returns The deserialized `ExecutionResult`.
-   * @throws Error if the data format is invalid or unknown, or any member of the
-   * nested result fails to parse.
+   * @throws Error if the data format is invalid or unknown.
    */
   public static fromJSON(data: any): ExecutionResult {
-    if (data?.Version2) {
-      const executionResultV2 = TypedJSON.parse(
-        data.Version2,
-        ExecutionResultV2,
-        { errorHandler: rethrow }
-      );
-
-      if (executionResultV2) {
-        const executionResult = new ExecutionResult();
-        executionResult.initiator = executionResultV2.initiator;
-        executionResult.errorMessage = executionResultV2.errorMessage;
-        executionResult.limit = executionResultV2.limit;
-        executionResult.consumed = executionResultV2.consumed;
-        executionResult.cost = executionResultV2.cost;
-        executionResult.payment = executionResultV2.payment;
-        executionResult.transfers = executionResultV2.transfers;
-        executionResult.sizeEstimate = executionResultV2.sizeEstimate;
-        executionResult.effects = executionResultV2.effects;
-        executionResult.currentPrice = executionResultV2?.currentPrice;
-        executionResult.refund = executionResultV2?.refund;
-        executionResult.originExecutionResultV2 = executionResultV2;
-        return executionResult;
-      }
-    } else if (data?.Version1) {
-      const executionResultV1 = TypedJSON.parse(
-        data.Version1,
-        ExecutionResultV1,
-        { errorHandler: rethrow }
-      );
-      if (executionResultV1) {
-        return ExecutionResult.fromV1(executionResultV1);
-      }
-    }
-
-    throw new Error('Incorrect RPC response structure');
+    return executionResultFromJSON(data);
   }
 
   /**
@@ -690,11 +636,7 @@ export class ExecutionInfo {
   @jsonMember({
     name: 'execution_result',
     constructor: ExecutionResult,
-    deserializer: json => {
-      if (!json) return;
-      return ExecutionResult.fromJSON(json);
-    },
-    serializer: serializeVersionedExecutionResult
+    deserializer: parseExecutionResultStrict
   })
   public executionResult: ExecutionResult;
 
@@ -755,11 +697,7 @@ export class DeployExecutionInfo {
   @jsonMember({
     name: 'execution_result',
     constructor: ExecutionResult,
-    deserializer: json => {
-      if (!json) return;
-      return ExecutionResult.fromJSON(json);
-    },
-    serializer: serializeVersionedExecutionResult
+    deserializer: parseExecutionResultStrict
   })
   public executionResult: ExecutionResult;
 
@@ -788,4 +726,45 @@ export class DeployExecutionInfo {
 
     return deployExecutionInfo;
   }
+}
+
+function executionResultFromJSON(
+  data: any,
+  options?: { errorHandler: (error: Error) => void }
+): ExecutionResult {
+  if (data?.Version2) {
+    const executionResultV2 = TypedJSON.parse(
+      data.Version2,
+      ExecutionResultV2,
+      options
+    );
+
+    if (executionResultV2) {
+      const executionResult = new ExecutionResult();
+      executionResult.initiator = executionResultV2.initiator;
+      executionResult.errorMessage = executionResultV2.errorMessage;
+      executionResult.limit = executionResultV2.limit;
+      executionResult.consumed = executionResultV2.consumed;
+      executionResult.cost = executionResultV2.cost;
+      executionResult.payment = executionResultV2.payment;
+      executionResult.transfers = executionResultV2.transfers;
+      executionResult.sizeEstimate = executionResultV2.sizeEstimate;
+      executionResult.effects = executionResultV2.effects;
+      executionResult.currentPrice = executionResultV2?.currentPrice;
+      executionResult.refund = executionResultV2?.refund;
+      executionResult.originExecutionResultV2 = executionResultV2;
+      return executionResult;
+    }
+  } else if (data?.Version1) {
+    const executionResultV1 = TypedJSON.parse(
+      data.Version1,
+      ExecutionResultV1,
+      options
+    );
+    if (executionResultV1) {
+      return ExecutionResult.fromV1(executionResultV1);
+    }
+  }
+
+  throw new Error('Incorrect RPC response structure');
 }
