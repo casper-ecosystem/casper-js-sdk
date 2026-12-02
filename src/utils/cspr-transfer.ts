@@ -11,6 +11,11 @@ import {
   TransferDeployItem
 } from '../types';
 import { CasperNetworkName } from '../@types';
+import {
+  isCasper2OrLater,
+  parsePaymentAmount,
+  parseTransferId
+} from './params';
 
 export interface IMakeCsprTransferDeployParams {
   senderPublicKeyHex: string;
@@ -71,6 +76,9 @@ export const makeCsprTransferDeploy = ({
   gasPrice = 1,
   paymentAmount = '100000000'
 }: IMakeCsprTransferDeployParams) => {
+  const transferId = parseTransferId(memo);
+  parsePaymentAmount(paymentAmount);
+
   const recipientKey = PublicKey.newPublicKey(recipientPublicKeyHex);
   const senderKey = PublicKey.newPublicKey(senderPublicKeyHex);
 
@@ -79,7 +87,7 @@ export const makeCsprTransferDeploy = ({
     transferAmount,
     recipientKey,
     undefined,
-    memo
+    transferId
   );
 
   const payment = ExecutableDeployItem.standardPayment(paymentAmount);
@@ -114,21 +122,23 @@ export const makeCsprTransferTransaction = ({
   gasPrice = 1,
   paymentAmount = '100000000'
 }: IMakeCsprTransferTransactionParams): Transaction => {
-  if (casperNetworkApiVersion.startsWith('2')) {
+  if (isCasper2OrLater(casperNetworkApiVersion)) {
+    const transferId = parseTransferId(memo);
+
     let txBuilder = new NativeTransferBuilder()
       .from(PublicKey.fromHex(senderPublicKeyHex))
       .target(PublicKey.fromHex(recipientPublicKeyHex))
       .amount(transferAmount)
       .chainName(chainName)
-      .payment(Number(paymentAmount), gasPrice)
+      .payment(parsePaymentAmount(paymentAmount), gasPrice)
       .ttl(ttl);
 
     if (timestamp) {
       txBuilder = txBuilder.timestamp(Timestamp.fromJSON(timestamp));
     }
 
-    if (memo) {
-      txBuilder = txBuilder.id(Number(memo));
+    if (transferId !== undefined) {
+      txBuilder = txBuilder.id(transferId);
     }
 
     return txBuilder.build();
@@ -141,7 +151,9 @@ export const makeCsprTransferTransaction = ({
         chainName,
         memo,
         ttl,
-        timestamp
+        timestamp,
+        gasPrice,
+        paymentAmount
       })
     );
   }
