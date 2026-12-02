@@ -3,7 +3,11 @@ import { TypedJSON } from 'typedjson';
 
 import { RpcClient } from '../../rpc/rpc_client';
 import { IHandler } from '../../rpc/client';
-import { RpcResponse, StateGetEntityResult } from '../../rpc/response';
+import {
+  InfoGetDeployResultV1Compatible,
+  RpcResponse,
+  StateGetEntityResult
+} from '../../rpc/response';
 import {
   AccountIdentifier,
   EntityIdentifier,
@@ -1549,5 +1553,93 @@ describe('RpcClient — waitForTransaction', () => {
     const callsAtTimeout = calls;
     await vi.advanceTimersByTimeAsync(10_000);
     expect(calls).to.equal(callsAtTimeout);
+  });
+});
+
+function tamperSessionAmount(resultJson: any): any {
+  const copy = structuredClone(resultJson);
+  const session = copy.deploy.session;
+  const args = (Object.values(session)[0] as any).args;
+  const amount = args.find(([name]: [string]) => name === 'amount')[1];
+  amount.bytes =
+    amount.bytes.slice(0, -2) + (amount.bytes.endsWith('00') ? '01' : '00');
+  return copy;
+}
+
+function tamperApproval(resultJson: any): any {
+  const copy = structuredClone(resultJson);
+  const approval = copy.deploy.approvals[0];
+  const flipped = approval.signature[10] === '0' ? '1' : '0';
+  approval.signature =
+    approval.signature.slice(0, 10) + flipped + approval.signature.slice(11);
+  return copy;
+}
+
+describe('RpcClient — Deploy validation on the strict set', () => {
+  it('getDeploy resolves an honest deploy', async () => {
+    const { handler } = createHandler({
+      [Method.GetDeploy]: infoGetDeployJson
+    });
+    const result = await new RpcClient(handler).getDeploy(HASH_HEX);
+
+    expect(result.deploy.hash.toHex()).to.equal(infoGetDeployJson.deploy.hash);
+  });
+
+  it('getDeploy rejects a tampered amount under the real hash', async () => {
+    const { handler } = createHandler({
+      [Method.GetDeploy]: tamperSessionAmount(infoGetDeployJson)
+    });
+
+    await expect(new RpcClient(handler).getDeploy(HASH_HEX)).rejects.toThrow(
+      /Invalid deploy hash or body hash/
+    );
+  });
+
+  it('getDeploy rejects a tampered approval', async () => {
+    const { handler } = createHandler({
+      [Method.GetDeploy]: tamperApproval(infoGetDeployJson)
+    });
+
+    await expect(new RpcClient(handler).getDeploy(HASH_HEX)).rejects.toThrow(
+      /invalid (approval )?signature/i
+    );
+  });
+
+  it('InfoGetDeployResultV1Compatible does not yield a tampered Deploy', () => {
+    const tampered = tamperSessionAmount(infoGetDeployJson);
+    let deploy: unknown;
+    try {
+      deploy = new TypedJSON(InfoGetDeployResultV1Compatible).parse(
+        tampered
+      )?.deploy;
+    } catch {
+      deploy = undefined;
+    }
+
+    expect(deploy).toBeUndefined();
+  });
+
+  it('getTransactionByDeployHash rejects a tampered legacy deploy member', async () => {
+    const { handler } = createHandler({
+      [Method.GetTransaction]: tamperSessionAmount(infoGetDeployJson)
+    });
+
+    await expect(
+      new RpcClient(handler).getTransactionByDeployHash(HASH_HEX)
+    ).rejects.toThrow();
+  });
+
+  it('getTransactionByDeployHash rejects a tampered TransactionWrapper Deploy member', async () => {
+    const tampered = tamperSessionAmount(infoGetDeployJson);
+    const { handler } = createHandler({
+      [Method.GetTransaction]: {
+        api_version: tampered.api_version,
+        transaction: { Deploy: tampered.deploy }
+      }
+    });
+
+    await expect(
+      new RpcClient(handler).getTransactionByDeployHash(HASH_HEX)
+    ).rejects.toThrow();
   });
 });
