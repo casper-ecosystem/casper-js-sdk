@@ -92,6 +92,11 @@ export class CLValueResult {
   ): IResultWithBytes<CLValueResult> {
     const { result: u8, bytes: u8Bytes } = CLValueUInt8.fromBytes(source);
     const resultTag = u8?.toNumber();
+
+    if (resultTag !== 0 && resultTag !== 1) {
+      throw new Error(`CLValueResult.fromBytes: invalid tag ${resultTag}`);
+    }
+
     const isSuccess = resultTag === 1;
     const innerType = isSuccess ? clType.innerOk : clType.innerErr;
 

@@ -101,3 +101,23 @@ describe('CLValueResult', () => {
     expect(CLValueParser.fromJSON(expectedJson)).to.deep.equal(result);
   });
 });
+
+describe('CLValueResult tags', () => {
+  const clType = { Result: { ok: 'U8', err: 'U8' } };
+
+  it('rejects a tag other than 0 or 1', () => {
+    expect(() =>
+      CLValueParser.fromJSON({ cl_type: clType, bytes: '0205' })
+    ).to.throw('CLValueResult.fromBytes: invalid tag 2');
+  });
+
+  it('decodes Ok and Err and round-trips their bytes', () => {
+    const ok = CLValueParser.fromJSON({ cl_type: clType, bytes: '0105' });
+    const err = CLValueParser.fromJSON({ cl_type: clType, bytes: '0005' });
+
+    expect(ok.result?.isSuccess).to.be.true;
+    expect(err.result?.isSuccess).to.be.false;
+    expect(CLValueParser.toJSON(ok).bytes).to.eq('0105');
+    expect(CLValueParser.toJSON(err).bytes).to.eq('0005');
+  });
+});
