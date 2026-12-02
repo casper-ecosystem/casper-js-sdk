@@ -38,7 +38,7 @@ export class HttpError<T extends Error = Error> extends Error {
   }
 
   isNotFound(): boolean {
-    return this.statusCode === 404;
+    return this.statusCode === 404 && !(this.sourceErr instanceof RpcError);
   }
 
   static isHttpError<E extends Error = Error>(

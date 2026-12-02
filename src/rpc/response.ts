@@ -49,8 +49,9 @@ export class RpcResponse {
     constructor: IDValue,
     name: 'id',
     deserializer: json => {
-      if (!json) return;
-      return IDValue.fromJSON(json);
+      return json === undefined || json === null
+        ? undefined
+        : IDValue.fromJSON(json);
     }
   })
   id?: IDValue;
