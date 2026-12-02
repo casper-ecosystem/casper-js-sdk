@@ -18,6 +18,7 @@ import {
   RpcRequest
 } from '../../rpc/request';
 import {
+  Deploy,
   EntityAddr,
   KeyAlgorithm,
   NativeTransferBuilder,
@@ -37,6 +38,8 @@ import {
 // Filler for any field typed `Hash` where only the round-trip matters.
 const HASH_HEX = '11'.repeat(32);
 const HASH_HEX_2 = '22'.repeat(32);
+// Hash of the recorded `infoGetDeployJson` deploy; the getters reject any other.
+const DEPLOY_HASH = infoGetDeployJson.deploy.hash;
 
 const senderKey = PrivateKey.generate(KeyAlgorithm.ED25519);
 const PK = senderKey.publicKey;
@@ -156,11 +159,11 @@ const cases: MethodCase[] = [
   // --- deploys / transactions ---------------------------------------------
   {
     name: 'getDeploy',
-    invoke: c => c.getDeploy(HASH_HEX),
+    invoke: c => c.getDeploy(DEPLOY_HASH),
     expectedMethod: Method.GetDeploy,
     results: { [Method.GetDeploy]: infoGetDeployJson },
     checkParams: params => {
-      expect(params.deploy_hash).to.equal(HASH_HEX);
+      expect(params.deploy_hash).to.equal(DEPLOY_HASH);
       expect(params.finalized_approvals).to.be.undefined;
     },
     checkResult: result => {
@@ -171,11 +174,11 @@ const cases: MethodCase[] = [
   },
   {
     name: 'getDeployFinalizedApproval',
-    invoke: c => c.getDeployFinalizedApproval(HASH_HEX),
+    invoke: c => c.getDeployFinalizedApproval(DEPLOY_HASH),
     expectedMethod: Method.GetDeploy,
     results: { [Method.GetDeploy]: infoGetDeployJson },
     checkParams: params => {
-      expect(params.deploy_hash).to.equal(HASH_HEX);
+      expect(params.deploy_hash).to.equal(DEPLOY_HASH);
       expect(params.finalized_approvals).to.be.true;
     },
     checkResult: result => {
@@ -186,11 +189,11 @@ const cases: MethodCase[] = [
   },
   {
     name: 'getTransactionByTransactionHash',
-    invoke: c => c.getTransactionByTransactionHash(HASH_HEX),
+    invoke: c => c.getTransactionByTransactionHash(DEPLOY_HASH),
     expectedMethod: Method.GetTransaction,
     results: { [Method.GetTransaction]: infoGetDeployJson },
     checkParams: params => {
-      expect(params.transaction_hash).to.deep.equal({ Version1: HASH_HEX });
+      expect(params.transaction_hash).to.deep.equal({ Version1: DEPLOY_HASH });
     },
     checkResult: result => {
       expect(result.transaction.hash.toHex()).to.equal(
@@ -200,11 +203,11 @@ const cases: MethodCase[] = [
   },
   {
     name: 'getTransactionByDeployHash',
-    invoke: c => c.getTransactionByDeployHash(HASH_HEX),
+    invoke: c => c.getTransactionByDeployHash(DEPLOY_HASH),
     expectedMethod: Method.GetTransaction,
     results: { [Method.GetTransaction]: infoGetDeployJson },
     checkParams: params => {
-      expect(params.transaction_hash).to.deep.equal({ Deploy: HASH_HEX });
+      expect(params.transaction_hash).to.deep.equal({ Deploy: DEPLOY_HASH });
     },
     checkResult: result => {
       expect(result.transaction.hash.toHex()).to.equal(
@@ -214,11 +217,12 @@ const cases: MethodCase[] = [
   },
   {
     name: 'getTransactionFinalizedApprovalByTransactionHash',
-    invoke: c => c.getTransactionFinalizedApprovalByTransactionHash(HASH_HEX),
+    invoke: c =>
+      c.getTransactionFinalizedApprovalByTransactionHash(DEPLOY_HASH),
     expectedMethod: Method.GetTransaction,
     results: { [Method.GetTransaction]: infoGetDeployJson },
     checkParams: params => {
-      expect(params.transaction_hash).to.deep.equal({ Version1: HASH_HEX });
+      expect(params.transaction_hash).to.deep.equal({ Version1: DEPLOY_HASH });
       expect(params.finalized_approvals).to.be.true;
     },
     checkResult: result => {
@@ -229,11 +233,11 @@ const cases: MethodCase[] = [
   },
   {
     name: 'getTransactionFinalizedApprovalByDeployHash',
-    invoke: c => c.getTransactionFinalizedApprovalByDeployHash(HASH_HEX),
+    invoke: c => c.getTransactionFinalizedApprovalByDeployHash(DEPLOY_HASH),
     expectedMethod: Method.GetTransaction,
     results: { [Method.GetTransaction]: infoGetDeployJson },
     checkParams: params => {
-      expect(params.transaction_hash).to.deep.equal({ Deploy: HASH_HEX });
+      expect(params.transaction_hash).to.deep.equal({ Deploy: DEPLOY_HASH });
       expect(params.finalized_approvals).to.be.true;
     },
     checkResult: result => {
@@ -1580,7 +1584,7 @@ describe('RpcClient — Deploy validation on the strict set', () => {
     const { handler } = createHandler({
       [Method.GetDeploy]: infoGetDeployJson
     });
-    const result = await new RpcClient(handler).getDeploy(HASH_HEX);
+    const result = await new RpcClient(handler).getDeploy(DEPLOY_HASH);
 
     expect(result.deploy.hash.toHex()).to.equal(infoGetDeployJson.deploy.hash);
   });
@@ -1641,5 +1645,132 @@ describe('RpcClient — Deploy validation on the strict set', () => {
     await expect(
       new RpcClient(handler).getTransactionByDeployHash(HASH_HEX)
     ).rejects.toThrow();
+  });
+});
+
+describe('RpcClient — responses are bound to the requested hash', () => {
+  const buildSignedDeploy = (amount: string) => {
+    const wrapper = new NativeTransferBuilder()
+      .from(PK)
+      .target(PK)
+      .amount(amount)
+      .chainName('casper-net-1')
+      .payment(100_000_000)
+      .buildFor1_5();
+    const deploy = wrapper.getDeploy()!;
+    deploy.sign(senderKey);
+    return deploy;
+  };
+
+  const buildSignedTransfer = (amount: string) => {
+    const tx = new NativeTransferBuilder()
+      .from(PK)
+      .target(PK)
+      .amount(amount)
+      .chainName('casper-net-1')
+      .payment(100_000_000)
+      .build();
+    tx.sign(senderKey);
+    return tx;
+  };
+
+  const deployH = buildSignedDeploy('2500000000');
+  const deployK = buildSignedDeploy('2600000000');
+  const H = deployH.hash.toHex();
+  const K = deployK.hash.toHex();
+  const resultFor = (deploy: typeof deployH) => ({
+    api_version: '2.0.0',
+    deploy: Deploy.toJSON(deploy)
+  });
+  const mismatch = `RPC response hash mismatch: requested ${H}, got ${K}`;
+
+  const clientReturning = (method: Method, result: unknown) =>
+    new RpcClient(createHandler({ [method]: result }).handler);
+
+  it('getDeploy resolves when the hash matches', async () => {
+    const client = clientReturning(Method.GetDeploy, resultFor(deployH));
+
+    await expect(client.getDeploy(H)).resolves.toBeDefined();
+  });
+
+  it('getDeploy resolves for an upper-case request', async () => {
+    const client = clientReturning(Method.GetDeploy, resultFor(deployH));
+
+    await expect(client.getDeploy(H.toUpperCase())).resolves.toBeDefined();
+  });
+
+  it('getDeploy rejects a different valid deploy', async () => {
+    const client = clientReturning(Method.GetDeploy, resultFor(deployK));
+
+    await expect(client.getDeploy(H)).rejects.toThrow(mismatch);
+  });
+
+  it('getDeployFinalizedApproval rejects a different valid deploy', async () => {
+    const client = clientReturning(Method.GetDeploy, resultFor(deployK));
+
+    await expect(client.getDeployFinalizedApproval(H)).rejects.toThrow(
+      mismatch
+    );
+  });
+
+  it('getTransactionByTransactionHash rejects a different valid V1 transaction', async () => {
+    const txH = buildSignedTransfer('2500000000');
+    const txK = buildSignedTransfer('2600000000');
+    const client = clientReturning(Method.GetTransaction, {
+      api_version: '2.0.0',
+      transaction: { Version1: TransactionV1.toJSON(txK.getTransactionV1()!) }
+    });
+    const requested = txH.hash.transactionV1!.toHex();
+    const got = txK.hash.transactionV1!.toHex();
+
+    await expect(
+      client.getTransactionByTransactionHash(requested)
+    ).rejects.toThrow(
+      `RPC response hash mismatch: requested ${requested}, got ${got}`
+    );
+  });
+
+  const deployTxResult = resultFor(deployK);
+
+  it('getTransactionByDeployHash rejects a different valid deploy', async () => {
+    const client = clientReturning(Method.GetTransaction, deployTxResult);
+
+    await expect(client.getTransactionByDeployHash(H)).rejects.toThrow(
+      mismatch
+    );
+  });
+
+  it('getTransactionFinalizedApprovalByTransactionHash rejects a different valid transaction', async () => {
+    const client = clientReturning(Method.GetTransaction, deployTxResult);
+
+    await expect(
+      client.getTransactionFinalizedApprovalByTransactionHash(H)
+    ).rejects.toThrow(mismatch);
+  });
+
+  it('getTransactionFinalizedApprovalByDeployHash rejects a different valid deploy', async () => {
+    const client = clientReturning(Method.GetTransaction, deployTxResult);
+
+    await expect(
+      client.getTransactionFinalizedApprovalByDeployHash(H)
+    ).rejects.toThrow(mismatch);
+  });
+
+  it('waitForDeploy rejects with the mismatch in the cause chain', async () => {
+    vi.useFakeTimers();
+    try {
+      const client = clientReturning(Method.GetDeploy, resultFor(deployK));
+
+      const pending = client.waitForDeploy(deployH, 60_000);
+      const assertion = expect(pending).rejects.toSatisfy(
+        (e: Error) =>
+          /Failed after 3 retries/.test(e.message) &&
+          (e.cause as Error).message === mismatch
+      );
+      await vi.advanceTimersByTimeAsync(5000);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

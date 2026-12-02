@@ -89,6 +89,7 @@ export class RpcClient implements IClient {
 
     const result = this.parseResponseStrict(InfoGetDeployResult, resp.result);
     result.rawJSON = resp.result;
+    this.assertRequestedHash(hash, result.deploy.hash);
 
     return result;
   }
@@ -104,6 +105,7 @@ export class RpcClient implements IClient {
 
     const result = this.parseResponseStrict(InfoGetDeployResult, resp.result);
     result.rawJSON = resp.result;
+    this.assertRequestedHash(hash, result.deploy.hash);
 
     return result;
   }
@@ -134,6 +136,7 @@ export class RpcClient implements IClient {
         result.rawJSON
       );
     txResult.rawJSON = resp.result;
+    this.assertRequestedHash(transactionHash, txResult.transaction.hash);
 
     return txResult;
   }
@@ -164,6 +167,7 @@ export class RpcClient implements IClient {
         result.rawJSON
       );
     txResult.rawJSON = resp.result;
+    this.assertRequestedHash(deployHash, txResult.transaction.hash);
 
     return txResult;
   }
@@ -195,6 +199,7 @@ export class RpcClient implements IClient {
         result.rawJSON
       );
     txResult.rawJSON = resp.result;
+    this.assertRequestedHash(transactionHash, txResult.transaction.hash);
 
     return txResult;
   }
@@ -226,6 +231,7 @@ export class RpcClient implements IClient {
         result.rawJSON
       );
     txResult.rawJSON = resp.result;
+    this.assertRequestedHash(deployHash, txResult.transaction.hash);
 
     return txResult;
   }
@@ -1504,6 +1510,14 @@ export class RpcClient implements IClient {
       deploy?.hash?.toHex(),
       timeout
     );
+  }
+
+  private assertRequestedHash(requested: string, actual: Hash): void {
+    if (!Hash.fromHex(requested).equals(actual)) {
+      throw new Error(
+        `RPC response hash mismatch: requested ${requested.toLowerCase()}, got ${actual.toHex()}`
+      );
+    }
   }
 
   private parseResponse<T>(type: new (params: any) => T, response: any): T {
