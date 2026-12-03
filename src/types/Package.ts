@@ -87,7 +87,7 @@ export class NamedUserGroup {
    */
   @jsonArrayMember(URef, {
     name: 'group_users',
-    serializer: (value: URef[]) => value.map(it => it.toJSON()),
+    serializer: (value?: URef[]) => (value ?? []).map(it => it.toJSON()),
     deserializer: (json: any) => {
       if (!json) return;
       return json.map((it: string) => URef.fromJSON(it));
@@ -107,6 +107,34 @@ export class NamedUserGroup {
   }
 }
 
+// Kept off the instance so the deprecated setter adds no own keys and leaves `versions` alone.
+const assignedDisabledVersions = new WeakMap<Package, EntityVersionAndHash[]>();
+
+const sameVersion = (a: EntityVersionKey, b: EntityVersionKey) =>
+  a.entityVersion === b.entityVersion &&
+  a.protocolVersionMajor === b.protocolVersionMajor;
+
+const readGroups = (json: unknown): NamedUserGroup[] => {
+  if (!Array.isArray(json)) {
+    throw new Error('Invalid Package groups: expected an array');
+  }
+  return json.map(entry => {
+    if (typeof entry === 'string') return new NamedUserGroup(entry, []);
+    if (
+      entry === null ||
+      typeof entry !== 'object' ||
+      typeof entry.group_name !== 'string' ||
+      !Array.isArray(entry.group_users ?? [])
+    ) {
+      throw new Error('Invalid Package groups entry');
+    }
+    return new NamedUserGroup(
+      entry.group_name,
+      (entry.group_users ?? []).map((it: string) => URef.fromJSON(it))
+    );
+  });
+};
+
 /**
  * Represents a package with its versions and disabled versions, along with its lock status and associated groups.
  */
@@ -122,7 +150,7 @@ export class Package {
    * The keys of the disabled versions of this package.
    */
   @jsonArrayMember(EntityVersionKey, { name: 'disabled_versions' })
-  disabledVersionKeys: EntityVersionKey[] = [];
+  disabledVersionKeys?: EntityVersionKey[] = [];
 
   /**
    * The lock status of the package (e.g., whether it's locked or unlocked).
@@ -131,32 +159,49 @@ export class Package {
   lockStatus: string;
 
   /**
-   * The user groups of the package.
+   * The user groups of the package. Group entries written as bare names read as groups with no users.
    */
-  @jsonArrayMember(NamedUserGroup, { name: 'groups' })
-  userGroups: NamedUserGroup[] = [];
+  @jsonArrayMember(NamedUserGroup, {
+    name: 'groups',
+    deserializer: readGroups
+  })
+  userGroups?: NamedUserGroup[] = [];
 
-  /** @deprecated Use `userGroups`; this returns only the group names. */
+  /**
+   * @deprecated Use `userGroups`. Returns a new array of the group names; setting it keeps the
+   * users of groups whose names it keeps.
+   */
   get groups(): string[] {
-    return this.userGroups.map(g => g.groupName);
+    return (this.userGroups ?? []).map(g => g.groupName);
   }
 
   set groups(names: string[]) {
-    this.userGroups = names.map(n => new NamedUserGroup(n, []));
-  }
-
-  /** @deprecated Use `disabledVersionKeys`. */
-  get disabledVersions(): EntityVersionAndHash[] {
-    return (this.versions ?? []).filter(v =>
-      this.disabledVersionKeys.some(
-        k =>
-          k.entityVersion === v.entityVersionKey.entityVersion &&
-          k.protocolVersionMajor === v.entityVersionKey.protocolVersionMajor
-      )
+    const current = this.userGroups ?? [];
+    this.userGroups = names.map(
+      name =>
+        current.find(g => g.groupName === name) ?? new NamedUserGroup(name, [])
     );
   }
 
+  /**
+   * @deprecated Use `disabledVersionKeys`. Returns the `versions` entries that are disabled,
+   * then any assigned entry that `versions` does not hold.
+   */
+  get disabledVersions(): EntityVersionAndHash[] {
+    const keys = this.disabledVersionKeys ?? [];
+    const isDisabled = (v: EntityVersionAndHash) =>
+      keys.some(k => sameVersion(k, v.entityVersionKey));
+    const versions = this.versions ?? [];
+    const assigned = (assignedDisabledVersions.get(this) ?? []).filter(
+      v =>
+        isDisabled(v) &&
+        !versions.some(x => sameVersion(x.entityVersionKey, v.entityVersionKey))
+    );
+    return [...versions.filter(isDisabled), ...assigned];
+  }
+
   set disabledVersions(value: EntityVersionAndHash[]) {
+    assignedDisabledVersions.set(this, value);
     this.disabledVersionKeys = value.map(v => v.entityVersionKey);
   }
 }

@@ -3,6 +3,7 @@ import { expect } from 'vitest';
 import { TypedJSON } from 'typedjson';
 
 import {
+  EntityAddr,
   EntityVersionAndHash,
   EntityVersionKey,
   NamedUserGroup,
@@ -77,5 +78,52 @@ describe('Package', () => {
     expect(pkg.userGroups[0]).to.be.instanceOf(NamedUserGroup);
     expect(pkg.userGroups[0].groupName).to.equal('a');
     expect(pkg.userGroups[0].groupUsers).to.deep.equal([]);
+  });
+
+  it('keeps existing group users when the deprecated groups setter is used', () => {
+    const pkg = parse(nodePackage());
+    pkg.groups = [...pkg.groups, 'b'];
+    expect(pkg.userGroups!.map(g => g.groupName)).to.deep.equal([
+      'admins',
+      'b'
+    ]);
+    expect(pkg.userGroups![0].groupUsers[0].toPrefixedString()).to.equal(UREF);
+    expect(pkg.userGroups![1].groupUsers).to.deep.equal([]);
+  });
+
+  it('reads groups written as names', () => {
+    const pkg = parse({ ...nodePackage(), groups: ['admins'] });
+    expect(pkg.groups).to.deep.equal(['admins']);
+    expect(pkg.userGroups![0].groupUsers).to.deep.equal([]);
+  });
+
+  it('rejects a malformed group entry', () => {
+    const strict = new TypedJSON(Package, {
+      errorHandler: e => {
+        throw e;
+      }
+    });
+    expect(() => strict.parse({ ...nodePackage(), groups: [null] })).to.throw(
+      'Invalid Package groups'
+    );
+    expect(() =>
+      strict.parse({ ...nodePackage(), groups: [{ group_users: [] }] })
+    ).to.throw('Invalid Package groups');
+  });
+
+  it('reads back what the deprecated disabledVersions setter set', () => {
+    const entry = new EntityVersionAndHash(
+      EntityAddr.fromPrefixedString(A2),
+      new EntityVersionKey(2, 2)
+    );
+    const pkg = new Package();
+    pkg.disabledVersions = [entry];
+    expect(pkg.disabledVersions).to.deep.equal([entry]);
+    expect(pkg.disabledVersionKeys).to.deep.equal([entry.entityVersionKey]);
+    expect(pkg.versions).to.be.undefined;
+    expect(Object.keys(pkg)).to.deep.equal([
+      'disabledVersionKeys',
+      'userGroups'
+    ]);
   });
 });

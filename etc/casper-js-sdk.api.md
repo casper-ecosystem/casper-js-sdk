@@ -3208,7 +3208,7 @@ export class Operation {
 
 // @public
 export class Package {
-    disabledVersionKeys: EntityVersionKey[];
+    disabledVersionKeys?: EntityVersionKey[];
     // @deprecated (undocumented)
     get disabledVersions(): EntityVersionAndHash[];
     set disabledVersions(value: EntityVersionAndHash[]);
@@ -3216,7 +3216,7 @@ export class Package {
     get groups(): string[];
     set groups(names: string[]);
     lockStatus: string;
-    userGroups: NamedUserGroup[];
+    userGroups?: NamedUserGroup[];
     versions: EntityVersionAndHash[];
 }
 
