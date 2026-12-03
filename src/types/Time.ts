@@ -106,7 +106,11 @@ export class Duration {
    * @returns A string representing the duration in `hh:mm:ss` format.
    */
   toDurationString(): string {
-    return new Date(this.duration).toISOString().substring(11, 19);
+    const totalSeconds = Math.floor(this.duration / 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor(totalSeconds / 60) % 60;
+    return `${pad(hours)}:${pad(minutes)}:${pad(totalSeconds % 60)}`;
   }
 
   /**
@@ -119,16 +123,21 @@ export class Duration {
   static parseDurationString(durationStr: string): number {
     // The unit is optional so every digit run is consumed whole and never
     // rescanned; requiring it makes the match quadratic on unit-less input.
-    const parts = (durationStr.match(/\d+[smhd]?/g) ?? []).filter(part =>
-      /[smhd]$/.test(part)
-    );
-    if (!parts.length) throw new Error('Invalid duration format');
+    const parts = (
+      durationStr.match(/\d+(?:\.\d+)?(?:ms|[smhd])?/g) ?? []
+    ).filter(part => /(?:ms|[smhd])$/.test(part));
+    if (!parts.length || parts.some(part => part.includes('.'))) {
+      throw new Error('Invalid duration format');
+    }
 
     let totalMs = 0;
     for (const part of parts) {
-      const value = parseInt(part.slice(0, -1));
-      const unit = part.slice(-1);
+      const unit = part.endsWith('ms') ? 'ms' : part.slice(-1);
+      const value = parseInt(part.slice(0, -unit.length), 10);
       switch (unit) {
+        case 'ms':
+          totalMs += value;
+          break;
         case 's':
           totalMs += value * 1000;
           break;
@@ -142,8 +151,7 @@ export class Duration {
           totalMs += value * 86400000;
           break;
         default:
-          // Unreachable: the regex above only ever yields s/m/h/d. An
-          // unrecognized unit contributes nothing.
+          // Unreachable: the regex above only ever yields ms/s/m/h/d.
           break;
       }
     }
