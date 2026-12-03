@@ -2,6 +2,7 @@ import { jsonObject, jsonMember } from 'typedjson';
 import { IResultWithBytes } from '../clvalue';
 import { Conversions } from '../Conversions';
 import { concat } from '@ethersproject/bytes';
+import { decodeHexExact } from './strict';
 
 /**
  * Enum representing the access permissions of a URef.
@@ -127,14 +128,16 @@ export class URef {
       throw new Error("Prefix is not 'uref-'");
     }
 
-    const parts = source.substring(`${PrefixNameURef}`.length).split('-', 2);
+    const match = /^([0-9a-fA-F]{64})-([0-7]{1,3})$/.exec(
+      source.substring(PrefixNameURef.length)
+    );
 
-    if (parts.length !== 2) {
+    if (!match) {
       throw ErrIncorrectUrefFormat;
     }
-    const data = Conversions.decodeBase16(parts[0]);
-    const access = parseInt(parts[1], 8);
-    return new URef(data, access as UrefAccess);
+
+    const data = decodeHexExact(match[1], ByteHashLen, 'URef.fromString');
+    return new URef(data, parseInt(match[2], 8) as UrefAccess);
   }
 
   /**
@@ -144,10 +147,10 @@ export class URef {
    * @throws Error if the byte array length does not match the expected URef structure.
    */
   static fromBytes(bytes: Uint8Array): IResultWithBytes<URef> {
-    if (bytes.length !== ByteHashLen + 1) {
+    if (bytes.length < ByteHashLen + 1) {
       throw new Error('Invalid URef bytes length');
     }
-    const data = bytes.subarray(0, ByteHashLen);
+    const data = Uint8Array.from(bytes.subarray(0, ByteHashLen));
     const access = bytes[ByteHashLen];
     return {
       result: new URef(data, access as UrefAccess),

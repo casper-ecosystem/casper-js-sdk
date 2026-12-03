@@ -277,3 +277,15 @@ describe('CLValueMap.fromBytes running out of input', () => {
     expect(CLValueParser.toJSON(v).bytes).to.equal(hex);
   });
 });
+
+describe('CLValue CLMap with URef values', () => {
+  it('Map<String,URef> round-trips', () => {
+    const json = {
+      cl_type: { Map: { key: 'String', value: 'URef' } },
+      bytes: '01000000' + '01000000' + '61' + 'aa'.repeat(32) + '07'
+    };
+    const value = CLValueParser.fromJSON(json);
+    expect(value.map!.length()).to.eq(1);
+    expect(CLValueParser.toJSON(value)!.bytes).to.eq(json.bytes);
+  });
+});
