@@ -15,6 +15,7 @@ import {
   humanizerTTL,
   Args,
   CLValue,
+  CLValueParser,
   Transaction
 } from '../../types';
 
@@ -92,6 +93,43 @@ describe('Deploy', () => {
     assert.deepEqual(parseInt(deployId, 10), id);
     assert.deepEqual(deploy.approvals[0].signer, senderKey.publicKey);
     assert.deepEqual(deploy.approvals[1].signer, recipientKey.publicKey);
+  });
+
+  it('fromJSON rejects a transfer whose non-string arg name encodes as "amount"', () => {
+    const sender = PrivateKey.generate(KeyAlgorithm.ED25519);
+    const recipient = PrivateKey.generate(KeyAlgorithm.ED25519);
+    const session = new ExecutableDeployItem();
+    session.transfer = TransferDeployItem.newTransfer(
+      '1',
+      recipient.publicKey,
+      undefined,
+      1
+    );
+    const header = new DeployHeader(
+      'test-network',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      sender.publicKey,
+      undefined
+    );
+    const deploy = Deploy.makeDeploy(
+      header,
+      ExecutableDeployItem.standardPayment('100000000'),
+      session
+    );
+    const json: any = Deploy.toJSON(deploy);
+
+    const amount = (n: number) => CLValueParser.toJSON(CLValue.newCLUInt512(n));
+    json.session.Transfer.args = [
+      [[97, 109, 111, 117, 110, 116], amount(999)],
+      ['amount', amount(1)]
+    ];
+
+    expect(() => Deploy.fromJSON(json)).toThrow(
+      /Invalid arg name: expected a string/
+    );
   });
 
   it('Should convert ms to humanized string', function () {

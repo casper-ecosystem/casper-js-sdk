@@ -29,6 +29,22 @@ import {
 import txWithKeys from '../data/transaction/transaction_with_keys.json';
 
 describe('Test Transaction', () => {
+  it('TransactionV1.fromJSON rejects a duplicated arg name', () => {
+    const pk = PrivateKey.generate(KeyAlgorithm.ED25519).publicKey;
+    const tx = new NativeTransferBuilder()
+      .from(pk)
+      .target(pk)
+      .amount('25000000000')
+      .chainName('casper-test')
+      .payment(100_000_000)
+      .build();
+    const json: any = TransactionV1.toJSON(tx.getTransactionV1()!);
+    const named = json.payload.fields.args.Named;
+    named.push(named[0]);
+
+    expect(() => TransactionV1.fromJSON(json)).toThrow(/Duplicate arg name: /);
+  });
+
   it('should create a TransactionV1 with correct payload instance', async () => {
     const keys = PrivateKey.generate(KeyAlgorithm.ED25519);
     const paymentAmount = 20000000000000;
@@ -269,6 +285,46 @@ describe('TransactionEntryPoint', () => {
     );
     expect(TransactionEntryPoint.fromBytes(entryPoint.toBytes()).type).to.equal(
       TransactionEntryPointEnum.Burn
+    );
+  });
+
+  it('custom entry point round-trips a non-ASCII name', () => {
+    const ep = new TransactionEntryPoint(TransactionEntryPointEnum.Custom, 'é');
+    const bytes = ep.toBytes();
+    expect(Buffer.from(bytes).toString('hex')).toContain('02000000c3a9');
+    expect(TransactionEntryPoint.fromBytes(bytes).customEntryPoint).toBe('é');
+  });
+
+  it('decodes a node-layout custom entry point from a hex literal', () => {
+    // calltable: 2 fields; field 0 = tag 1 (Custom), field 1 = bytesrepr String 'é'
+    const hexBytes =
+      '02000000' + // field count
+      '0000' +
+      '00000000' + // field 0 at offset 0
+      '0100' +
+      '01000000' + // field 1 at offset 1
+      '07000000' + // payload size
+      '01' + // tag
+      '02000000c3a9'; // 'é'
+    const ep = TransactionEntryPoint.fromBytes(Buffer.from(hexBytes, 'hex'));
+    expect(ep.type).toBe(TransactionEntryPointEnum.Custom);
+    expect(ep.customEntryPoint).toBe('é');
+  });
+
+  it('rejects trailing bytes after a custom entry point', () => {
+    const hexBytes =
+      '02000000' + // field count
+      '0000' +
+      '00000000' + // field 0 at offset 0
+      '0100' +
+      '01000000' + // field 1 at offset 1
+      '08000000' + // payload size
+      '01' + // tag
+      '02000000c3a9ff'; // 'é' plus one stray byte
+    expect(() =>
+      TransactionEntryPoint.fromBytes(Buffer.from(hexBytes, 'hex'))
+    ).toThrow(
+      'TransactionEntryPoint.fromBytes: 1 trailing byte(s) after custom entry point'
     );
   });
 });

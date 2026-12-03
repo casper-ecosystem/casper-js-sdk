@@ -44,6 +44,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `InitiatorAddr.fromJSON()` accepted `{}` and lowercase keys
 - `CalltableSerialization.fromBytes()` accepted non-canonical layouts
 - `TransactionV1.fromJSON()` hid the underlying parse error
+- `Args` JSON accepted non-string arg names
+- `deserializeArgs()` returned `undefined` on a duplicate or malformed arg name
+- `Args.fromBytes()` accepted duplicate arg names and trailing bytes
+- `NamedArg.fromBytes()` accepted invalid UTF-8 in arg names and dropped a leading BOM
+- `Args.fromNamedArgs()` dropped an arg named `__proto__` and reordered integer-like names
+- `CLValueString` decoding accepted invalid UTF-8
+- `CLValueString.bytes()` wrote the UTF-16 length instead of the UTF-8 byte length
+- `CLValueString.fromBytes()` accepted a length prefix longer than the input
+- `TransactionEntryPoint.fromBytes()` failed to decode custom entry points
+
+### Changed
+
+- RPC and SSE results with unparseable deploy args fail to parse instead of returning `args: undefined`
+- RPC response parse errors include the underlying reason
 
 ### [5.3.1] - 2026-11-02
 

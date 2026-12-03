@@ -133,7 +133,11 @@ export const dehumanizerTTL = (ttl: string): number => {
  * @throws Error if the input format is invalid.
  */
 export const deserializeArgs = (arr: any): Args | undefined => {
-  const raSerializer = new TypedJSON(Args);
+  const raSerializer = new TypedJSON(Args, {
+    errorHandler: error => {
+      throw error;
+    }
+  });
 
   if (arr.Named && Array.isArray(arr.Named)) {
     // If the arguments are wrapped in a "Named" property

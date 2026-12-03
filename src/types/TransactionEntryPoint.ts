@@ -285,23 +285,13 @@ export class TransactionEntryPoint {
         throw new Error('Missing custom entry point bytes for Custom type');
       }
 
-      const customSerialization = CalltableSerialization.fromBytes(customBytes);
-
-      const customFlag = customSerialization.getField(0);
-
-      if (!customFlag || customFlag[0] !== 1) {
-        throw new Error('Invalid flag for Custom type');
+      const { result, bytes: rest } = CLValueString.fromBytes(customBytes);
+      if (rest.length > 0) {
+        throw new Error(
+          `TransactionEntryPoint.fromBytes: ${rest.length} trailing byte(s) after custom entry point`
+        );
       }
-
-      const customEntryPointBytes = customSerialization.getField(1);
-
-      if (!customEntryPointBytes) {
-        throw new Error('Invalid custom entry point bytes');
-      }
-
-      const customEntryPoint = CLValueString.fromBytes(
-        customEntryPointBytes
-      ).result.toString();
+      const customEntryPoint = result.toString();
 
       return new TransactionEntryPoint(type, customEntryPoint);
     }
