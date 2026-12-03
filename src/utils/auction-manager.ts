@@ -16,7 +16,8 @@ import {
   Transaction
 } from '../types';
 import { AuctionManagerEntryPoint, CasperNetworkName } from '../@types';
-import { AuctionManagerContractHashMap } from './constants';
+import { resolveAuctionContractHash } from './auction-contract';
+import { isCasper2OrLater, parseGasPrice, parsePaymentAmount } from './params';
 
 export interface IMakeAuctionManagerDeployParams {
   contractEntryPoint:
@@ -54,13 +55,14 @@ export interface IMakeAuctionManagerDeployParams {
  *                        This value must be represented in its smallest unit (motes).
  *                        For example, to transfer 2.5 CSPR, provide the value `2500000000` (2.5 * 10^9 motes).
  * @param params.chainName - (Optional) The name of the Casper network chain - {CasperNetworkName}.
- *                           Must be either `'casper'` (mainnet) or `'casper-test'` (testnet).
  *                           Defaults to `'CasperNetworkName.Mainnet'` if not specified.
  * @param params.ttl - (Optional) The time-to-live (TTL) for the `Deploy` in milliseconds.
  *                      Specifies how long the `Deploy` is valid before it expires.
  *                      Defaults 1800000 (30 minutes)
  * @param params.timestamp - (Optional) The timestamp in ISO 8601 format
- * @param params.contractHash - (Optional) The custom contract hash
+ * @param params.contractHash - The auction contract hash. Required for any chain other than
+ *                              `'casper'`, `'casper-test'` and `'integration-test'`.
+ * @param params.gasPrice - (Optional) Gas price, an integer from 1 to 255. Defaults to 1.
  *
  * @returns A deploy object that can be signed and sent to the network.
  *
@@ -93,17 +95,21 @@ export const makeAuctionManagerDeploy = ({
 }: IMakeAuctionManagerDeployParams) => {
   const delegatorPublicKey = PublicKey.newPublicKey(delegatorPublicKeyHex);
   const validatorPublicKey = PublicKey.newPublicKey(validatorPublicKeyHex);
-  const newValidatorValidatorPublicKey = newValidatorPublicKeyHex
-    ? PublicKey.newPublicKey(newValidatorPublicKeyHex)
-    : null;
-  const auctionContractHash =
-    contractHash ?? AuctionManagerContractHashMap[chainName];
-
-  if (!auctionContractHash) {
-    throw new Error(
-      `Auction contract hash is undefined for chain: ${chainName}`
-    );
+  const isRedelegate =
+    contractEntryPoint === AuctionManagerEntryPoint.redelegate;
+  if (isRedelegate && !newValidatorPublicKeyHex) {
+    throw new Error('Missing newValidatorPublicKeyHex param');
   }
+  const newValidatorValidatorPublicKey =
+    isRedelegate && newValidatorPublicKeyHex
+      ? PublicKey.newPublicKey(newValidatorPublicKeyHex)
+      : null;
+  parsePaymentAmount(paymentAmount);
+  parseGasPrice(gasPrice);
+  const auctionContractHash = resolveAuctionContractHash(
+    chainName,
+    contractHash
+  );
 
   const session = new ExecutableDeployItem();
   session.storedContractByHash = new StoredContractByHash(
@@ -138,8 +144,7 @@ export const makeAuctionManagerDeploy = ({
   return Deploy.makeDeploy(deployHeader, payment, session);
 };
 
-interface IMakeAuctionManagerTransactionParams
-  extends IMakeAuctionManagerDeployParams {
+interface IMakeAuctionManagerTransactionParams extends IMakeAuctionManagerDeployParams {
   casperNetworkApiVersion: string;
 }
 
@@ -157,7 +162,10 @@ export const makeAuctionManagerTransaction = ({
   casperNetworkApiVersion,
   gasPrice = 1
 }: IMakeAuctionManagerTransactionParams): Transaction => {
-  if (casperNetworkApiVersion.startsWith('2.')) {
+  if (isCasper2OrLater(casperNetworkApiVersion)) {
+    const payment = parsePaymentAmount(paymentAmount);
+    parseGasPrice(gasPrice);
+
     switch (contractEntryPoint) {
       case AuctionManagerEntryPoint.delegate: {
         let txBuilder = new NativeDelegateBuilder()
@@ -165,7 +173,7 @@ export const makeAuctionManagerTransaction = ({
           .from(PublicKey.fromHex(delegatorPublicKeyHex))
           .amount(amount)
           .chainName(chainName)
-          .payment(Number(paymentAmount), gasPrice)
+          .payment(payment, gasPrice)
           .ttl(ttl);
 
         if (timestamp) {
@@ -180,7 +188,7 @@ export const makeAuctionManagerTransaction = ({
           .from(PublicKey.fromHex(delegatorPublicKeyHex))
           .amount(amount)
           .chainName(chainName)
-          .payment(Number(paymentAmount), gasPrice)
+          .payment(payment, gasPrice)
           .ttl(ttl);
 
         if (timestamp) {
@@ -200,7 +208,7 @@ export const makeAuctionManagerTransaction = ({
           .from(PublicKey.fromHex(delegatorPublicKeyHex))
           .amount(amount)
           .chainName(chainName)
-          .payment(Number(paymentAmount), gasPrice)
+          .payment(payment, gasPrice)
           .ttl(ttl);
 
         if (timestamp) {
@@ -222,7 +230,8 @@ export const makeAuctionManagerTransaction = ({
         newValidatorPublicKeyHex,
         ttl,
         contractHash,
-        timestamp
+        timestamp,
+        gasPrice
       })
     );
   }
