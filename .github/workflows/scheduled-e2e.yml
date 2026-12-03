@@ -55,7 +55,7 @@ jobs:
           cache: 'npm'
 
       - name: Install
-        run: npm install
+        run: npm ci
 
       - name: Run allowed dependency scripts
         run: npx allow-scripts

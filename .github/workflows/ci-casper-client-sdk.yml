@@ -50,7 +50,7 @@ jobs:
           cache: 'npm'
 
       - name: Install
-        run: npm install
+        run: npm ci
 
       # `.npmrc` sets ignore-scripts=true, so the install above runs no lifecycle
       # script; this runs the ones `lavamoat.allowScripts` permits — currently none.
@@ -182,7 +182,7 @@ jobs:
           cache: 'npm'
 
       - name: Install
-        run: npm install
+        run: npm ci
 
       - name: Run allowed dependency scripts
         run: npx allow-scripts
@@ -250,7 +250,7 @@ jobs:
           npm init -y >/dev/null
           # --engine-strict, or this job cannot fail on what it exists to prove:
           # npm otherwise just warns EBADENGINE and installs anyway.
-          npm install --engine-strict ./*.tgz
+          npm install --engine-strict --ignore-scripts ./*.tgz
 
       - name: Smoke test the published artifact
         run: node "$RUNNER_TEMP/consumer/smoke.js"
@@ -272,14 +272,14 @@ jobs:
           cache: 'npm'
 
       - name: Install
-        run: npm install
+        run: npm ci
 
       - name: Fetch the Node 18 typings floor
         run: |
           mkdir -p "$RUNNER_TEMP/node18-types"
           cd "$RUNNER_TEMP/node18-types"
           npm init -y >/dev/null
-          npm install --no-audit --no-fund '@types/node@^18'
+          npm install --no-audit --no-fund --ignore-scripts '@types/node@^18'
 
       - name: Type-check src against @types/node@18
         run: npx tsc -p tsconfig.node18.json --typeRoots "$RUNNER_TEMP/node18-types/node_modules/@types"
