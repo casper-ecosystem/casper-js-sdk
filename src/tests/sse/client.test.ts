@@ -219,4 +219,144 @@ describe('SseClient', () => {
     secondStream.onmessage?.(message('2'));
     expect(received).to.deep.equal(['1', '2']);
   });
+
+  describe('handler errors and restart', () => {
+    const message = (name: string) =>
+      ({
+        data: JSON.stringify({ [name]: {} }),
+        lastEventId: '1',
+        type: 'message'
+      }) as MessageEvent<string>;
+
+    it('keeps delivering to other subscribers when a handler throws', async () => {
+      const client = new SseClient('http://localhost:9999/events');
+      const steps: string[] = [];
+      const logged = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        client.subscribe(EventName.BlockAddedEventType, () => {
+          throw new Error('boom');
+        });
+        client.subscribe(EventName.StepEventType, e => steps.push(e.data));
+        client.start();
+        const stream = await lastStream();
+
+        stream.onmessage?.(message('BlockAdded'));
+        stream.onmessage?.(message('Step'));
+
+        expect(steps).to.have.lengthOf(1);
+        expect(stream.closed).to.be.false;
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it('does not let a handler error escape onmessage', async () => {
+      const client = new SseClient('http://localhost:9999/events');
+      const logged = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        client.subscribe(EventName.BlockAddedEventType, () => {
+          throw new Error('boom');
+        });
+        client.start();
+
+        expect(() =>
+          lastStream().then(s => s.onmessage?.(message('BlockAdded')))
+        ).to.not.throw();
+        const stream = await lastStream();
+        expect(() => stream.onmessage?.(message('BlockAdded'))).to.not.throw();
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it('reports a handler error through the callback as an SseError with its cause', async () => {
+      const client = new SseClient('http://localhost:9999/events');
+      const errors: SseError[] = [];
+      const thrown = new Error('boom');
+
+      client.subscribe(EventName.BlockAddedEventType, () => {
+        throw thrown;
+      });
+      client.start(undefined, e => errors.push(e));
+      (await lastStream()).onmessage?.(message('BlockAdded'));
+
+      expect(errors).to.have.lengthOf(1);
+      expect(SseError.isSseError(errors[0])).to.be.true;
+      expect(errors[0].code).to.be.undefined;
+      expect(errors[0].message).to.include('BlockAdded');
+      expect(errors[0].message).to.include('boom');
+      expect((errors[0] as Error & { cause?: unknown }).cause).to.equal(thrown);
+    });
+
+    it('logs a handler error when no callback is supplied', async () => {
+      const client = new SseClient('http://localhost:9999/events');
+      const logged = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        client.subscribe(EventName.BlockAddedEventType, () => {
+          throw new Error('boom');
+        });
+        client.start();
+        (await lastStream()).onmessage?.(message('BlockAdded'));
+
+        expect(logged).toHaveBeenCalledTimes(1);
+        expect(String(logged.mock.calls[0][0])).to.include('boom');
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it('does not throw when the error callback itself throws', async () => {
+      const client = new SseClient('http://localhost:9999/events');
+      const logged = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        client.subscribe(EventName.BlockAddedEventType, () => {
+          throw new Error('boom');
+        });
+        client.start(undefined, () => {
+          throw new Error('callback failed');
+        });
+        const stream = await lastStream();
+
+        expect(() => stream.onmessage?.(message('BlockAdded'))).to.not.throw();
+        expect(logged).toHaveBeenCalledTimes(1);
+      } finally {
+        logged.mockRestore();
+      }
+    });
+
+    it('closes the first stream when start is called again', async () => {
+      const client = new SseClient('http://localhost:9999/events');
+      const received: string[] = [];
+      client.subscribe(EventName.StepEventType, e => received.push(e.data));
+
+      client.start();
+      const first = await lastStream();
+      client.start();
+      const second = await lastStream();
+
+      expect(first.closed).to.be.true;
+      expect(second).to.not.equal(first);
+      expect(second.closed).to.be.false;
+      second.onmessage?.(message('Step'));
+      expect(received).to.have.lengthOf(1);
+    });
+
+    it('does not throw when stop is called before start', () => {
+      expect(() =>
+        new SseClient('http://localhost:9999/events').stop()
+      ).to.not.throw();
+    });
+  });
 });
