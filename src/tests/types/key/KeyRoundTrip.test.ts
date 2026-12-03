@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 
-import { Key } from '../../../types';
+import { Key, KeyTypeID } from '../../../types';
 
 const fromHex = (hex: string) => Uint8Array.from(Buffer.from(hex, 'hex'));
 const toHex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
@@ -92,16 +92,27 @@ describe('Key byte round trip', () => {
   );
 });
 
-describe('Key.toJSON() follows the node byte layout', () => {
+describe('Key.toJSON() keeps the 5.x payload for BlockGlobal and Message keys', () => {
   const E = `entity-contract-${'dd'.repeat(32)}`;
   const T = 'ab'.repeat(32);
 
   it.each([
-    ['BlockTime', `block-time-${'0'.repeat(62)}`, `00${zeros(31)}`],
-    ['MessageCount', `block-message-count-${'0'.repeat(62)}`, `01${zeros(31)}`],
-    ['Message topic', `message-topic-${E}-${T}`, `${CONTRACT}${T}00`],
-    ['Message index 15', `message-${E}-${T}-f`, `${CONTRACT}${T}010f000000`]
+    ['BlockTime', `block-time-${'0'.repeat(62)}`, '00'],
+    ['MessageCount', `block-message-count-${'0'.repeat(62)}`, '01'],
+    ['Message topic', `message-topic-${E}-${T}`, `${CONTRACT}${T}`],
+    ['Message index 15', `message-${E}-${T}-f`, `${CONTRACT}${T}0f000000`]
   ])('%s', (_, source, json) => {
     expect(Key.newKey(source).toJSON()).to.equal(json);
+  });
+
+  it('does not let BlockGlobal JSON read back as a Hash key', () => {
+    const json = Key.newKey(`block-time-${'0'.repeat(62)}`).toJSON();
+    let parsed: Key | undefined;
+    try {
+      parsed = Key.newKey(json);
+    } catch {
+      parsed = undefined;
+    }
+    expect(parsed?.type).not.to.equal(KeyTypeID.Hash);
   });
 });

@@ -85,7 +85,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
-- `Key.toJSON()` of `Key::BlockGlobal` and `Key::Message` keys follows the node byte layout
 - RPC requests time out after 300 s and responses are capped at 64 MiB; change with `HttpHandler.setRequestTimeout()` (`0` turns it off) / `setMaxResponseSize()`
 - Each request has a unique JSON-RPC id; a response with a mismatched `jsonrpc` is rejected
 - A `List` or `Map` whose element type encodes in zero bytes and holds no `Any` accepts only count 0

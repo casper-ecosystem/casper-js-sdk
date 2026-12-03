@@ -428,12 +428,26 @@ export class Key {
   }
 
   /**
-   * Converts the instance to a JSON-compatible hexadecimal string.
-   *
+   * Converts the instance to a JSON-compatible hexadecimal string. BlockGlobal and Message
+   * keys keep the 5.x payload (no padding, no index option tag); `bytes()` has the node layout.
    * @returns {string} The hex-encoded string representation of the instance.
    */
   public toJSON() {
-    return Buffer.from(this.bytes(false)).toString('hex');
+    let payload: Uint8Array;
+    if (this.type === KeyTypeID.BlockGlobal && this.blockGlobal) {
+      payload = this.blockGlobal.toBytes();
+    } else if (this.type === KeyTypeID.Message && this.message) {
+      const bytes = this.message.toBytes();
+      const tagOffset =
+        bytes.length - (this.message.messageIndex !== undefined ? 5 : 1);
+      payload = concat([
+        bytes.subarray(0, tagOffset),
+        bytes.subarray(tagOffset + 1)
+      ]);
+    } else {
+      payload = this.bytes(false);
+    }
+    return Buffer.from(payload).toString('hex');
   }
 
   /**
