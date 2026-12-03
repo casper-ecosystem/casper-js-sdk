@@ -166,4 +166,12 @@ describe('Key.fromBytes() at the end of the input', () => {
     expect(result.type).to.equal(KeyTypeID.ChainspecRegistry);
     expect(bytes.length).to.equal(0);
   });
+
+  it('parses chainspec-registry bytes that end the input', () => {
+    const bytes = Uint8Array.from(Buffer.from('0d' + '00'.repeat(32), 'hex'));
+
+    const { result, bytes: rest } = Key.fromBytes(bytes);
+    expect(result.type).to.equal(KeyTypeID.ChainspecRegistry);
+    expect(rest.length).to.equal(0);
+  });
 });

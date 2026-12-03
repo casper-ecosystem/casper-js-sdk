@@ -1,6 +1,14 @@
 import { expect } from 'vitest';
 
-import { BidAddr, BidAddrTag, Key, KeyTypeID } from '../../../types';
+import {
+  BidAddr,
+  BidAddrTag,
+  CLTypeKey,
+  CLTypeList,
+  CLValueParser,
+  Key,
+  KeyTypeID
+} from '../../../types';
 
 describe('BidAddr', () => {
   it('should correctly create a new key for validator BidAddr', () => {
@@ -170,6 +178,35 @@ describe('BidAddr', () => {
       const { result, bytes: remainder } = BidAddr.fromBytes(withExtra);
       expect(result.eraId).to.equal(127);
       expect(Array.from(remainder)).to.deep.equal([0xff]);
+    });
+  });
+
+  describe('inside a List<Key>', () => {
+    const H = 'cc'.repeat(32);
+    const parseList = (hex: string) =>
+      CLValueParser.fromBytesByType(
+        Uint8Array.from(Buffer.from(hex, 'hex')),
+        new CLTypeList(CLTypeKey)
+      ).result.list!.elements.map(e => e.key!);
+
+    it('reads a credit BidAddr followed by a hash key', () => {
+      const [credit, hash] = parseList(
+        `02000000${'0f04'}${H}${'0500000000000000'}${'01'}${H}`
+      );
+
+      expect(credit.bidAddr?.getTag()).to.equal(BidAddrTag.CreditTag);
+      expect(credit.bidAddr?.eraId).to.equal(5);
+      expect(hash.type).to.equal(KeyTypeID.Hash);
+    });
+
+    it('reads a delegated purse BidAddr followed by a hash key', () => {
+      const [purse, hash] = parseList(
+        `02000000${'0f03'}${H}${'dd'.repeat(32)}${'01'}${H}`
+      );
+
+      expect(purse.bidAddr?.getTag()).to.equal(BidAddrTag.DelegatedPurseTag);
+      expect(purse.bidAddr?.delegatorPurseAddress).to.equal('dd'.repeat(32));
+      expect(hash.type).to.equal(KeyTypeID.Hash);
     });
   });
 });
