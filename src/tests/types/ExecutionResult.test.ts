@@ -2,7 +2,12 @@ import { expect } from 'vitest';
 
 import { InfoGetDeployResultV1Compatible } from '../../rpc';
 import { TypedJSON } from 'typedjson';
-import { ExecutionResult, ExecutionResultV2 } from '../../types';
+import {
+  ExecutionResult,
+  ExecutionResultStatusData,
+  ExecutionResultV2,
+  SpeculativeExecutionResult
+} from '../../types';
 import { nativeBurnTransactionJson } from '../data';
 
 describe('ExecutionResult', () => {
@@ -538,5 +543,59 @@ describe('ExecutionResult V2 transfers round trip', () => {
     expect(
       back.transfers.map(t => t.transactionHash.transactionV1?.toHex())
     ).to.deep.equal([h1, h2]);
+  });
+});
+
+describe('zero motes outside ExecutionResultV2', () => {
+  const transfer = {
+    Version2: {
+      amount: '100',
+      transaction_hash: {
+        Version1:
+          '683cbcf69dd1a029d4291e873d600566b50b40a7a40da2ba98e169971cd92ddd'
+      },
+      from: {
+        AccountHash:
+          'account-hash-d9c89d3ef62f1c8c5f951d1e44f136f133b728ae7291ea5d4f36530b6f02a910'
+      },
+      gas: '0',
+      id: 1,
+      source:
+        'uref-b27476d0aa1d55ce26512424b40b093e3057b4d79636f124a3a5e1a9f44733e8-007',
+      target:
+        'uref-654802c4a00cf5e05ecb5c57a7d7731b1f8fa50036c17b49a4b0a5e71dd35055-004',
+      to: null
+    }
+  };
+
+  it('keeps a numeric zero V1 cost', () => {
+    const serializer = new TypedJSON(ExecutionResultStatusData);
+    const status = serializer.parse({
+      effect: { operations: [], transforms: [] },
+      transfers: [],
+      cost: 0
+    })!;
+    expect(status.cost).to.equal(0);
+    expect((serializer.toPlainJson(status) as any).cost).to.equal('0');
+  });
+
+  it('keeps zero limit and consumed on a speculative result and writes its transfers', () => {
+    const serializer = new TypedJSON(SpeculativeExecutionResult);
+    const result = serializer.parse({
+      block_hash:
+        '683cbcf69dd1a029d4291e873d600566b50b40a7a40da2ba98e169971cd92ddd',
+      transfers: [transfer],
+      limit: 0,
+      consumed: 0,
+      effects: [],
+      messages: [],
+      error: null
+    })!;
+    expect(result.limit).to.equal(0);
+    expect(result.consumed).to.equal(0);
+    const written = serializer.toPlainJson(result) as any;
+    expect(written.limit).to.equal('0');
+    expect(written.consumed).to.equal('0');
+    expect(written.transfers).to.deep.equal([transfer]);
   });
 });
