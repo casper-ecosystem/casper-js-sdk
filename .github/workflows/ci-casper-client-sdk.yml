@@ -72,6 +72,9 @@ jobs:
       - name: Lints
         run: npm run lint:ci
 
+      - name: Script tests
+        run: npm run test:scripts
+
       # Full scope, not just the dependency findings: dead code fails here
       # rather than waiting for someone to run the report by hand.
       - name: Knip (dead code, dead & phantom dependencies)
