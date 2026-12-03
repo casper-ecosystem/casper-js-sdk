@@ -59,6 +59,12 @@ describe('dehumanizerTTL', () => {
     expect(dehumanizerTTL(' 20 min 5s ')).to.equal(1205000);
   });
 
+  it('allows whitespace inside a number, as the node does', () => {
+    expect(dehumanizerTTL('1 2s')).to.equal(12000);
+    expect(dehumanizerTTL('1 000ms')).to.equal(1000);
+    expect(dehumanizerTTL('1 0 m 5s')).to.equal(605000);
+  });
+
   it('accepts long unit names', () => {
     expect(dehumanizerTTL('1hour')).to.equal(3600000);
     expect(dehumanizerTTL('7hrs')).to.equal(25200000);

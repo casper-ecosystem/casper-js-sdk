@@ -118,15 +118,22 @@ describe('Conversions.decodeBase16', () => {
     expect(Conversions.decodeBase16('')).toHaveLength(0);
   });
 
-  it.each(['05zz', '1g', 'abc', '0x12', 'ab cd'])('rejects %j', input => {
-    expect(() => Conversions.decodeBase16(input)).toThrow('Invalid hex string');
-  });
+  it.each(['05zz', '1g', 'abc', '0x12', 'ab cd', 'ab cd ', 'abcd\n\n'])(
+    'rejects %j',
+    input => {
+      expect(() => Conversions.decodeBase16(input)).toThrow(
+        'Invalid hex string'
+      );
+    }
+  );
 
-  it('rejects a long odd-length string in linear time', () => {
+  // Both parities: odd length stops at the length check, even length reaches the regex.
+  it.each([
+    ['odd', 'a'.repeat(1_000_001)],
+    ['even', 'a'.repeat(1_000_000) + 'g!']
+  ])('rejects a long %s-length string in linear time', (_, input) => {
     const start = Date.now();
-    expect(() => Conversions.decodeBase16('a'.repeat(1_000_001))).toThrow(
-      'Invalid hex string'
-    );
+    expect(() => Conversions.decodeBase16(input)).toThrow('Invalid hex string');
     expect(Date.now() - start).toBeLessThan(1000);
   });
 });

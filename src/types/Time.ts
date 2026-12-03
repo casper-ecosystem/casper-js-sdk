@@ -123,10 +123,22 @@ export class Duration {
   static parseDurationString(durationStr: string): number {
     // The unit is optional so every digit run is consumed whole and never
     // rescanned; requiring it makes the match quadratic on unit-less input.
-    const parts = (
-      durationStr.match(/\d+(?:\.\d+)?(?:ms|[smhd])?/g) ?? []
-    ).filter(part => /(?:ms|[smhd])$/.test(part));
-    if (!parts.length || parts.some(part => part.includes('.'))) {
+    const parts: string[] = [];
+    const runs = /\d+(?:\.\d+)?(?:ms|[smhd])?/g;
+    let m: RegExpExecArray | null;
+    while ((m = runs.exec(durationStr)) !== null) {
+      if (!/(?:ms|[smhd])$/.test(m[0])) continue;
+      // A dot right before the match with no digit before it is a fraction
+      // with no integer part (".5h"), which the match alone cannot see.
+      const i = m.index;
+      const bareFraction =
+        durationStr[i - 1] === '.' && !/\d/.test(durationStr[i - 2] ?? '');
+      if (m[0].includes('.') || bareFraction) {
+        throw new Error('Invalid duration format');
+      }
+      parts.push(m[0]);
+    }
+    if (!parts.length) {
       throw new Error('Invalid duration format');
     }
 

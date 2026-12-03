@@ -135,11 +135,14 @@ export const dehumanizerTTL = (ttl: string): number => {
   };
   skipSpace();
   while (pos < source.length) {
-    const numStart = pos;
-    while (pos < source.length && isDigit(source[pos])) pos++;
-    if (pos === numStart) throw fail();
-    const value = Number(source.slice(numStart, pos));
-    skipSpace();
+    // Like humantime, whitespace between digits joins them: "1 000ms" is 1000 ms.
+    let digits = '';
+    while (pos < source.length && isDigit(source[pos])) {
+      digits += source[pos++];
+      skipSpace();
+    }
+    if (digits === '') throw fail();
+    const value = Number(digits);
     const unitStart = pos;
     while (pos < source.length && isLetter(source[pos])) pos++;
     const ms = UNIT_MS[source.slice(unitStart, pos)];

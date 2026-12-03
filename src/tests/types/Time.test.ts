@@ -39,6 +39,14 @@ describe('Duration.parseDurationString', () => {
     );
   });
 
+  it('rejects a fraction without an integer part', () => {
+    for (const input of ['.5h', 'x.5h', '1h .5m']) {
+      expect(() => Duration.parseDurationString(input)).toThrow(
+        'Invalid duration format'
+      );
+    }
+  });
+
   it('still skips a fractional run without a known unit', () => {
     expect(Duration.parseDurationString('1.5x 5m')).toBe(5 * 60000);
   });
