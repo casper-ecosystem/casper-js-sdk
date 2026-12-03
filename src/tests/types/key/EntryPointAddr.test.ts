@@ -1,19 +1,24 @@
 import { expect } from 'vitest';
 
-import { EntityAddr, EntryPointAddr, EntryPointError } from '../../../types';
+import {
+  EntityAddr,
+  EntryPointAddr,
+  EntryPointError,
+  Key
+} from '../../../types';
 
 const hashHex = 'ab'.repeat(32);
 const entityAddr = EntityAddr.fromPrefixedString(`entity-account-${hashHex}`);
 
 describe('EntryPointAddr', () => {
   it('V1: fromString() / toPrefixedString() round-trips', () => {
-    const nameHex = 'deadbeef';
+    const nameHex = 'deadbeef'.repeat(8);
     const str = `v1-${entityAddr.toPrefixedString()}-${nameHex}`;
 
     const addr = EntryPointAddr.fromString(str);
 
     expect(addr.vmCasperV1?.nameBytes).to.deep.equal(
-      Uint8Array.from([0xde, 0xad, 0xbe, 0xef])
+      Uint8Array.from(Array(8).fill([0xde, 0xad, 0xbe, 0xef]).flat())
     );
     expect(addr.toPrefixedString()).to.equal(str);
   });
@@ -96,5 +101,36 @@ describe('EntryPointAddr.fromBytes() lengths', () => {
 
     expect(run).to.throw('EntryPointAddr.fromBytes:');
     expect(run).not.to.throw(RangeError);
+  });
+});
+
+describe('EntryPointAddr.fromString() strict strings', () => {
+  const ES = 'entity-contract-' + 'dd'.repeat(32);
+
+  it('V1 canonical', () => {
+    const str = 'entry-point-v1-' + ES + '-' + 'ee'.repeat(32);
+    expect(Key.newKey(str).toPrefixedString()).to.equal(str);
+  });
+
+  it.each(['ee'.repeat(31), 'ee'.repeat(32) + 'zz'])(
+    'V1 rejects name %s',
+    n => {
+      expect(() => Key.newKey('entry-point-v1-' + ES + '-' + n)).to.throw(
+        'EntryPointAddr.fromString:'
+      );
+    }
+  );
+
+  it('V2 canonical', () => {
+    const addr = EntryPointAddr.fromString('v2-' + ES + '-01020304');
+    expect(addr.vmCasperV2?.selector).to.equal(0x04030201);
+    const str = 'entry-point-v2-' + ES + '-01020304';
+    expect(Key.newKey(str).toPrefixedString()).to.equal(str);
+  });
+
+  it.each(['010203', '0102030405', '0102030z'])('V2 rejects selector %s', s => {
+    expect(() => EntryPointAddr.fromString('v2-' + ES + '-' + s)).to.throw(
+      'EntryPointAddr.fromString:'
+    );
   });
 });

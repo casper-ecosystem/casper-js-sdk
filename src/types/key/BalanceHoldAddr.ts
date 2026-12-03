@@ -2,6 +2,7 @@ import { jsonMember, jsonObject } from 'typedjson';
 import { Conversions } from '../Conversions';
 import { IResultWithBytes } from '../clvalue';
 import { PrefixName } from './PrefixName';
+import { decodeHexExact, stripPrefix } from './strict';
 
 /**
  * Enum representing the types of balance hold addresses.
@@ -39,6 +40,7 @@ export function getBalanceHoldAddrTag(tag: number): BalanceHoldAddrTag {
  */
 const ByteHashLen = 32;
 const BlockTypeBytesLen = 8;
+const MaxDateMillis = BigInt(8.64e15);
 
 type URefAddr = Uint8Array;
 
@@ -60,7 +62,11 @@ export class Hold {
     name: 'BlockTime',
     constructor: Date,
     serializer: (n: number) => new Date(n).toISOString(),
-    deserializer: (s: string) => Date.parse(s)
+    deserializer: (s: string) => {
+      const d = new Date(s);
+      if (isNaN(d.getTime())) throw new Error(`Hold: invalid BlockTime ${s}`);
+      return d;
+    }
   })
   blockTime: Date;
 
@@ -98,10 +104,12 @@ export class BalanceHoldAddr {
    * @returns A new BalanceHoldAddr instance.
    */
   static fromString(source: string): BalanceHoldAddr {
-    const decoded = new Uint8Array(
-      source.match(/.{1,2}/g)?.map(byte => parseInt(byte, 16)) || []
+    const decoded = decodeHexExact(
+      source,
+      ByteHashLen + BlockTypeBytesLen + 1,
+      'BalanceHoldAddr.fromString'
     );
-    return BalanceHoldAddr.fromBytes(decoded)?.result;
+    return BalanceHoldAddr.fromBytes(decoded).result;
   }
 
   /**
@@ -161,6 +169,9 @@ export class BalanceHoldAddr {
       bytes.byteOffset + ByteHashLen + 1,
       BlockTypeBytesLen
     ).getBigUint64(0, true);
+    if (blockTimeMillis > MaxDateMillis) {
+      throw new Error('BalanceHoldAddr.fromBytes: block time out of range');
+    }
     const blockTime = new Date(Number(blockTimeMillis));
 
     const hold = new Hold(purseAddr, blockTime);
@@ -181,11 +192,7 @@ export class BalanceHoldAddr {
    * @returns A new BalanceHoldAddr instance.
    */
   public static fromJSON(json: string): BalanceHoldAddr {
-    return this.fromString(
-      json.startsWith(PrefixName.BalanceHold)
-        ? json.substring(PrefixName.BalanceHold.length)
-        : json
-    );
+    return this.fromString(stripPrefix(json, PrefixName.BalanceHold));
   }
 
   /**

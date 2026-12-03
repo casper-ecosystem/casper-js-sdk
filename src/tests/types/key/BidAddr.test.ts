@@ -210,3 +210,19 @@ describe('BidAddr', () => {
     });
   });
 });
+
+describe('BidAddr.fromHex() strict hex', () => {
+  const H = 'cc'.repeat(32);
+
+  it('parses the canonical form', () => {
+    expect(BidAddr.fromHex('00' + H).unified?.toHex()).to.equal(H);
+  });
+
+  it('rejects non-hex and wrong lengths', () => {
+    expect(() => BidAddr.fromHex('00' + H + 'zz')).to.throw(Error);
+    expect(() => BidAddr.fromHex('00' + H.slice(1))).to.throw(Error);
+    expect(() => BidAddr.fromHex('01' + H.slice(0, -2) + 'zz')).to.throw(
+      'BidAddr.fromHex:'
+    );
+  });
+});

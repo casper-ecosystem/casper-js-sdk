@@ -495,7 +495,7 @@ export class Key {
       case KeyTypeID.BalanceHold:
         return this.balanceHold!.toPrefixedString();
       case KeyTypeID.EntryPoint:
-        return this.entryPoint!.toPrefixedString();
+        return PrefixName.EntryPoint + this.entryPoint!.toPrefixedString();
       case KeyTypeID.State:
         return `${PrefixName.State}${this.state!.toPrefixedString()}`;
       case KeyTypeID.RewardsHandling:

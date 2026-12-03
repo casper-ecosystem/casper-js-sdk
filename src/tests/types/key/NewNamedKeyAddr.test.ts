@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 
-import { EntityAddr, NamedKeyAddr, PrefixName } from '../../../types';
+import { EntityAddr, Key, NamedKeyAddr, PrefixName } from '../../../types';
 
 const hashHex = 'ab'.repeat(32);
 const entityAddr = EntityAddr.fromPrefixedString(`entity-account-${hashHex}`);
@@ -47,4 +47,23 @@ describe('NamedKeyAddr', () => {
       entityAddr.toPrefixedString()
     );
   });
+});
+
+describe('NamedKeyAddr strict strings', () => {
+  const ES = 'entity-contract-' + 'dd'.repeat(32);
+  const name = 'ee'.repeat(32);
+
+  it('parses the canonical string and prints it back', () => {
+    const str = 'named-key-' + ES + '-' + name;
+    expect(Key.newKey(str).toPrefixedString()).to.equal(str);
+  });
+
+  it.each([name + 'zz', name + 'f', 'ee'.repeat(31) + 'e'])(
+    'rejects name %s',
+    bad => {
+      expect(() => Key.newKey('named-key-' + ES + '-' + bad)).to.throw(
+        'NamedKeyAddr.fromString:'
+      );
+    }
+  );
 });
