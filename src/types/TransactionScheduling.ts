@@ -32,25 +32,6 @@ function toTransactionSchedulingTag(
     : undefined;
 }
 
-const UTC_ISO_TIMESTAMP =
-  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,3})?Z$/;
-
-/** Accepts only `YYYY-MM-DDTHH:MM:SS[.fff]Z` with real calendar components. */
-function isUtcIsoTimestamp(value: unknown): value is string {
-  const m = typeof value === 'string' ? UTC_ISO_TIMESTAMP.exec(value) : null;
-  if (!m) return false;
-  const [year, month, day, hour, minute, second] = m.slice(1, 7).map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day &&
-    date.getUTCHours() === hour &&
-    date.getUTCMinutes() === minute &&
-    date.getUTCSeconds() === second
-  );
-}
-
 /**
  * Represents the scheduling for a transaction in a future era.
  */
@@ -226,17 +207,20 @@ export class TransactionScheduling {
       );
     }
 
-    const value = json.FutureTimestamp;
-    if (!isUtcIsoTimestamp(value)) {
+    let timestamp: Timestamp;
+    try {
+      timestamp = Timestamp.fromJSON(json.FutureTimestamp);
+    } catch (e) {
       throw new Error(
-        'TransactionScheduling FutureTimestamp must be an ISO 8601 string'
+        'TransactionScheduling FutureTimestamp must be an ISO 8601 string',
+        { cause: e }
       );
     }
 
     return new TransactionScheduling(
       undefined,
       undefined,
-      new FutureTimestampScheduling(Timestamp.fromJSON(value))
+      new FutureTimestampScheduling(timestamp)
     );
   }
 

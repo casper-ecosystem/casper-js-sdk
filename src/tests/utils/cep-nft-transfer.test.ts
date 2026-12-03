@@ -263,6 +263,25 @@ describe('makeNftTransferTransaction', () => {
     expectBytesEqual(tx.toBytes(), expected.toBytes());
   });
 
+  it.each([
+    ['deploy', '1.6.0'],
+    ['transaction', '2.0.0']
+  ])('rejects an offset timestamp on the %s path', (_, version) => {
+    expect(() =>
+      makeNftTransferTransaction({
+        nftStandard: NFTTokenStandard.CEP78,
+        contractPackageHash: CONTRACT_PACKAGE_HASH,
+        senderPublicKeyHex: SENDER_HEX,
+        recipientPublicKeyHex: RECIPIENT_HEX,
+        paymentAmount: '3000000000',
+        chainName: CasperNetworkName.Testnet,
+        tokenId: '234',
+        timestamp: '2024-06-01T02:00:00.000+02:00',
+        casperNetworkApiVersion: version
+      })
+    ).toThrow(/Timestamp must be a UTC ISO 8601 string/);
+  });
+
   it('uses "transfer_from" as the entry point for CEP-95', () => {
     const tx = makeNftTransferTransaction({
       nftStandard: NFTTokenStandard.CEP95,

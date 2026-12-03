@@ -1,6 +1,25 @@
 import { jsonObject, jsonMember } from 'typedjson';
 import { dehumanizerTTL, humanizerTTL } from './SerializationUtils';
 
+const UTC_ISO_TIMESTAMP =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,3})?Z$/;
+
+/** Accepts only `YYYY-MM-DDTHH:MM:SS[.fff]Z` with real calendar components. */
+function isUtcIsoTimestamp(value: unknown): value is string {
+  const m = typeof value === 'string' ? UTC_ISO_TIMESTAMP.exec(value) : null;
+  if (!m) return false;
+  const [year, month, day, hour, minute, second] = m.slice(1, 7).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day &&
+    date.getUTCHours() === hour &&
+    date.getUTCMinutes() === minute &&
+    date.getUTCSeconds() === second
+  );
+}
+
 /**
  * Represents a timestamp as a specific point in time (Date).
  */
@@ -40,12 +59,16 @@ export class Timestamp {
   }
 
   /**
-   * Creates a `Timestamp` instance from a JSON string.
+   * Creates a `Timestamp` from the node's JSON form, `YYYY-MM-DDTHH:MM:SS[.fff]Z`.
    *
-   * @param data The JSON string representing the timestamp in ISO 8601 format.
-   * @returns A `Timestamp` object.
+   * @throws Error if `data` is not in that form or names a date that does not exist.
    */
   static fromJSON(data: string): Timestamp {
+    if (!isUtcIsoTimestamp(data)) {
+      throw new Error(
+        'Timestamp must be a UTC ISO 8601 string (YYYY-MM-DDTHH:MM:SS[.fff]Z)'
+      );
+    }
     return new Timestamp(new Date(data));
   }
 

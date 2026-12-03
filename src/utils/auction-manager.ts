@@ -59,7 +59,7 @@ export interface IMakeAuctionManagerDeployParams {
  * @param params.ttl - (Optional) The time-to-live (TTL) for the `Deploy` in milliseconds.
  *                      Specifies how long the `Deploy` is valid before it expires.
  *                      Defaults 1800000 (30 minutes)
- * @param params.timestamp - (Optional) The timestamp in ISO 8601 format
+ * @param params.timestamp - (Optional) The timestamp as a UTC ISO 8601 string, `YYYY-MM-DDTHH:MM:SS[.fff]Z`; any other form throws
  * @param params.contractHash - (Optional) The custom contract hash
  *
  * @returns A deploy object that can be signed and sent to the network.
@@ -138,8 +138,7 @@ export const makeAuctionManagerDeploy = ({
   return Deploy.makeDeploy(deployHeader, payment, session);
 };
 
-interface IMakeAuctionManagerTransactionParams
-  extends IMakeAuctionManagerDeployParams {
+interface IMakeAuctionManagerTransactionParams extends IMakeAuctionManagerDeployParams {
   casperNetworkApiVersion: string;
 }
 

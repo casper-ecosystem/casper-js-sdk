@@ -47,7 +47,7 @@ export interface IMakeCep18TransferDeployParams {
  * @param params.ttl - (Optional) The time-to-live (TTL) for the `Deploy` in milliseconds.
  *                      Specifies how long the `Deploy` is valid before it expires.
  *                      Defaults 1800000 (30 minutes)
- * @param params.timestamp - (Optional) The timestamp in ISO 8601 format
+ * @param params.timestamp - (Optional) The timestamp as a UTC ISO 8601 string, `YYYY-MM-DDTHH:MM:SS[.fff]Z`; any other form throws
  *
  * @returns A promise that resolves to the created Deploy instance, ready to be sent to the Casper network.
  *
@@ -112,8 +112,7 @@ export const makeCep18TransferDeploy = ({
   return Deploy.makeDeploy(deployHeader, payment, session);
 };
 
-interface IMakeCep18TransferTransactionParams
-  extends IMakeCep18TransferDeployParams {
+interface IMakeCep18TransferTransactionParams extends IMakeCep18TransferDeployParams {
   casperNetworkApiVersion: string;
 }
 
