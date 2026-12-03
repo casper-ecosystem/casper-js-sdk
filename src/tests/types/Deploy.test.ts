@@ -16,6 +16,7 @@ import {
   Args,
   CLValue,
   CLValueParser,
+  CLTypePublicKey,
   Transaction
 } from '../../types';
 
@@ -130,6 +131,104 @@ describe('Deploy', () => {
     expect(() => Deploy.fromJSON(json)).toThrow(
       /Invalid arg name: expected a string/
     );
+  });
+
+  it('parses a deploy whose PublicKey arg is not a curve point', () => {
+    const sender = PrivateKey.generate(KeyAlgorithm.ED25519);
+    const recipient = PrivateKey.generate(KeyAlgorithm.ED25519);
+    const session = new ExecutableDeployItem();
+    session.transfer = TransferDeployItem.newTransfer(
+      '1',
+      recipient.publicKey,
+      undefined,
+      1
+    );
+    const offCurve = '01' + 'f'.repeat(64);
+    session.transfer.args.insert(
+      'key',
+      CLValueParser.fromJSON({ cl_type: 'PublicKey', bytes: offCurve })
+    );
+    const header = new DeployHeader(
+      'test-network',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      sender.publicKey,
+      undefined
+    );
+    const deploy = Deploy.makeDeploy(
+      header,
+      ExecutableDeployItem.standardPayment('100000000'),
+      session
+    );
+    const parsed = Deploy.fromJSON(Deploy.toJSON(deploy));
+    const arg = parsed.session.transfer!.args.getByName('key');
+    expect(arg!.publicKey!.toHex()).toBe(offCurve);
+  });
+
+  describe('signing checks argument public keys', () => {
+    const offCurve = '01' + 'f'.repeat(64);
+    const offCurveKey = () =>
+      CLValueParser.fromJSON({ cl_type: 'PublicKey', bytes: offCurve });
+
+    const deployWithArg = (value: CLValue) => {
+      const sender = PrivateKey.generate(KeyAlgorithm.ED25519);
+      const session = new ExecutableDeployItem();
+      session.transfer = TransferDeployItem.newTransfer(
+        '1',
+        PrivateKey.generate(KeyAlgorithm.ED25519).publicKey,
+        undefined,
+        1
+      );
+      session.transfer.args.insert('key', value);
+      const header = new DeployHeader(
+        'test-network',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        sender.publicKey,
+        undefined
+      );
+      const deploy = Deploy.makeDeploy(
+        header,
+        ExecutableDeployItem.standardPayment('100000000'),
+        session
+      );
+      return { deploy, sender };
+    };
+
+    it('refuses to sign a deploy with an off-curve PublicKey arg', () => {
+      const { deploy, sender } = deployWithArg(offCurveKey());
+      expect(() => deploy.sign(sender)).toThrow(
+        'Cannot sign: argument "key" holds a public key that is not a valid curve point'
+      );
+      expect(deploy.approvals).toHaveLength(0);
+    });
+
+    it('refuses an off-curve key nested in a list', () => {
+      const { deploy, sender } = deployWithArg(
+        CLValue.newCLList(CLTypePublicKey, [offCurveKey()])
+      );
+      expect(() => deploy.sign(sender)).toThrow('argument "key"');
+    });
+
+    it('refuses through the Transaction wrapper of a deploy', () => {
+      const { deploy, sender } = deployWithArg(offCurveKey());
+      const tx = Transaction.fromDeploy(deploy);
+      expect(() => tx.sign(sender)).toThrow('argument "key"');
+    });
+
+    it('signs a deploy whose PublicKey args are valid', () => {
+      const { deploy, sender } = deployWithArg(
+        CLValue.newCLPublicKey(
+          PrivateKey.generate(KeyAlgorithm.SECP256K1).publicKey
+        )
+      );
+      deploy.sign(sender);
+      expect(deploy.validate()).toBe(true);
+    });
   });
 
   it('Should convert ms to humanized string', function () {

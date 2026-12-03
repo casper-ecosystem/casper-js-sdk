@@ -3,26 +3,29 @@ import { sha256 } from '@noble/hashes/sha2';
 import { hmac } from '@noble/hashes/hmac';
 import { PrivateKeyInternal } from '../PrivateKey';
 import { Conversions } from '../../Conversions';
-import { readBase64WithPEM } from '../utils';
+import { readPemBody } from '../utils';
 import { encodePrivate } from './encoders';
 
 secp256k1.utils.hmacSha256Sync = (k, ...m) =>
   hmac(sha256, k, secp256k1.utils.concatBytes(...m));
+
+const secrets = new WeakMap<PrivateKey, Uint8Array>();
 
 /**
  * Represents a secp256k1 private key, supporting key generation, signing, and PEM encoding.
  * The class offers static methods to create instances from bytes, hex, and PEM formats.
  */
 export class PrivateKey implements PrivateKeyInternal {
-  /** The raw bytes of the private key. */
-  private key: Uint8Array;
+  private get key(): Uint8Array {
+    return secrets.get(this)!;
+  }
 
   /**
    * Creates an instance of PrivateKey.
    * @param key - The private key bytes.
    */
   constructor(key: Uint8Array) {
-    this.key = key;
+    secrets.set(this, Uint8Array.from(key));
   }
 
   /**
@@ -50,8 +53,9 @@ export class PrivateKey implements PrivateKeyInternal {
     return secp256k1.getPublicKey(this.key, true);
   }
 
+  /** Returns a copy of the private key bytes. */
   toBytes(): Uint8Array {
-    return this.key;
+    return Uint8Array.from(this.key);
   }
 
   /**
@@ -84,23 +88,13 @@ export class PrivateKey implements PrivateKeyInternal {
    * Creates a PrivateKey instance from a hexadecimal string.
    * @param key - The hexadecimal string representing the private key.
    * @returns A new PrivateKey instance.
-   * @throws Error if the hex length is not 64 characters or if decoding fails.
+   * @throws Error if the string is not 64 hex characters.
    */
   static fromHex(key: string): PrivateKey {
-    if (key.length !== 64) {
-      throw new Error(
-        `Invalid private key hex length: expected 64 characters, got ${key.length}`
-      );
+    if (!/^[0-9a-fA-F]{64}$/.test(key)) {
+      throw new Error('Invalid private key hex: expected 64 hex characters');
     }
-
-    let decoded;
-    try {
-      decoded = secp256k1.utils.hexToBytes(key);
-    } catch (err) {
-      throw new Error(`Failed to decode hex: ${err}`, { cause: err });
-    }
-
-    return PrivateKey.fromBytes(decoded);
+    return PrivateKey.fromBytes(Uint8Array.from(Buffer.from(key, 'hex')));
   }
 
   /**
@@ -118,7 +112,7 @@ export class PrivateKey implements PrivateKeyInternal {
    * @throws Error if the content cannot be properly parsed.
    */
   static fromPem(content: string): PrivateKey {
-    const privateKeyBytes = readBase64WithPEM(content);
+    const privateKeyBytes = readPemBody(content, 'EC PRIVATE KEY');
 
     const rawKeyHex = encodePrivate(Buffer.from(privateKeyBytes), 'der', 'raw');
 

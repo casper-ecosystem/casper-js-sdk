@@ -46,7 +46,9 @@ cs0BmUY0rz+KBwlNMWYL9fR/hoFl8Q==
       KeyAlgorithm.SECP256K1
     );
 
-    expect(privateKeyInPem.publicKey.toHex()).to.equal('02037bca9a29bdcac4bd955e9930ad494d0401cf43041e537ba764b57c09d30ba766');
+    expect(privateKeyInPem.publicKey.toHex()).to.equal(
+      '02037bca9a29bdcac4bd955e9930ad494d0401cf43041e537ba764b57c09d30ba766'
+    );
   });
 
   it('should generate PEM file for Ed25519 correctly', () => {
@@ -109,4 +111,105 @@ cs0BmUY0rz+KBwlNMWYL9fR/hoFl8Q==
         .true;
     }
   );
+
+  describe('secrecy', () => {
+    const algs = [KeyAlgorithm.ED25519, KeyAlgorithm.SECP256K1];
+
+    it.each(algs)('JSON.stringify omits the key bytes (alg %i)', alg => {
+      const k = PrivateKey.generate(alg);
+      const seedHex = Conversions.encodeBase16(k.toBytes());
+      const json = JSON.stringify(k);
+
+      expect(json).toBe(JSON.stringify({ alg, pub: k.publicKey.toHex() }));
+      expect(json).not.toContain(seedHex);
+      expect(json).not.toContain('"0":');
+    });
+
+    it('JSON.stringify of a nested key omits the key bytes', () => {
+      const k = PrivateKey.generate(KeyAlgorithm.ED25519);
+      const json = JSON.stringify({ wallet: { key: k } });
+
+      expect(json).not.toContain(Conversions.encodeBase16(k.toBytes()));
+      expect(json).not.toContain('"0":');
+    });
+
+    it.skipIf(isBrowser).each(algs)(
+      'util.inspect omits the key bytes (alg %i)',
+      async alg => {
+        const { inspect } = await import('util');
+        const k = PrivateKey.generate(alg);
+        const out = inspect(k, { depth: 10, showHidden: true });
+
+        expect(out).toBe(
+          `PrivateKey { alg: ${alg}, pub: '${k.publicKey.toHex()}' }`
+        );
+      }
+    );
+
+    it.each(algs)(
+      'the inner key holds no enumerable key bytes (alg %i)',
+      alg => {
+        const k = PrivateKey.generate(alg);
+
+        expect(JSON.stringify((k as any).priv)).toBe('{}');
+        expect(JSON.stringify({ ...k })).not.toContain('"0":');
+      }
+    );
+
+    it.each(algs)('toBytes returns a copy (alg %i)', alg => {
+      const k = PrivateKey.generate(alg);
+      const before = k.toBytes();
+      const b = k.toBytes();
+      b.fill(0);
+
+      expect(k.toBytes()).toEqual(before);
+      expect(k.toBytes()).not.toBe(k.toBytes());
+
+      const msg = Uint8Array.from([1, 2, 3]);
+      expect(() => k.sign(msg)).not.toThrow();
+      expect(
+        k.publicKey.verifySignature(msg, k.signAndAddAlgorithmBytes(msg))
+      ).toBe(true);
+    });
+
+    it.each(algs)('fromHex round-trips toBytes (alg %i)', alg => {
+      const k = PrivateKey.generate(alg);
+      const hex = Conversions.encodeBase16(k.toBytes());
+
+      expect(PrivateKey.fromHex(hex, alg).publicKey.toHex()).toBe(
+        k.publicKey.toHex()
+      );
+    });
+  });
+
+  describe('fromHex', () => {
+    const algs = [KeyAlgorithm.ED25519, KeyAlgorithm.SECP256K1];
+    const msg = 'Invalid private key hex: expected 64 hex characters';
+
+    it.each(algs)('rejects non-hex without echoing it (alg %i)', alg => {
+      let thrown: Error | undefined;
+      try {
+        PrivateKey.fromHex('zz' + '1'.repeat(62), alg);
+      } catch (e) {
+        thrown = e as Error;
+      }
+
+      expect(thrown?.message).toBe(msg);
+      expect(thrown?.message).not.toContain('zz');
+      expect(thrown?.message).not.toContain('index');
+    });
+
+    it.each(algs)('rejects a wrong length (alg %i)', alg => {
+      expect(() => PrivateKey.fromHex('ab'.repeat(31), alg)).toThrow(msg);
+    });
+
+    it.each(algs)('accepts uppercase hex (alg %i)', alg => {
+      const k = PrivateKey.generate(alg);
+      const hex = Conversions.encodeBase16(k.toBytes()).toUpperCase();
+
+      expect(PrivateKey.fromHex(hex, alg).publicKey.toHex()).toBe(
+        k.publicKey.toHex()
+      );
+    });
+  });
 });

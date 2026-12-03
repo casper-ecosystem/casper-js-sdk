@@ -16,6 +16,7 @@ import { Args } from './Args';
 import { byteHash, toBytesU32 } from './ByteConverters';
 import { TransactionV1Payload } from './TransactionV1Payload';
 import { CalltableSerialization } from './CalltableSerialization';
+import { assertArgsSignable } from './SignableArgs';
 
 /**
  * Custom error class for handling transaction-related errors.
@@ -320,8 +321,10 @@ export class TransactionV1 {
   /**
    * Signs the transaction using the provided private key.
    * @param keys The private key to sign the transaction.
+   * @throws Error if a public key in the args is not a valid curve point.
    */
   sign(keys: PrivateKey): void {
+    assertArgsSignable(this.payload.fields.args);
     const signatureBytes = keys.signAndAddAlgorithmBytes(this.hash.toBytes());
     const signature = new HexBytes(signatureBytes);
 
@@ -650,8 +653,17 @@ export class Transaction {
   /**
    * Signs the transaction using the provided private key.
    * @param key The private key to sign the transaction.
+   * @throws Error if a public key in the args is not a valid curve point.
    */
   sign(key: PrivateKey): void {
+    if (this.originTransactionV1) {
+      assertArgsSignable(this.originTransactionV1.payload.fields.args);
+    } else if (this.originDeployV1) {
+      assertArgsSignable(
+        this.originDeployV1.payment.getArgs(),
+        this.originDeployV1.session.getArgs()
+      );
+    }
     const signatureBytes = key.signAndAddAlgorithmBytes(this.hash.toBytes());
     this.setSignature(signatureBytes, key.publicKey);
   }
