@@ -123,6 +123,27 @@ describe('DelegationKind purse JSON round trip', () => {
     );
   });
 
+  it('rejects a purse that is not hex', () => {
+    expect(() => DelegationKind.fromJSON({ Purse: 'zz'.repeat(32) })).to.throw(
+      'Purse must be hex'
+    );
+    const t = new TypedJSON(DelegationKind, {
+      errorHandler: e => {
+        throw e;
+      }
+    });
+    expect(() => t.parse({ Purse: 'g1'.repeat(32) })).to.throw(
+      'Purse must be hex'
+    );
+  });
+
+  it('reads the uref purse form earlier versions wrote', () => {
+    const kind = new TypedJSON(DelegationKind).parse({
+      Purse: `uref-${A}-007`
+    });
+    expect(Conversions.encodeBase16(kind!.purse!.data)).to.equal(A);
+  });
+
   it('keeps toHex unchanged', () => {
     const kind = DelegationKind.fromJSON({ Purse: A });
     expect(kind.toHex()).to.equal(`uref-${A}-007`);

@@ -1,11 +1,14 @@
 import { jsonArrayMember, jsonMember, jsonObject, TypedJSON } from 'typedjson';
 import { PublicKey } from './keypair';
 import { CLValueUInt512 } from './clvalue';
-import { URef } from './key';
+import { PrefixNameURef, URef } from './key';
 import { HexBytes } from './HexBytes';
 import { Conversions } from './Conversions';
 
 const purseFromHex = (hex: string): URef => {
+  if (typeof hex !== 'string' || !/^([0-9a-fA-F]{2})*$/.test(hex)) {
+    throw new Error('DelegationKind.fromJSON: Purse must be hex');
+  }
   const urefBytes = HexBytes.fromHex(hex);
   if (urefBytes.bytes.length !== 32) {
     throw new Error(
@@ -176,8 +179,13 @@ export class DelegationKind {
   @jsonMember({
     name: 'Purse',
     constructor: URef,
-    deserializer: json =>
-      json === undefined || json === null ? undefined : purseFromHex(json),
+    deserializer: json => {
+      if (json === undefined || json === null) return undefined;
+      // Earlier versions wrote the purse here as `uref-<hex>-<access>`.
+      return typeof json === 'string' && json.startsWith(PrefixNameURef)
+        ? URef.fromJSON(json)
+        : purseFromHex(json);
+    },
     serializer: (value?: URef) =>
       value ? Conversions.encodeBase16(value.data) : undefined
   })
