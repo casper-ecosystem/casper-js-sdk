@@ -63,8 +63,7 @@ describe('TransformKind JSON Parsing and CLValue Transformation', () => {
     const transformWriteDeployInfoJson = {
       WriteDeployInfo: {
         gas: '981979384',
-        from:
-          'account-hash-7f3688d1dc6adff9ce5e3ec90628f88e2fb39b763724cbdf9a7f9f68de0205ba',
+        from: 'account-hash-7f3688d1dc6adff9ce5e3ec90628f88e2fb39b763724cbdf9a7f9f68de0205ba',
         source:
           'uref-68b56afb28a42c3787326def04177eaa64ab31afdc7316e936f9ba1810019e4c-007',
         transfers: [],
@@ -105,11 +104,9 @@ describe('TransformKind JSON Parsing and CLValue Transformation', () => {
     const transformWriteJson = {
       WriteTransfer: {
         id: 0,
-        to:
-          'account-hash-c54c0a2fd689a68dd4114d4852fefa414d24d04f531176729070ca83bd924bea',
+        to: 'account-hash-c54c0a2fd689a68dd4114d4852fefa414d24d04f531176729070ca83bd924bea',
         gas: '0',
-        from:
-          'account-hash-d9c89d3ef62f1c8c5f951d1e44f136f133b728ae7291ea5d4f36530b6f02a910',
+        from: 'account-hash-d9c89d3ef62f1c8c5f951d1e44f136f133b728ae7291ea5d4f36530b6f02a910',
         amount: '193125900000000',
         source:
           'uref-b27476d0aa1d55ce26512424b40b093e3057b4d79636f124a3a5e1a9f44733e8-007',
@@ -151,8 +148,7 @@ describe('TransformKind JSON Parsing and CLValue Transformation', () => {
 
   it('should correctly parse and match the ContractPackage V1', () => {
     const transformContractPackageV1Json = {
-      key:
-        'hash-f1740bb7fecb174954378ced69b2ced7d0fedd0f37957f6bf00da27670a113ae',
+      key: 'hash-f1740bb7fecb174954378ced69b2ced7d0fedd0f37957f6bf00da27670a113ae',
       transform: 'WriteContractPackage'
     };
     const serializer = new TypedJSON(TransformKey);
@@ -164,8 +160,7 @@ describe('TransformKind JSON Parsing and CLValue Transformation', () => {
 
   it('should correctly parse and match the ContractPackage V2', () => {
     const transformContractPackageV2Json = {
-      key:
-        'hash-b71675d8cf701d9bc584cb5152706873110e5158b004fb966ed28be49c66b39a',
+      key: 'hash-b71675d8cf701d9bc584cb5152706873110e5158b004fb966ed28be49c66b39a',
       kind: {
         Write: {
           ContractPackage: {
@@ -223,8 +218,7 @@ describe('TransformKind JSON Parsing and CLValue Transformation', () => {
 
   it('should correctly parse and match the Contract V1', () => {
     const transformContractV1Json = {
-      key:
-        'hash-000022b5e09c1c45c35b228f0be16864d7da3985c69ea3c4e16133e9f476e03e',
+      key: 'hash-000022b5e09c1c45c35b228f0be16864d7da3985c69ea3c4e16133e9f476e03e',
       transform: 'WriteContract'
     };
     const serializer = new TypedJSON(TransformKey);
@@ -277,5 +271,92 @@ describe('TransformKind JSON Parsing and CLValue Transformation', () => {
     expect(writeAccount?.toPrefixedString()).to.deep.equal(
       writeAccountV2Json.kind.Write.Account.account_hash
     );
+  });
+});
+
+describe('TransformKind classification', () => {
+  const predicates = [
+    'isWriteTransfer',
+    'isWriteAccount',
+    'isCLValueWrite',
+    'isWriteContract',
+    'isWriteWithdraw',
+    'isWriteUnbonding',
+    'isWriteCLValue',
+    'isWritePackage',
+    'isWriteAddressableEntity',
+    'isWriteBidKind',
+    'isWriteNamedKey',
+    'isWriteMessage',
+    'isWriteMessageTopic',
+    'isWriteBid',
+    'isAddUint512',
+    'isWriteDeployInfo',
+    'isWriteContractPackage'
+  ] as const;
+
+  const expectOnly = (data: any, truthy: (typeof predicates)[number][]) => {
+    const kind = new TransformKind(data);
+    for (const name of predicates) {
+      expect(kind[name](), name).to.equal(truthy.includes(name));
+    }
+  };
+
+  it('classifies a 2.x AddressableEntity with an Account kind as an entity', () => {
+    expectOnly(
+      {
+        Write: {
+          AddressableEntity: { entity_kind: { Account: 'account-hash-00' } }
+        }
+      },
+      ['isWriteAddressableEntity']
+    );
+  });
+
+  it('separates 2.x ContractPackage from Package', () => {
+    expectOnly({ Write: { ContractPackage: {} } }, ['isWriteContractPackage']);
+    expectOnly({ Write: { Package: {} } }, ['isWritePackage']);
+  });
+
+  it('separates 2.x MessageTopic from Message', () => {
+    expectOnly({ Write: { MessageTopic: {} } }, ['isWriteMessageTopic']);
+    expectOnly({ Write: { Message: 'message-checksum-00' } }, [
+      'isWriteMessage'
+    ]);
+  });
+
+  it('does not look into a 2.x CLValue payload', () => {
+    expectOnly(
+      {
+        Write: {
+          CLValue: { cl_type: 'Any', bytes: '', parsed: { Account: 'x' } }
+        }
+      },
+      ['isWriteCLValue']
+    );
+  });
+
+  it('classifies 2.x Account and Contract', () => {
+    expectOnly({ Write: { Account: {} } }, ['isWriteAccount']);
+    expectOnly({ Write: { Contract: {} } }, ['isWriteContract']);
+  });
+
+  it('classifies 1.x writes by their top-level key', () => {
+    expectOnly({ WriteContractWasm: 'x' }, []);
+    expectOnly({ WriteContractPackage: 'x' }, ['isWriteContractPackage']);
+    expectOnly({ WriteCLValue: {} }, ['isCLValueWrite', 'isWriteCLValue']);
+    expectOnly({ WriteTransfer: {} }, ['isWriteTransfer']);
+    expectOnly({ WriteAccount: 'account-hash-00' }, ['isWriteAccount']);
+    expectOnly({ AddUInt512: '10' }, ['isAddUint512']);
+  });
+
+  it('matches a string kind exactly', () => {
+    const kind = new TransformKind('Identity');
+    expect(kind.isTransformation('Identity')).to.be.true;
+    expect(kind.isTransformation('Ident')).to.be.false;
+  });
+
+  it('classifies nothing when there are two top-level keys', () => {
+    expectOnly({ WriteTransfer: {}, WriteBid: {} }, []);
   });
 });
