@@ -4,6 +4,8 @@ import { Result, Ok, Err } from 'ts-results';
 import { EventName, RawEvent } from './event';
 import { EventParser } from './event_parser';
 
+const RECONNECT_DELAY_MS = 3000;
+
 /**
  * Type definition for an event handler function.
  *
@@ -77,6 +79,8 @@ export class SseClient {
   private parser: EventParser;
   private reconnectTimer?: ReturnType<typeof setTimeout>;
   private onError?: (error: SseError) => void;
+  private lastSeenId?: number;
+  private resumeId?: number;
 
   /**
    * Creates an instance of SseClient.
@@ -145,6 +149,18 @@ export class SseClient {
         );
       }
     });
+    this.recordEventId(event.lastEventId);
+  }
+
+  private recordEventId(lastEventId: string): void {
+    if (!/^\d+$/.test(lastEventId)) return;
+    const id = Number(lastEventId);
+    if (
+      Number.isSafeInteger(id) &&
+      (this.lastSeenId === undefined || id > this.lastSeenId)
+    ) {
+      this.lastSeenId = id;
+    }
   }
 
   // Runs inside `eventsource`'s own fetch chain, which either swallows a throw
@@ -167,28 +183,60 @@ export class SseClient {
 
   /**
    * Starts the SSE connection. Calling it again replaces the current stream.
+   * After a transport error the client reconnects on its own, resuming from
+   * the last event it saw; HTTP errors are reported and not retried.
    *
    * @param eventId - (Optional) The event ID to start streaming from.
    * @param onError - (Optional) Invoked when the stream or an event handler
    *   fails, with the HTTP status attached when the failure was an HTTP one.
-   *   When omitted, the error is logged and the stream is left to reconnect.
-   *   Throwing from the callback never reaches the caller of `start`.
+   *   When omitted, the error is logged. Throwing from the callback never
+   *   reaches the caller of `start`.
    */
   public start(eventId?: number, onError?: (error: SseError) => void): void {
+    if (
+      eventId !== undefined &&
+      !(Number.isSafeInteger(eventId) && eventId >= 0)
+    ) {
+      throw new Error(
+        `eventId must be a non-negative safe integer, got ${eventId}`
+      );
+    }
     this.stop();
     this.onError = onError;
-    const separator = this.eventStreamUrl.includes('?') ? '&' : '?';
-    let requestUrl = `${this.eventStreamUrl}${separator}`;
-    if (eventId !== undefined) {
-      requestUrl += `start_from=${eventId}`;
-    }
-    this.eventSource = new EventSource(requestUrl);
+    this.resumeId = eventId;
+    this.lastSeenId = undefined;
+    this.connect();
+  }
 
-    this.eventSource.onmessage = e => this.runEventsLoop(e);
-    this.eventSource.onerror = (event: ErrorEvent) => {
-      // The stream reports an `ErrorEvent`, not an `Error`: no stack, no
-      // readable message, and the HTTP status sitting on `.code`.
-      this.report(new SseError(event.message, event.code));
+  private connect(): void {
+    const base = this.eventStreamUrl.split('#')[0];
+    const separator = base.includes('?') ? '&' : '?';
+    const startFrom =
+      this.lastSeenId !== undefined ? this.lastSeenId + 1 : this.resumeId;
+    let requestUrl = `${base}${separator}`;
+    if (startFrom !== undefined) {
+      requestUrl += `start_from=${startFrom}`;
+    }
+    const source = new EventSource(requestUrl);
+    this.eventSource = source;
+
+    source.onmessage = e => this.runEventsLoop(e);
+    // Close and schedule before reporting, so an `onError` that calls
+    // `start()` or `stop()` cancels the timer just set.
+    source.onerror = (event: ErrorEvent) => {
+      const error = new SseError(event.message, event.code);
+      if (
+        source === this.eventSource &&
+        source.readyState !== EventSource.CLOSED
+      ) {
+        source.close();
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = setTimeout(
+          () => this.connect(),
+          RECONNECT_DELAY_MS
+        );
+      }
+      this.report(error);
     };
   }
 

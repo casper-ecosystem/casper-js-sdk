@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 
 import { EventName, SseClient, SseError } from '../../sse';
 
@@ -8,7 +8,14 @@ import { EventName, SseClient, SseError } from '../../sse';
 vi.mock('eventsource', () => {
   class FakeEventSource {
     static lastInstance?: FakeEventSource;
+    static readonly CONNECTING = 0;
+    static readonly OPEN = 1;
+    static readonly CLOSED = 2;
 
+    public readonly CONNECTING = 0;
+    public readonly OPEN = 1;
+    public readonly CLOSED = 2;
+    public readyState = 0;
     public onmessage?: (event: MessageEvent<string>) => void;
     public onerror?: (event: { message?: string; code?: number }) => void;
     public closed = false;
@@ -19,6 +26,7 @@ vi.mock('eventsource', () => {
 
     close(): void {
       this.closed = true;
+      this.readyState = 2;
     }
   }
 
@@ -28,6 +36,7 @@ vi.mock('eventsource', () => {
 interface FakeEventSource {
   url: string;
   closed: boolean;
+  readyState: number;
   onmessage?: (event: MessageEvent<string>) => void;
   onerror?: (event: { message?: string; code?: number }) => void;
 }
@@ -43,6 +52,8 @@ const lastStream = async (): Promise<FakeEventSource> => {
 };
 
 describe('SseClient', () => {
+  afterEach(() => vi.useRealTimers());
+
   it('should refuse a duplicate subscription and an unknown unsubscribe', () => {
     const client = new SseClient('http://localhost:9999/events');
     const handler = () => undefined;
@@ -191,8 +202,7 @@ describe('SseClient', () => {
   });
 
   it('keeps subscriptions across a manual reconnect, since they live on the client rather than the stream', async () => {
-    // SseClient does not retry the connection itself (see `start`'s onerror
-    // doc); a caller reconnects by calling `start()` again.
+    // Calling `start()` again replaces the stream; subscriptions are kept.
     const client = new SseClient('http://localhost:9999/events');
     const received: string[] = [];
 
@@ -215,6 +225,7 @@ describe('SseClient', () => {
     client.start();
     const secondStream = await lastStream();
     expect(secondStream).to.not.equal(firstStream);
+    expect(firstStream.closed).to.be.true;
 
     secondStream.onmessage?.(message('2'));
     expect(received).to.deep.equal(['1', '2']);
@@ -358,5 +369,162 @@ describe('SseClient', () => {
         new SseClient('http://localhost:9999/events').stop()
       ).to.not.throw();
     });
+  });
+
+  describe('reconnect', () => {
+    const URL = 'http://localhost:9999/events';
+    const msg = (id: string) =>
+      ({
+        data: JSON.stringify({ Step: {} }),
+        lastEventId: id,
+        type: 'message'
+      }) as MessageEvent<string>;
+    const quiet = () =>
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    it('reconnects after the fixed delay on a retryable error', async () => {
+      vi.useFakeTimers();
+      const logged = quiet();
+      const errors: SseError[] = [];
+      const client = new SseClient(URL);
+      client.start(undefined, e => errors.push(e));
+      const first = await lastStream();
+
+      first.onerror?.({});
+      expect(first.closed).to.be.true;
+      expect(errors).to.have.lengthOf(1);
+
+      vi.advanceTimersByTime(2999);
+      expect(await lastStream()).to.equal(first);
+      vi.advanceTimersByTime(1);
+      expect(await lastStream()).to.not.equal(first);
+      logged.mockRestore();
+    });
+
+    it('resumes from the highest seen id plus one', async () => {
+      vi.useFakeTimers();
+      const client = new SseClient(URL);
+      client.subscribe(EventName.StepEventType, () => undefined);
+      client.start(10, () => undefined);
+      const first = await lastStream();
+
+      first.onmessage?.(msg('11'));
+      first.onmessage?.(msg('12'));
+      first.onerror?.({});
+      vi.advanceTimersByTime(3000);
+
+      expect((await lastStream()).url).to.equal(`${URL}?start_from=13`);
+    });
+
+    it('reuses the eventId passed to start when no event arrived', async () => {
+      vi.useFakeTimers();
+      const client = new SseClient(URL);
+      client.start(10, () => undefined);
+      (await lastStream()).onerror?.({});
+      vi.advanceTimersByTime(3000);
+
+      expect((await lastStream()).url).to.equal(`${URL}?start_from=10`);
+    });
+
+    it('keeps the unchanged URL shape when there is no id at all', async () => {
+      vi.useFakeTimers();
+      const client = new SseClient(URL);
+      client.start(undefined, () => undefined);
+      (await lastStream()).onerror?.({});
+      vi.advanceTimersByTime(3000);
+
+      expect((await lastStream()).url).to.equal(`${URL}?`);
+    });
+
+    it('ignores a non-numeric last event id', async () => {
+      vi.useFakeTimers();
+      const client = new SseClient(URL);
+      client.subscribe(EventName.StepEventType, () => undefined);
+      client.start(10, () => undefined);
+      const first = await lastStream();
+
+      first.onmessage?.(msg('abc'));
+      first.onerror?.({});
+      vi.advanceTimersByTime(3000);
+
+      expect((await lastStream()).url).to.equal(`${URL}?start_from=10`);
+    });
+
+    it('does not retry a terminal error', async () => {
+      vi.useFakeTimers();
+      const errors: SseError[] = [];
+      const client = new SseClient(URL);
+      client.start(undefined, e => errors.push(e));
+      const first = await lastStream();
+
+      first.readyState = 2;
+      first.onerror?.({ code: 401 });
+      vi.advanceTimersByTime(10000);
+
+      expect(await lastStream()).to.equal(first);
+      expect(errors).to.have.lengthOf(1);
+      expect(errors[0].code).to.equal(401);
+    });
+
+    it('cancels a pending reconnect on stop', async () => {
+      vi.useFakeTimers();
+      const client = new SseClient(URL);
+      client.start(undefined, () => undefined);
+      const first = await lastStream();
+
+      first.onerror?.({});
+      client.stop();
+      vi.advanceTimersByTime(3000);
+
+      expect(await lastStream()).to.equal(first);
+    });
+
+    it('lets a start() from onError win over the pending reconnect', async () => {
+      vi.useFakeTimers();
+      const client = new SseClient(URL);
+      const onError = vi.fn(() => client.start(5, onError));
+      client.start(undefined, onError);
+      const first = await lastStream();
+
+      first.onerror?.({});
+      const second = await lastStream();
+      expect(second.url).to.equal(`${URL}?start_from=5`);
+
+      vi.advanceTimersByTime(3000);
+      expect(await lastStream()).to.equal(second);
+    });
+
+    it('ignores a retryable error from a replaced stream', async () => {
+      vi.useFakeTimers();
+      const client = new SseClient(URL);
+      client.start(undefined, () => undefined);
+      const first = await lastStream();
+      client.start(undefined, () => undefined);
+      const second = await lastStream();
+
+      first.onerror?.({});
+      vi.advanceTimersByTime(3000);
+
+      expect(await lastStream()).to.equal(second);
+      expect(second.closed).to.be.false;
+    });
+
+    it('strips a fragment from the endpoint', async () => {
+      new SseClient('http://h/events#x').start(7);
+      expect((await lastStream()).url).to.equal('http://h/events?start_from=7');
+    });
+
+    it.each([-1, 1.5, NaN])(
+      'rejects eventId %s without opening a stream',
+      async bad => {
+        const client = new SseClient(URL);
+        client.start();
+        const before = await lastStream();
+
+        expect(() => client.start(bad)).to.throw(/eventId/);
+        expect(await lastStream()).to.equal(before);
+        expect(before.closed).to.be.false;
+      }
+    );
   });
 });
