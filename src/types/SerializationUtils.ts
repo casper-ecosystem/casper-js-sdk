@@ -255,8 +255,8 @@ export const deserializeDisabledVersions = (
   // V1 Compatible
   return (disabledVersions as IDisabledVersion[]).map(
     ({ protocol_version_major, contract_version }) => [
-      contract_version,
-      protocol_version_major
+      protocol_version_major,
+      contract_version
     ]
   );
 };
