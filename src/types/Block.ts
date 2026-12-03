@@ -427,7 +427,7 @@ export class BlockTransaction {
    * console.log(transactions); // Outputs an array of BlockTransaction instances.
    */
   public static fromJSON(data: any): BlockTransaction[] {
-    return readLanes(data ?? {});
+    return readLanes(data);
   }
 
   public toJSON(): string {
@@ -442,21 +442,26 @@ export class BlockTransaction {
   }
 }
 
-function readLanes(source: Record<string, unknown>): BlockTransaction[] {
+function readLanes(source: unknown): BlockTransaction[] {
+  if (source === null || typeof source !== 'object' || Array.isArray(source)) {
+    throw new Error('Invalid transactions: expected an object of lanes');
+  }
   const serializer = new TypedJSON(TransactionHash);
-  const lanes = Object.keys(source).map(key => {
-    if (!/^(0|[1-9]\d{0,2})$/.test(key) || Number(key) > 255) {
+  const lanes = Object.entries(source).map(([key, hashes]) => {
+    if (
+      !/^(0|[1-9]\d{0,2})$/.test(key) ||
+      Number(key) > 255 ||
+      !Array.isArray(hashes)
+    ) {
       throw new Error(`Invalid transaction lane: ${key}`);
     }
-    return Number(key);
+    return { lane: Number(key), hashes: hashes as unknown[] };
   });
-  lanes.sort((x, y) => x - y);
+  lanes.sort((x, y) => x.lane - y.lane);
 
-  return lanes.flatMap(lane =>
+  return lanes.flatMap(({ lane, hashes }) =>
     getBlockTransactionsFromTransactionHashes(
-      ((source[lane.toString()] as unknown[]) ?? []).map(
-        json => serializer.parse(json) as TransactionHash
-      ),
+      hashes.map(json => serializer.parse(json) as TransactionHash),
       lane as TransactionCategory
     )
   );

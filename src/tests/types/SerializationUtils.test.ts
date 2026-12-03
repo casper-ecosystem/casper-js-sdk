@@ -46,4 +46,10 @@ describe('deserializeRewards', () => {
       ])
     ).to.throw('Duplicate key exists.');
   });
+
+  it('rejects the same key written in a different hex case', () => {
+    expect(() =>
+      deserializeRewards({ [v1]: ['1'], [v1.toUpperCase()]: ['2'] })
+    ).to.throw('Duplicate key exists.');
+  });
 });

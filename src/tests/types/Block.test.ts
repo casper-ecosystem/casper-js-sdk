@@ -237,5 +237,29 @@ describe('Block', () => {
     it('returns nothing for empty lanes', () => {
       expect(BlockTransaction.fromJSON({ '0': [], '1': [] })).to.deep.equal([]);
     });
+
+    it('rejects a lane whose value is not an array', () => {
+      expect(() => BlockTransaction.fromJSON({ '6': {} })).to.throw(
+        'Invalid transaction lane'
+      );
+      expect(() => BlockTransaction.fromJSON({ '6': null })).to.throw(
+        'Invalid transaction lane'
+      );
+    });
+
+    it('rejects missing transactions instead of reading no transactions', () => {
+      expect(() => BlockTransaction.fromJSON(undefined)).to.throw(
+        'Invalid transactions'
+      );
+      expect(() => BlockTransaction.fromJSON(null)).to.throw(
+        'Invalid transactions'
+      );
+      expect(() => BlockTransaction.fromJSON([])).to.throw(
+        'Invalid transactions'
+      );
+      expect(() => parseBlockTransactions('null')).to.throw(
+        'Invalid transactions'
+      );
+    });
   });
 });

@@ -107,6 +107,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A `Map` decoded with a repeated key holds one entry with its last value and re-encodes to the original bytes
 - `CLValueMap` lookups by string return the first of keys that print alike
 - Block transactions under a lane key that is not a decimal `0`–`255` throw `Invalid transaction lane`
+- Missing or non-object block transactions throw instead of reading as none, and a lane that is not an array throws `Invalid transaction lane`
+- Era-end rewards keyed by the same public key in a different hex case throw `Duplicate key exists.`
 - `JSON.stringify()` of a `Package` writes `userGroups` and `disabledVersionKeys` in place of `groups` and `disabledVersions`
 
 ### Deprecated

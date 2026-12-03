@@ -211,6 +211,7 @@ export const deserializeRewards = (json: unknown): Map<any, any> => {
   }
 
   const parsed = new Map<string, CLValueUInt512[]>();
+  const seen = new Set<string>();
   for (const entry of entries) {
     if (
       !Array.isArray(entry) ||
@@ -221,9 +222,11 @@ export const deserializeRewards = (json: unknown): Map<any, any> => {
     ) {
       throw new Error('Invalid rewards entry');
     }
-    if (parsed.has(entry[0])) {
+    const canonical = entry[0].toLowerCase();
+    if (seen.has(canonical)) {
       throw Error(`Duplicate key exists.`);
     }
+    seen.add(canonical);
     parsed.set(
       entry[0],
       entry[1].map((item: string | number) => CLValueUInt512.fromJSON(item))
