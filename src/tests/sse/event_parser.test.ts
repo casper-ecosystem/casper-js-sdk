@@ -502,6 +502,13 @@ describe('deploy validation', () => {
       TransactionAccepted: { Deploy: deploy }
     });
 
+  // The shape the TransactionWrapper path rejects, so only the
+  // DeployAcceptedEvent fallback can parse it.
+  const transactionAcceptedFallback = (deploy: unknown) =>
+    raw(EventName.TransactionAcceptedEventType, {
+      TransactionAccepted: { DeployAccepted: deploy }
+    });
+
   it('DeployAccepted: a valid deploy yields the event', () => {
     const event = deployAccepted(validDeploy()).parseAsDeployAcceptedEvent();
 
@@ -521,7 +528,7 @@ describe('deploy validation', () => {
   it('TransactionAccepted: a deploy with two session variants throws through the fallback', () => {
     expect(
       thrownBy(() =>
-        transactionAccepted(
+        transactionAcceptedFallback(
           twoVariantDeploy()
         ).parseAsTransactionAcceptedEvent()
       ).message
@@ -539,9 +546,22 @@ describe('deploy validation', () => {
   it('TransactionAccepted: a tampered amount throws through the fallback', () => {
     expect(
       thrownBy(() =>
-        transactionAccepted(tamperedDeploy()).parseAsTransactionAcceptedEvent()
+        transactionAcceptedFallback(
+          tamperedDeploy()
+        ).parseAsTransactionAcceptedEvent()
       ).message
     ).to.include('Error deserializing TransactionAcceptedEvent');
+  });
+
+  it('TransactionAccepted: a valid deploy yields a transaction through the fallback', () => {
+    const event =
+      transactionAcceptedFallback(
+        validDeploy()
+      ).parseAsTransactionAcceptedEvent();
+
+    expect(
+      event.transactionAcceptedPayload.transaction.hash.deploy?.toHex()
+    ).to.equal(infoGetDeployJson.deploy.hash);
   });
 
   it('TransactionAccepted: a valid deploy yields a transaction with the deploy hash', () => {

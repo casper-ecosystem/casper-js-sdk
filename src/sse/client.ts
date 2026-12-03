@@ -6,6 +6,15 @@ import { EventParser } from './event_parser';
 
 const RECONNECT_DELAY_MS = 3000;
 
+const describeThrown = (value: unknown): string => {
+  try {
+    const message = (value as { message?: unknown } | null)?.message;
+    return typeof message === 'string' ? message : String(value);
+  } catch {
+    return 'unprintable value';
+  }
+};
+
 /**
  * Type definition for an event handler function.
  *
@@ -14,12 +23,13 @@ const RECONNECT_DELAY_MS = 3000;
 export type EventHandlerFn = (result: RawEvent) => void;
 
 /**
- * Error raised when the event stream itself fails.
+ * Error reported through `SseClient.start`'s `onError`: either the event stream
+ * failed, or an event handler threw (then `cause` holds the thrown value).
  */
 export class SseError extends Error {
   /**
    * HTTP status code, when the failure came from an HTTP response (e.g. 401 or
-   * 403). Undefined for transport-level failures.
+   * 403). Undefined for transport-level failures and handler errors.
    */
   public readonly code?: number;
 
@@ -130,9 +140,14 @@ export class SseClient {
    *
    * @param event - The message event containing the event data.
    */
-  private runEventsLoop(event: MessageEvent<string>): void {
-    this.subscribedTo.forEach(sub => {
-      if (!this.parser.shouldHandleEvent(event.data, sub.eventName)) return;
+  private runEventsLoop(
+    event: MessageEvent<string>,
+    source: EventSource
+  ): void {
+    for (const sub of this.subscribedTo) {
+      // A handler may have stopped or restarted the client mid-dispatch.
+      if (!this.isCurrent(source)) return;
+      if (!this.parser.shouldHandleEvent(event.data, sub.eventName)) continue;
       try {
         sub.eventHandlerFn(
           this.parser.parseEvent(event.data, event.type, event.lastEventId)
@@ -140,16 +155,29 @@ export class SseClient {
       } catch (error) {
         this.report(
           new SseError(
-            `Event handler for ${sub.eventName} threw: ${
-              (error as Error)?.message ?? error
-            }`,
+            `Event handler for ${sub.eventName} threw: ${describeThrown(
+              error
+            )}`,
             undefined,
             { cause: error }
           )
         );
       }
-    });
-    this.recordEventId(event.lastEventId);
+    }
+    if (this.isCurrent(source)) this.recordEventId(event.lastEventId);
+  }
+
+  private isCurrent(source: EventSource): boolean {
+    return (
+      source === this.eventSource && source.readyState !== EventSource.CLOSED
+    );
+  }
+
+  // `eventsource` arms its own reconnect timer right after `onerror` returns and
+  // only `close()` clears it, so close again once that timer exists.
+  private closeStream(source: EventSource): void {
+    source.close();
+    queueMicrotask(() => source.close());
   }
 
   private recordEventId(lastEventId: string): void {
@@ -177,7 +205,11 @@ export class SseClient {
         }: ${error.message}`
       );
     } catch (callbackError) {
-      console.error('[SseClient] error callback threw:', callbackError);
+      console.error(
+        '[SseClient] error callback threw while reporting:',
+        error,
+        callbackError
+      );
     }
   }
 
@@ -220,16 +252,15 @@ export class SseClient {
     const source = new EventSource(requestUrl);
     this.eventSource = source;
 
-    source.onmessage = e => this.runEventsLoop(e);
+    source.onmessage = e => {
+      if (this.isCurrent(source)) this.runEventsLoop(e, source);
+    };
     // Close and schedule before reporting, so an `onError` that calls
     // `start()` or `stop()` cancels the timer just set.
     source.onerror = (event: ErrorEvent) => {
       const error = new SseError(event.message, event.code);
-      if (
-        source === this.eventSource &&
-        source.readyState !== EventSource.CLOSED
-      ) {
-        source.close();
+      if (this.isCurrent(source)) {
+        this.closeStream(source);
         clearTimeout(this.reconnectTimer);
         this.reconnectTimer = setTimeout(
           () => this.connect(),
@@ -249,7 +280,7 @@ export class SseClient {
       this.reconnectTimer = undefined;
     }
     if (this.eventSource) {
-      this.eventSource.close();
+      this.closeStream(this.eventSource);
     }
   }
 }

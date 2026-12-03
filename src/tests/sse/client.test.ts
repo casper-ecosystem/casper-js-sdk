@@ -509,6 +509,124 @@ describe('SseClient', () => {
       expect(second.closed).to.be.false;
     });
 
+    it('ignores an empty last event id', async () => {
+      vi.useFakeTimers();
+      const client = new SseClient(URL);
+      client.subscribe(EventName.StepEventType, () => undefined);
+      client.start(10, () => undefined);
+      const first = await lastStream();
+
+      first.onmessage?.(msg(''));
+      first.onerror?.({});
+      vi.advanceTimersByTime(3000);
+
+      expect((await lastStream()).url).to.equal(`${URL}?start_from=10`);
+    });
+
+    it('does not deliver or record events a stream emits after a handler restarted the client', async () => {
+      vi.useFakeTimers();
+      const client = new SseClient(URL);
+      const seen: string[] = [];
+      client.subscribe(EventName.StepEventType, e => {
+        seen.push(e.lastEventId);
+        if (seen.length === 1) client.start(5, () => undefined);
+      });
+      client.start(undefined, () => undefined);
+      const first = await lastStream();
+
+      first.onmessage?.(msg('100'));
+      first.onmessage?.(msg('101'));
+      const second = await lastStream();
+      second.onerror?.({});
+      vi.advanceTimersByTime(3000);
+
+      expect(seen).to.have.lengthOf(1);
+      expect((await lastStream()).url).to.equal(`${URL}?start_from=5`);
+    });
+
+    it('resumes from the restart point when onError restarts on a handler error', async () => {
+      vi.useFakeTimers();
+      const client = new SseClient(URL);
+      let fail = true;
+      client.subscribe(EventName.StepEventType, () => {
+        if (fail) {
+          fail = false;
+          throw new Error('boom');
+        }
+      });
+      const onError = vi.fn(() => client.start(5, () => undefined));
+      client.start(undefined, onError);
+      (await lastStream()).onmessage?.(msg('100'));
+
+      const second = await lastStream();
+      second.onmessage?.(msg('6'));
+      second.onerror?.({});
+      vi.advanceTimersByTime(3000);
+
+      expect((await lastStream()).url).to.equal(`${URL}?start_from=7`);
+    });
+
+    it('stops delivering the rest of a chunk once a handler calls stop', async () => {
+      const client = new SseClient(URL);
+      const seen: string[] = [];
+      client.subscribe(EventName.StepEventType, e => {
+        seen.push(e.lastEventId);
+        client.stop();
+      });
+      client.start();
+      const stream = await lastStream();
+
+      stream.onmessage?.(msg('1'));
+      stream.onmessage?.(msg('2'));
+
+      expect(seen).to.deep.equal(['1']);
+    });
+
+    it.each([
+      ['a Symbol', Symbol('x'), 'Symbol(x)'],
+      ['a null-prototype object', Object.create(null), 'unprintable']
+    ])(
+      'reports a handler that throws %s and keeps resuming correctly',
+      async (_label, thrown, expected) => {
+        vi.useFakeTimers();
+        const client = new SseClient(URL);
+        const errors: SseError[] = [];
+        client.subscribe(EventName.StepEventType, () => {
+          throw thrown;
+        });
+        client.start(3, e => errors.push(e));
+        const first = await lastStream();
+
+        expect(() => first.onmessage?.(msg('7'))).to.not.throw();
+        expect(errors).to.have.lengthOf(1);
+        expect(errors[0].message).to.include(expected);
+        expect(errors[0].cause).to.equal(thrown);
+
+        first.onerror?.({});
+        vi.advanceTimersByTime(3000);
+        expect((await lastStream()).url).to.equal(`${URL}?start_from=8`);
+      }
+    );
+
+    it('logs the original error when the error callback throws', async () => {
+      const logged = quiet();
+      const client = new SseClient(URL);
+      client.start(undefined, () => {
+        throw new Error('callback failed');
+      });
+      const stream = await lastStream();
+      stream.readyState = 2;
+      stream.onerror?.({ message: 'stream broke', code: 502 });
+
+      expect(logged).toHaveBeenCalledTimes(1);
+      const reported = logged.mock.calls[0].find(arg =>
+        SseError.isSseError(arg)
+      );
+      expect(reported?.message).to.equal('stream broke');
+      expect(reported?.code).to.equal(502);
+      logged.mockRestore();
+    });
+
     it('strips a fragment from the endpoint', async () => {
       new SseClient('http://h/events#x').start(7);
       expect((await lastStream()).url).to.equal('http://h/events?start_from=7');
