@@ -142,6 +142,11 @@ describe('DelegationKind purse JSON round trip', () => {
       Purse: `uref-${A}-007`
     });
     expect(Conversions.encodeBase16(kind!.purse!.data)).to.equal(A);
+    expect(
+      Conversions.encodeBase16(
+        DelegationKind.fromJSON({ Purse: `uref-${A}-007` }).purse!.data
+      )
+    ).to.equal(A);
   });
 
   it('keeps toHex unchanged', () => {
@@ -165,6 +170,17 @@ describe('DelegationKind purse JSON round trip', () => {
       { delegation_rate: 5, validator_public_key: PK }
     ]
   ] as const) {
+    it(`${name} reads the uref purse form earlier versions wrote`, () => {
+      const parsed: any = new TypedJSON(Cls as any, {
+        errorHandler: e => {
+          throw e;
+        }
+      }).parse({ ...base, delegator_kind: { Purse: `uref-${A}-007` } });
+      expect(
+        Conversions.encodeBase16(parsed.delegatorKind.purse.data)
+      ).to.equal(A);
+    });
+
     it(`${name} round trip keeps purse bytes`, () => {
       const json = { ...base, delegator_kind: { Purse: A } };
       const t = new TypedJSON(Cls as any);

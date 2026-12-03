@@ -21,6 +21,12 @@ const purseFromHex = (hex: string): URef => {
   return URef.fromBytes(bytesWithAccess).result;
 };
 
+// Earlier versions wrote the purse as `uref-<hex>-<access>`.
+const readPurse = (json: unknown): URef =>
+  typeof json === 'string' && json.startsWith(PrefixNameURef)
+    ? URef.fromJSON(json)
+    : purseFromHex(json as string);
+
 /**
  * Represents the details of an era where an unbonding request was initiated.
  */
@@ -181,10 +187,7 @@ export class DelegationKind {
     constructor: URef,
     deserializer: json => {
       if (json === undefined || json === null) return undefined;
-      // Earlier versions wrote the purse here as `uref-<hex>-<access>`.
-      return typeof json === 'string' && json.startsWith(PrefixNameURef)
-        ? URef.fromJSON(json)
-        : purseFromHex(json);
+      return readPurse(json);
     },
     serializer: (value?: URef) =>
       value ? Conversions.encodeBase16(value.data) : undefined
@@ -242,7 +245,7 @@ export class DelegationKind {
     if (json.PublicKey !== undefined && json.PublicKey !== null) {
       delegatorKind.publicKey = PublicKey.fromJSON(json.PublicKey);
     } else if (json.Purse !== undefined && json.Purse !== null) {
-      delegatorKind.purse = purseFromHex(json.Purse);
+      delegatorKind.purse = readPurse(json.Purse);
     } else {
       throw new Error('unexpected DelegatorKind format');
     }
