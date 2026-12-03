@@ -144,7 +144,7 @@ async function main() {
   return 1;
 }
 
-module.exports = { parseVersion };
+module.exports = { parseVersion, main };
 
 if (require.main === module) {
   main().then(
