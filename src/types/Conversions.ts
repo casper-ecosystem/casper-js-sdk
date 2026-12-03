@@ -93,8 +93,10 @@ export class Conversions {
   /**
    * Converts a CSPR amount to its mote equivalent.
    *
-   * @param cspr - A `string` amount of CSPR to convert to motes.
+   * @param cspr - A non-negative decimal `string` or `number` amount of CSPR.
    * @returns A `BigNumber` containing the equivalent amount in motes.
+   * @throws Error if the input is not a plain non-negative decimal, or has a
+   * non-zero digit beyond the 9th decimal place.
    *
    * @remarks
    * 1 CSPR = 10^9 motes
@@ -105,39 +107,38 @@ export class Conversions {
    * console.log(motes.toString()); // Outputs: "1000000000"
    */
   static csprToMotes(cspr: string | number): BigNumber {
-    if (typeof cspr === 'string' && !/^\d+(\.\d+)?$/.test(cspr)) {
+    const text = typeof cspr === 'number' ? String(cspr) : cspr;
+
+    if (typeof text !== 'string' || !/^\d+(\.\d+)?$/.test(text)) {
       throw new Error(
         'Invalid input: cspr must be a string representing a valid positive number.'
       );
     }
 
-    // eslint-disable-next-line prefer-const
-    let [integerPart, decimalPart = ''] = cspr.toString().split('.');
-    let result = BigNumber.from(integerPart).mul(10 ** 9);
+    const [integerPart, fraction = ''] = text.split('.');
 
-    if (decimalPart.length > 0) {
-      decimalPart = (decimalPart + '000000000').slice(0, 9);
-
-      result = result.add(decimalPart);
+    if (/[1-9]/.test(fraction.slice(9))) {
+      throw new Error('Invalid input: cspr has more than 9 decimal places.');
     }
 
-    return result;
+    return BigNumber.from(integerPart)
+      .mul(10 ** 9)
+      .add((fraction + '000000000').slice(0, 9));
   }
 
   /**
    * Converts an amount in motes to its CSPR equivalent.
    *
    * @param motes - A `BigNumberish` amount of motes to convert to CSPR.
-   * @returns A `BigNumber` containing the equivalent amount in CSPR.
+   * @returns The exact decimal CSPR amount as a string, without trailing zeros.
+   * @throws Error if `motes` is negative.
    *
    * @remarks
-   * This function will round to the nearest whole integer.
    * 1 mote = 10^-9 CSPR
    *
    * @example
-   * const motes = BigNumber.from('1000000000');
-   * const cspr = Conversions.motesToCSPR(motes);
-   * console.log(cspr.toString()); // Outputs: "1"
+   * const cspr = Conversions.motesToCSPR('1000000000');
+   * console.log(cspr); // Outputs: "1"
    */
   static motesToCSPR(motes: BigNumberish): string {
     const motesBigNumber = BigNumber.from(motes);
@@ -146,11 +147,16 @@ export class Conversions {
       throw new Error('Motes cannot be negative number');
     }
 
-    const resultStr = motesBigNumber.toBigInt().toString();
+    const resultStr = BigInt(motesBigNumber.toHexString()).toString();
 
     const integerPart = resultStr.slice(0, -9) || '0';
     const decimalPart = resultStr.slice(-9).padStart(9, '0');
 
-    return `${integerPart}.${decimalPart}`.replace(/\.?0+$/, '');
+    let end = decimalPart.length;
+    while (end > 0 && decimalPart[end - 1] === '0') end--;
+
+    return end === 0
+      ? integerPart
+      : `${integerPart}.${decimalPart.slice(0, end)}`;
   }
 }

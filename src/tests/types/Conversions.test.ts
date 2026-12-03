@@ -12,7 +12,6 @@ describe('Conversions', () => {
     const bal4 = Conversions.csprToMotes('0').toString();
     const bal5 = Conversions.csprToMotes('0.111').toString();
     const bal6 = Conversions.csprToMotes('0.000000001').toString();
-    const bal7 = Conversions.csprToMotes('0.000000000001').toString();
 
     expect(bal1).to.deep.equal('1000000000');
     expect(bal2).to.deep.equal('123400047000000000000');
@@ -22,7 +21,6 @@ describe('Conversions', () => {
     expect(bal4).to.deep.equal('0');
     expect(bal5).to.deep.equal('111000000');
     expect(bal6).to.deep.equal('1');
-    expect(bal7).to.deep.equal('0');
     expect(() => Conversions.csprToMotes('-100')).to.throw(
       'Invalid input: cspr must be a string representing a valid positive number.'
     );
@@ -56,6 +54,56 @@ describe('Conversions', () => {
     expect(() => Conversions.motesToCSPR('-100')).to.throw(
       'Motes cannot be negative number'
     );
+  });
+});
+
+describe('Conversions CSPR/motes edge cases', () => {
+  const invalid =
+    'Invalid input: cspr must be a string representing a valid positive number.';
+
+  it('converts exactly 1 CSPR and trims fraction zeros', () => {
+    expect(Conversions.motesToCSPR('1000000000')).toBe('1');
+    expect(Conversions.motesToCSPR('1500000000')).toBe('1.5');
+  });
+
+  it('trims a long run of zeros in linear time', () => {
+    const start = Date.now();
+    const result = Conversions.motesToCSPR('1' + '0'.repeat(40_000));
+    expect(Date.now() - start).toBeLessThan(1000);
+    expect(result).toBe('1' + '0'.repeat(39_991));
+  });
+
+  it('rejects precision below one mote', () => {
+    expect(() => Conversions.csprToMotes('0.000000000001')).toThrow(
+      'more than 9 decimal places'
+    );
+  });
+
+  it('accepts trailing zeros past 9 decimals', () => {
+    expect(Conversions.csprToMotes('1.0000000010').toString()).toBe(
+      '1000000001'
+    );
+  });
+
+  it('rejects number input with an exponent', () => {
+    expect(() => Conversions.csprToMotes(1e-7)).toThrow(invalid);
+    expect(() => Conversions.csprToMotes(1e21)).toThrow(invalid);
+  });
+
+  it('rejects non-finite and negative numbers', () => {
+    expect(() => Conversions.csprToMotes(NaN)).toThrow(invalid);
+    expect(() => Conversions.csprToMotes(Infinity)).toThrow(invalid);
+    expect(() => Conversions.csprToMotes(-1)).toThrow(invalid);
+  });
+
+  it('rejects float noise', () => {
+    expect(() => Conversions.csprToMotes(0.1 + 0.2)).toThrow(
+      'more than 9 decimal places'
+    );
+  });
+
+  it('converts a plain number', () => {
+    expect(Conversions.csprToMotes(2.5).toString()).toBe('2500000000');
   });
 });
 
