@@ -83,7 +83,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `BlockGlobalAddr.toPrefixedString()` printed a form `Key.newKey()` could not read back
 - `Key.toPrefixedString()` omitted the `transfer-` and `entry-point-` prefixes
 - `Key.bytes()`, `BlockGlobalAddr` and `ByteCode` accepted a missing or conflicting variant
-- `DelegationKind.fromJSON()` accepted a purse that is not 32 bytes
+- `DelegationKind.fromJSON()` accepted a purse that is not 32 bytes of hex
 - `Hold.blockTime` read from JSON was not a `Date`, and `BalanceHoldAddr` accepted block times beyond the `Date` range
 - `EraEndV2.rewards` was empty for the node's JSON object form
 - `TransformKind` predicates matched substrings at any depth, misclassifying `AddressableEntity`, `ContractPackage`, `MessageTopic` and `WriteContractWasm` writes
@@ -106,6 +106,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A `List` or `Map` whose element type encodes in zero bytes and holds no `Any` accepts only count 0
 - A `Map` decoded with a repeated key holds one entry with its last value and re-encodes to the original bytes
 - `CLValueMap` lookups by string return the first of keys that print alike
+- Block transactions under a lane key that is not a decimal `0`–`255` throw `Invalid transaction lane`
+- `JSON.stringify()` of a `Package` writes `userGroups` and `disabledVersionKeys` in place of `groups` and `disabledVersions`
 
 ### Deprecated
 
