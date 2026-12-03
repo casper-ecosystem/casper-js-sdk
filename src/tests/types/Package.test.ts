@@ -60,6 +60,23 @@ describe('Package', () => {
     expect(new TypedJSON(Package).toPlainJson(parse(json))).to.deep.equal(json);
   });
 
+  it('reads a missing or null groups member as no groups', () => {
+    const strict = new TypedJSON(Package, {
+      errorHandler: e => {
+        throw e;
+      }
+    });
+    const withoutGroups: Record<string, unknown> = nodePackage();
+    delete withoutGroups.groups;
+    for (const json of [withoutGroups, { ...nodePackage(), groups: null }]) {
+      expect(strict.parse(json)!.userGroups).to.deep.equal([]);
+    }
+
+    const pkg = parse(nodePackage());
+    pkg.userGroups = undefined;
+    expect(strict.parse(strict.toPlainJson(pkg))!.groups).to.deep.equal([]);
+  });
+
   it('handles empty groups and disabled versions', () => {
     const pkg = parse({
       ...nodePackage(),

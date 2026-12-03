@@ -115,6 +115,8 @@ const sameVersion = (a: EntityVersionKey, b: EntityVersionKey) =>
   a.protocolVersionMajor === b.protocolVersionMajor;
 
 const readGroups = (json: unknown): NamedUserGroup[] => {
+  // typedjson calls a custom deserializer for an absent member too.
+  if (json === undefined || json === null) return [];
   if (!Array.isArray(json)) {
     throw new Error('Invalid Package groups: expected an array');
   }
