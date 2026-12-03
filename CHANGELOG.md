@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `exactId` on `Transfer`, `TransferV1`, `TransferV2` and `WriteTransfer`: the transfer id as an exact decimal string
 - `strictResponseId` option on `RpcClient` and `SpeculativeClient` rejects a response with a mismatched `id`
 - `HttpHandler.setRedirectPolicy('platform')` lets the platform follow redirects and forward custom headers
+- `BlockGlobalAddr` supports the `ProtocolVersion` and `AddressableEntity` keys, and `ByteCode` supports V2 Wasm
 
 ### Fixed
 
@@ -72,6 +73,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `CLTypeOption.toString()` and `CLTypeResult.toString()` omitted nested inner types
 - `BidAddr.fromBytes()` returned the purse bytes as the remainder for purse kinds
 - `CLValueMap.bytes()` wrote a wrong entry count for a map ending in an `Any` value
+- `URef`, `Key::URef` and `Key::Message` did not decode correctly when followed by more data, as in `List<URef>` or `Map<String, URef>`
+- `Key::ByteCode`, `Key::BlockGlobal` and `Key::EntryPoint` now decode exactly their own bytes; `Key::BlockGlobal` encodes the node's 31 padding bytes
+- `MessageAddr` encodes its index as the node does: an `Option<u32>` in bytes and hex in strings, with index 0 kept
+- Key strings with invalid or extra hex, unanchored prefixes or a missing `)` are rejected
+- `URef.fromString()` accepts only `uref-<64 hex>-<1 to 3 octal digits>`
+- `Era` strings accept only decimal digits within the safe-integer range
+- `BlockGlobalAddr` prints `block-time-…` / `block-message-count-…`, which `Key.newKey()` reads back, and also reads the `block-global-…` form and 62 or 64 padding characters
+- `Key.toPrefixedString()` prints `Key::Transfer` with the `transfer-` prefix and `Key::EntryPoint` with the `entry-point-` prefix
+- `Key.bytes()` throws for a key without its payload
+- `DelegationKind` rejects a purse that is not 32 bytes
+- `BalanceHoldAddr` rejects a block time beyond the `Date` range, and `Hold.blockTime` read from JSON is a `Date`
 
 ### Changed
 

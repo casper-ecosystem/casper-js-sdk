@@ -388,12 +388,14 @@ export class BlockBodyV2 {
 
 // @public
 export class BlockGlobalAddr {
-    constructor(blockTime?: object, messageCount?: object);
+    constructor(blockTime?: object, messageCount?: object, protocolVersion?: object, addressableEntity?: object);
+    addressableEntity?: object;
     blockTime?: object;
     static fromBytes(bytes: Uint8Array): IResultWithBytes<BlockGlobalAddr>;
     static fromJSON(json: string): BlockGlobalAddr;
     static fromString(source: string): BlockGlobalAddr;
     messageCount?: object;
+    protocolVersion?: object;
     toBytes(): Uint8Array;
     toJSON(): string;
     toPrefixedString(): string;
@@ -402,9 +404,13 @@ export class BlockGlobalAddr {
 // @public
 export enum BlockGlobalAddrTag {
     // (undocumented)
+    AddressableEntity = 3,
+    // (undocumented)
     BlockTime = 0,
     // (undocumented)
-    MessageCount = 1
+    MessageCount = 1,
+    // (undocumented)
+    ProtocolVersion = 2
 }
 
 // @public
@@ -569,7 +575,7 @@ export const byteArrayJsonSerializer: (bytes: Uint8Array) => string;
 
 // @public
 export class ByteCode {
-    constructor(V1CasperWasm?: Hash, isEmpty?: boolean);
+    constructor(V1CasperWasm?: Hash, isEmpty?: boolean, V2CasperWasm?: Hash);
     static fromBytes(bytes: Uint8Array): IResultWithBytes<ByteCode>;
     static fromJSON(data: string): ByteCode;
     isEmptyCode(): boolean;
