@@ -223,6 +223,15 @@ describe('Key anchored prefixes and canonical strings', () => {
     expect(() => Key.newKey(source)).to.throw('invalid key format');
   });
 
+  it.each([`Xxx::Hash(${H})`, `Hash(${H})`])(
+    'parseTypeByString() rejects %s without the Key:: head',
+    source => {
+      expect(() => Key.parseTypeByString(source)).to.throw(
+        'invalid key format'
+      );
+    }
+  );
+
   it('rejects a prefix in the middle of the value', () => {
     expect(() =>
       Key.newKey(`Key::Hash(${H.slice(0, 32)}hash-${H.slice(32)})`)

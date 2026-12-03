@@ -842,9 +842,7 @@ export class Key {
         );
         break;
       case KeyTypeID.BlockGlobal:
-        result.blockGlobal = BlockGlobalAddr.fromString(
-          stripPrefix(source, PrefixName.BlockGlobal)
-        );
+        result.blockGlobal = BlockGlobalAddr.fromString(source);
         break;
       case KeyTypeID.BalanceHold:
         result.balanceHold = BalanceHoldAddr.fromString(

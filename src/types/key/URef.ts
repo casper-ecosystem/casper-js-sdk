@@ -143,8 +143,8 @@ export class URef {
   /**
    * Creates a URef from a byte array representation, expecting the hash data and access byte.
    * @param bytes - The byte array containing the URef data and access byte.
-   * @returns A new URef instance wrapped in an `IResultWithBytes` object.
-   * @throws Error if the byte array length does not match the expected URef structure.
+   * @returns The URef, with the bytes after its 33 bytes as the remainder.
+   * @throws Error if fewer than 33 bytes are given.
    */
   static fromBytes(bytes: Uint8Array): IResultWithBytes<URef> {
     if (bytes.length < ByteHashLen + 1) {

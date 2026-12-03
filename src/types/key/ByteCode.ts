@@ -50,8 +50,12 @@ export class ByteCode {
    * @param V1CasperWasm - The hash representing V1 Casper WASM byte code.
    * @param isEmpty - Whether the byte code is empty. Default is `false`.
    * @param V2CasperWasm - The hash representing V2 Casper WASM byte code.
+   * @throws Error if both `V1CasperWasm` and `V2CasperWasm` are given.
    */
   constructor(V1CasperWasm?: Hash, isEmpty = false, V2CasperWasm?: Hash) {
+    if (V1CasperWasm && V2CasperWasm) {
+      throw new Error('ByteCode: give either a V1 or a V2 Wasm hash, not both');
+    }
     this.V1CasperWasm = V1CasperWasm;
     this.isEmpty = isEmpty;
     this.V2CasperWasm = V2CasperWasm;
@@ -90,7 +94,7 @@ export class ByteCode {
    * @returns True if the byte code is empty; otherwise, false.
    */
   isEmptyCode(): boolean {
-    return this.isEmpty;
+    return this.isEmpty && !this.V1CasperWasm && !this.V2CasperWasm;
   }
 
   /**

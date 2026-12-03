@@ -5,6 +5,7 @@ import {
   CLTypeKey,
   CLTypeList,
   CLValueParser,
+  Hash,
   Key,
   KeyTypeID
 } from '../../../types';
@@ -150,5 +151,19 @@ describe('ByteCode V2 strings', () => {
     expect(() => Key.newKey(`byte-code-v2-wasm-${w.slice(2)}zz`)).to.throw(
       Error
     );
+  });
+});
+
+describe('ByteCode variant consistency', () => {
+  const hash = Hash.fromHex(hashHex);
+
+  it('isEmptyCode() is false when a Wasm hash is set', () => {
+    expect(new ByteCode(undefined, true, hash).isEmptyCode()).to.be.false;
+    expect(new ByteCode(hash, true).isEmptyCode()).to.be.false;
+    expect(new ByteCode(undefined, true).isEmptyCode()).to.be.true;
+  });
+
+  it('throws when both V1 and V2 hashes are given', () => {
+    expect(() => new ByteCode(hash, false, hash)).to.throw('ByteCode:');
   });
 });

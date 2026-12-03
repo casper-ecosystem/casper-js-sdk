@@ -113,12 +113,15 @@ describe('BalanceHoldAddr strict strings', () => {
     expect(hold?.blockTime.getTime()).to.equal(1704067200000);
   });
 
-  it('Hold JSON rejects an unparseable block time', () => {
-    const parser = new TypedJSON(Hold, {
-      errorHandler: e => {
-        throw e;
-      }
-    });
-    expect(() => parser.parse({ BlockTime: 'not a date' })).to.throw('Hold:');
+  it('Hold JSON reports an unparseable block time to the error handler', () => {
+    const errors: Error[] = [];
+    const hold = new TypedJSON(Hold, {
+      errorHandler: e => errors.push(e)
+    }).parse({ PurseAddr: Array(32).fill(1), BlockTime: 'not a date' });
+
+    expect(errors.map(e => e.message).join('\n')).to.contain(
+      'Hold: invalid BlockTime'
+    );
+    expect(hold?.blockTime).to.be.undefined;
   });
 });

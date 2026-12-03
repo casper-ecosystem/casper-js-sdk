@@ -61,7 +61,7 @@ export class Hold {
   @jsonMember({
     name: 'BlockTime',
     constructor: Date,
-    serializer: (n: number) => new Date(n).toISOString(),
+    serializer: (d: Date) => d.toISOString(),
     deserializer: (s: string) => {
       const d = new Date(s);
       if (isNaN(d.getTime())) throw new Error(`Hold: invalid BlockTime ${s}`);

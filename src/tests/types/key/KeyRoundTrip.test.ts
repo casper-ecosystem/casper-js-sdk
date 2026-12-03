@@ -91,3 +91,17 @@ describe('Key byte round trip', () => {
     }
   );
 });
+
+describe('Key.toJSON() follows the node byte layout', () => {
+  const E = `entity-contract-${'dd'.repeat(32)}`;
+  const T = 'ab'.repeat(32);
+
+  it.each([
+    ['BlockTime', `block-time-${'0'.repeat(62)}`, `00${zeros(31)}`],
+    ['MessageCount', `block-message-count-${'0'.repeat(62)}`, `01${zeros(31)}`],
+    ['Message topic', `message-topic-${E}-${T}`, `${CONTRACT}${T}00`],
+    ['Message index 15', `message-${E}-${T}-f`, `${CONTRACT}${T}010f000000`]
+  ])('%s', (_, source, json) => {
+    expect(Key.newKey(source).toJSON()).to.equal(json);
+  });
+});

@@ -227,3 +227,32 @@ describe('BlockGlobal ProtocolVersion and AddressableEntity strings', () => {
     ).not.to.be.undefined;
   });
 });
+
+describe('BlockGlobalAddr through Key.newKey()', () => {
+  it.each([
+    [`block-global-time-${emptyHash}`, `block-time-${p62}`],
+    [`block-global-message-count-${emptyHash}`, `block-message-count-${p62}`]
+  ])('reads the legacy form %s', (source, printed) => {
+    expect(Key.newKey(source).toPrefixedString()).to.equal(printed);
+  });
+
+  it.each([`block-block-time-${p62}`, `block-global-block-time-${p62}`])(
+    'rejects the doubled head %s',
+    source => {
+      expect(() => Key.newKey(source)).to.throw(
+        'Invalid BlockGlobalAddr format'
+      );
+    }
+  );
+});
+
+describe('BlockGlobalAddr variant count', () => {
+  it.each([
+    ['no variant', new BlockGlobalAddr()],
+    ['two variants', new BlockGlobalAddr({}, undefined, {})],
+    ['all variants', new BlockGlobalAddr({}, {}, {}, {})]
+  ])('throws from toBytes() and toPrefixedString() with %s', (_, addr) => {
+    expect(() => addr.toBytes()).to.throw('BlockGlobalAddr:');
+    expect(() => addr.toPrefixedString()).to.throw('BlockGlobalAddr:');
+  });
+});

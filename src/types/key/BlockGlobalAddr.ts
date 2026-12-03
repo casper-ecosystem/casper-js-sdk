@@ -107,10 +107,18 @@ export class BlockGlobalAddr {
   }
 
   private tag(): BlockGlobalAddrTag {
-    if (this.messageCount) return BlockGlobalAddrTag.MessageCount;
-    if (this.protocolVersion) return BlockGlobalAddrTag.ProtocolVersion;
-    if (this.addressableEntity) return BlockGlobalAddrTag.AddressableEntity;
-    return BlockGlobalAddrTag.BlockTime;
+    const set = [
+      [BlockGlobalAddrTag.BlockTime, this.blockTime],
+      [BlockGlobalAddrTag.MessageCount, this.messageCount],
+      [BlockGlobalAddrTag.ProtocolVersion, this.protocolVersion],
+      [BlockGlobalAddrTag.AddressableEntity, this.addressableEntity]
+    ].filter(([, value]) => value !== undefined);
+    if (set.length !== 1) {
+      throw new Error(
+        `BlockGlobalAddr: exactly one variant must be set, got ${set.length}`
+      );
+    }
+    return set[0][0] as BlockGlobalAddrTag;
   }
 
   /**
