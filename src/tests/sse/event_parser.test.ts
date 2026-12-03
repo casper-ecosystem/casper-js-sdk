@@ -474,3 +474,82 @@ describe('RawEvent — malformed payloads', () => {
     ).to.throw();
   });
 });
+
+describe('deploy validation', () => {
+  const validDeploy = () => structuredClone(infoGetDeployJson.deploy) as any;
+
+  const twoVariantDeploy = () => {
+    const deploy = validDeploy();
+    deploy.session.Transfer = { args: [] };
+    return deploy;
+  };
+
+  const tamperedDeploy = () => {
+    const deploy = validDeploy();
+    const amount = deploy.session.StoredContractByHash.args.find(
+      ([name]: [string]) => name === 'amount'
+    )[1];
+    amount.bytes = '0101';
+    amount.parsed = '1';
+    return deploy;
+  };
+
+  const deployAccepted = (deploy: unknown) =>
+    raw(EventName.DeployAcceptedEventType, { DeployAccepted: deploy });
+
+  const transactionAccepted = (deploy: unknown) =>
+    raw(EventName.TransactionAcceptedEventType, {
+      TransactionAccepted: { Deploy: deploy }
+    });
+
+  it('DeployAccepted: a valid deploy yields the event', () => {
+    const event = deployAccepted(validDeploy()).parseAsDeployAcceptedEvent();
+
+    expect(event.deployAccepted.hash.toHex()).to.equal(
+      infoGetDeployJson.deploy.hash
+    );
+  });
+
+  it('DeployAccepted: a deploy with two session variants throws', () => {
+    expect(
+      thrownBy(() =>
+        deployAccepted(twoVariantDeploy()).parseAsDeployAcceptedEvent()
+      ).message
+    ).to.include('Error parsing event data');
+  });
+
+  it('TransactionAccepted: a deploy with two session variants throws through the fallback', () => {
+    expect(
+      thrownBy(() =>
+        transactionAccepted(
+          twoVariantDeploy()
+        ).parseAsTransactionAcceptedEvent()
+      ).message
+    ).to.include('Error deserializing TransactionAcceptedEvent');
+  });
+
+  it('DeployAccepted: a tampered amount throws', () => {
+    expect(
+      thrownBy(() =>
+        deployAccepted(tamperedDeploy()).parseAsDeployAcceptedEvent()
+      ).message
+    ).to.include('Error parsing event data');
+  });
+
+  it('TransactionAccepted: a tampered amount throws through the fallback', () => {
+    expect(
+      thrownBy(() =>
+        transactionAccepted(tamperedDeploy()).parseAsTransactionAcceptedEvent()
+      ).message
+    ).to.include('Error deserializing TransactionAcceptedEvent');
+  });
+
+  it('TransactionAccepted: a valid deploy yields a transaction with the deploy hash', () => {
+    const event =
+      transactionAccepted(validDeploy()).parseAsTransactionAcceptedEvent();
+
+    expect(
+      event.transactionAcceptedPayload.transaction.hash.deploy?.toHex()
+    ).to.equal(infoGetDeployJson.deploy.hash);
+  });
+});
