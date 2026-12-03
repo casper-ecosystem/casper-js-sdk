@@ -1,0 +1,81 @@
+/* eslint-disable @typescript-eslint/no-deprecated -- covers the deprecated accessors */
+import { expect } from 'vitest';
+import { TypedJSON } from 'typedjson';
+
+import {
+  EntityVersionAndHash,
+  EntityVersionKey,
+  NamedUserGroup,
+  Package
+} from '../../types';
+
+const H = 'ab'.repeat(32);
+const A1 = `entity-contract-${'11'.repeat(32)}`;
+const A2 = `entity-contract-${'22'.repeat(32)}`;
+const UREF = `uref-${H}-007`;
+
+const nodePackage = () => ({
+  versions: [
+    {
+      entity_version_key: { protocol_version_major: 2, entity_version: 1 },
+      entity_addr: A1
+    },
+    {
+      entity_version_key: { protocol_version_major: 2, entity_version: 2 },
+      entity_addr: A2
+    }
+  ],
+  disabled_versions: [{ protocol_version_major: 2, entity_version: 1 }],
+  groups: [{ group_name: 'admins', group_users: [UREF] }],
+  lock_status: 'Unlocked'
+});
+
+const parse = (json: unknown) => new TypedJSON(Package).parse(json)!;
+
+describe('Package', () => {
+  it('reads groups in the node shape', () => {
+    const pkg = parse(nodePackage());
+    expect(pkg.userGroups[0]).to.be.instanceOf(NamedUserGroup);
+    expect(pkg.userGroups[0].groupName).to.equal('admins');
+    expect(pkg.userGroups[0].groupUsers[0].toPrefixedString()).to.equal(UREF);
+    expect(pkg.groups).to.deep.equal(['admins']);
+  });
+
+  it('reads disabled versions as keys and as the matching versions', () => {
+    const pkg = parse(nodePackage());
+    expect(pkg.disabledVersionKeys).to.have.length(1);
+    expect(pkg.disabledVersionKeys[0]).to.be.instanceOf(EntityVersionKey);
+    expect(pkg.disabledVersionKeys[0].protocolVersionMajor).to.equal(2);
+    expect(pkg.disabledVersionKeys[0].entityVersion).to.equal(1);
+    expect(pkg.disabledVersions).to.have.length(1);
+    expect(pkg.disabledVersions[0]).to.be.instanceOf(EntityVersionAndHash);
+    expect(
+      pkg.disabledVersions[0].addressableEntity.toPrefixedString()
+    ).to.equal(A1);
+  });
+
+  it('round-trips to the node shape', () => {
+    const json = nodePackage();
+    expect(new TypedJSON(Package).toPlainJson(parse(json))).to.deep.equal(json);
+  });
+
+  it('handles empty groups and disabled versions', () => {
+    const pkg = parse({
+      ...nodePackage(),
+      groups: [],
+      disabled_versions: []
+    });
+    expect(pkg.userGroups).to.deep.equal([]);
+    expect(pkg.groups).to.deep.equal([]);
+    expect(pkg.disabledVersions).to.deep.equal([]);
+  });
+
+  it('keeps the deprecated groups setter working', () => {
+    const pkg = parse(nodePackage());
+    pkg.groups = ['a'];
+    expect(pkg.userGroups).to.have.length(1);
+    expect(pkg.userGroups[0]).to.be.instanceOf(NamedUserGroup);
+    expect(pkg.userGroups[0].groupName).to.equal('a');
+    expect(pkg.userGroups[0].groupUsers).to.deep.equal([]);
+  });
+});

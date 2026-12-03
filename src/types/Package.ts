@@ -72,36 +72,6 @@ export class EntityVersionAndHash {
 }
 
 /**
- * Represents a package with its versions and disabled versions, along with its lock status and associated groups.
- */
-@jsonObject
-export class Package {
-  /**
-   * A list of versions associated with this package.
-   */
-  @jsonArrayMember(EntityVersionAndHash, { name: 'versions' })
-  versions: EntityVersionAndHash[];
-
-  /**
-   * A list of disabled versions of this package.
-   */
-  @jsonArrayMember(EntityVersionAndHash, { name: 'disabled_versions' })
-  disabledVersions: EntityVersionAndHash[];
-
-  /**
-   * The lock status of the package (e.g., whether it's locked or unlocked).
-   */
-  @jsonMember({ name: 'lock_status', constructor: String })
-  lockStatus: string;
-
-  /**
-   * The groups associated with the package.
-   */
-  @jsonArrayMember(String, { name: 'groups' })
-  groups: string[];
-}
-
-/**
  * Represents a user group with its associated name and users (identified by their URefs).
  */
 @jsonObject
@@ -134,5 +104,59 @@ export class NamedUserGroup {
   constructor(groupName: string, groupUsers: URef[]) {
     this.groupName = groupName;
     this.groupUsers = groupUsers;
+  }
+}
+
+/**
+ * Represents a package with its versions and disabled versions, along with its lock status and associated groups.
+ */
+@jsonObject
+export class Package {
+  /**
+   * A list of versions associated with this package.
+   */
+  @jsonArrayMember(EntityVersionAndHash, { name: 'versions' })
+  versions: EntityVersionAndHash[];
+
+  /**
+   * The keys of the disabled versions of this package.
+   */
+  @jsonArrayMember(EntityVersionKey, { name: 'disabled_versions' })
+  disabledVersionKeys: EntityVersionKey[] = [];
+
+  /**
+   * The lock status of the package (e.g., whether it's locked or unlocked).
+   */
+  @jsonMember({ name: 'lock_status', constructor: String })
+  lockStatus: string;
+
+  /**
+   * The user groups of the package.
+   */
+  @jsonArrayMember(NamedUserGroup, { name: 'groups' })
+  userGroups: NamedUserGroup[] = [];
+
+  /** @deprecated Use `userGroups`; this returns only the group names. */
+  get groups(): string[] {
+    return this.userGroups.map(g => g.groupName);
+  }
+
+  set groups(names: string[]) {
+    this.userGroups = names.map(n => new NamedUserGroup(n, []));
+  }
+
+  /** @deprecated Use `disabledVersionKeys`. */
+  get disabledVersions(): EntityVersionAndHash[] {
+    return (this.versions ?? []).filter(v =>
+      this.disabledVersionKeys.some(
+        k =>
+          k.entityVersion === v.entityVersionKey.entityVersion &&
+          k.protocolVersionMajor === v.entityVersionKey.protocolVersionMajor
+      )
+    );
+  }
+
+  set disabledVersions(value: EntityVersionAndHash[]) {
+    this.disabledVersionKeys = value.map(v => v.entityVersionKey);
   }
 }

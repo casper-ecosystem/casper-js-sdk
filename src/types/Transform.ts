@@ -30,6 +30,7 @@ import {
 } from './TransformRaw';
 import { Contract } from './Contract';
 import { NamedKeyKind } from './NamedKeyKind';
+import { NamedKeyValue } from './NamedKey';
 import { ContractPackage } from './ContractPackage';
 
 /**
@@ -325,7 +326,9 @@ export class TransformKind {
    * Attempts to parse the transformation as a WriteNamedKey.
    *
    * @returns A `NamedKeyKind` object if the data matches, otherwise `throw an error`.
+   * @deprecated Use `parseAsWriteNamedKeyValue()`.
    */
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
   public parseAsWriteNamedKey(): NamedKeyKind | null {
     const serializer = new TypedJSON(RawDataNamedKey);
     const jsonRes = serializer.parse(this.data);
@@ -335,6 +338,30 @@ export class TransformKind {
     }
 
     return jsonRes.Write.NamedKey;
+  }
+
+  /**
+   * Attempts to parse the transformation as a WriteNamedKey.
+   *
+   * @returns A `NamedKeyValue` if the data matches, otherwise `throw an error`.
+   */
+  public parseAsWriteNamedKeyValue(): NamedKeyValue {
+    if (this.writeVariant() !== 'NamedKey') {
+      throw new Error('Error parsing as NamedKeyValue');
+    }
+
+    const serializer = new TypedJSON(NamedKeyValue, {
+      errorHandler: e => {
+        throw e;
+      }
+    });
+    const value = serializer.parse(this.data.Write.NamedKey);
+
+    if (!value) {
+      throw new Error('Error parsing as NamedKeyValue');
+    }
+
+    return value;
   }
 
   /**
@@ -646,4 +673,5 @@ export class TransformKey {
 }
 
 // Re-exported so `NamedKeyKind` keeps its published import path.
+// eslint-disable-next-line @typescript-eslint/no-deprecated
 export { NamedKeyKind };

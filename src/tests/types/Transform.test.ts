@@ -360,3 +360,46 @@ describe('TransformKind classification', () => {
     expectOnly({ WriteTransfer: {}, WriteBid: {} }, []);
   });
 });
+
+describe('TransformKind NamedKey write', () => {
+  const key = `00${'ab'.repeat(32)}`;
+  const namedKeyWrite = {
+    Write: {
+      NamedKey: {
+        named_key: {
+          cl_type: 'Key',
+          bytes: key,
+          parsed: `account-hash-${'ab'.repeat(32)}`
+        },
+        name: {
+          cl_type: 'String',
+          bytes: '0400000074657374',
+          parsed: 'test'
+        }
+      }
+    }
+  };
+
+  it('parses a node NamedKey write as a NamedKeyValue', () => {
+    const value = new TransformKind(namedKeyWrite).parseAsWriteNamedKeyValue();
+    expect(value.name.toString()).to.equal('test');
+  });
+
+  it('throws on a write that is not a NamedKey', () => {
+    const kind = new TransformKind({
+      Write: {
+        CLValue: { cl_type: 'U512', bytes: '0467295a93', parsed: '1' }
+      }
+    });
+    expect(() => kind.parseAsWriteNamedKeyValue()).to.throw(
+      'Error parsing as NamedKeyValue'
+    );
+  });
+
+  it('leaves parseAsWriteNamedKey unchanged', () => {
+    expect(() =>
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
+      new TransformKind(namedKeyWrite).parseAsWriteNamedKey()
+    ).to.throw();
+  });
+});
