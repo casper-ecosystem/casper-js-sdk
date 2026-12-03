@@ -377,12 +377,17 @@ export class Transfer {
     const rethrow = (error: Error): never => {
       throw error;
     };
-    const origin = transfer.getTransferV1();
-    if (origin) {
+    if (transfer.getTransferV1()) {
+      if (transfer.transactionHash && !transfer.transactionHash.deploy) {
+        throw new Error(
+          'Transfer.toJSON: a Version1 transfer needs a deploy hash'
+        );
+      }
       const v1 = Object.assign(new TransferV1(), {
         amount: transfer.amount,
-        deployHash: transfer.transactionHash?.deploy ?? origin.deployHash,
-        from: transfer.from?.accountHash ?? origin.from,
+        deployHash: transfer.transactionHash?.deploy,
+        from:
+          transfer.from?.accountHash ?? transfer.from?.publicKey?.accountHash(),
         gas: transfer.gas,
         id: transfer.id,
         source: transfer.source,

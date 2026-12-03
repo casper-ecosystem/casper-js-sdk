@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { TypedJSON } from 'typedjson';
 
-import { CLValueUInt512, Transfer } from '../../types';
+import {
+  CLValueUInt512,
+  Hash,
+  InitiatorAddr,
+  PublicKey,
+  TransactionHash,
+  Transfer
+} from '../../types';
 import { expectJsonRoundTrip } from '../roundtrip';
 
 const deployHash =
@@ -291,6 +298,26 @@ describe('Transfer', () => {
       expect(v1Out.Version1.amount).to.equal('999');
       expect(v1Out.Version1.to).to.equal(null);
       expect(v1Out.Version1.deploy_hash).to.equal(deployHash);
+    });
+
+    it('writes the edited sender and hash of a Version1 transfer', () => {
+      const key = PublicKey.fromHex('01' + 'ab'.repeat(32));
+      const v1 = Transfer.fromJSON({ Version1: v1Flat });
+      v1.from = new InitiatorAddr(key);
+      v1.transactionHash = TransactionHash.fromDeployHash(
+        Hash.fromHex('cd'.repeat(32))
+      );
+      const out = Transfer.toJSON(v1);
+      expect(out.Version1.from).to.equal(key.accountHash().toPrefixedString());
+      expect(out.Version1.deploy_hash).to.equal('cd'.repeat(32));
+    });
+
+    it('throws on a Version1 transfer given a hash that is not a deploy hash', () => {
+      const v1 = Transfer.fromJSON({ Version1: v1Flat });
+      v1.transactionHash = TransactionHash.fromTransactionHash(
+        Hash.fromHex('cd'.repeat(32))
+      );
+      expect(() => Transfer.toJSON(v1)).to.throw('deploy hash');
     });
 
     it('keeps null to and id from node JSON', () => {
