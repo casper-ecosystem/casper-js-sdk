@@ -374,8 +374,8 @@ export class Block {
 @jsonObject
 export class BlockTransaction {
   /**
-   * The category of the transaction, indicating the type of transaction.
-   * This could be one of the predefined categories such as Mint, Auction, InstallUpgrade, etc.
+   * The lane the transaction was included in. Lanes 0-5 are the named `TransactionCategory`
+   * members; a chainspec may define other lane ids (up to 255), which are kept as is.
    */
   @jsonMember({ name: 'Category', constructor: Number })
   public category: TransactionCategory;
@@ -445,7 +445,7 @@ export class BlockTransaction {
 function readLanes(source: Record<string, unknown>): BlockTransaction[] {
   const serializer = new TypedJSON(TransactionHash);
   const lanes = Object.keys(source).map(key => {
-    if (!/^\d+$/.test(key) || Number(key) > 255) {
+    if (!/^(0|[1-9]\d{0,2})$/.test(key) || Number(key) > 255) {
       throw new Error(`Invalid transaction lane: ${key}`);
     }
     return Number(key);
@@ -517,9 +517,9 @@ function getBlockTransactionsFromTransactionHashes(
  * @throws {Error} If the input `data` is not valid JSON or does not conform to the expected structure.
  *
  * @example
- * const jsonData = '{"0": [{"transactionV1": "hash1"}], "1": [{"transactionV1": "hash2"}]}';
+ * const jsonData = '{"0": [{"Version1": "<hex hash>"}], "3": [{"Deploy": "<hex hash>"}]}';
  * const transactions = parseBlockTransactions(jsonData);
- * console.log(transactions); // Outputs an array of BlockTransaction instances for Mint and Auction transactions.
+ * console.log(transactions); // Outputs BlockTransaction instances for the Mint and Large lanes.
  */
 export function parseBlockTransactions(data: string): BlockTransaction[] {
   return readLanes(JSON.parse(data));

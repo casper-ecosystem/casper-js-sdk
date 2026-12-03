@@ -203,6 +203,20 @@ describe('Block', () => {
       const txs = parseBlockTransactions(`{"7":[{"Deploy":"${h3}"}]}`);
       expect(txs).to.have.length(1);
       expect(txs[0].category).to.equal(7);
+      expect(txs[0].version).to.equal(TransactionVersion.Deploy);
+      expect(txs[0].hash.toHex()).to.equal(h3);
+    });
+
+    it('rejects a zero-padded lane', () => {
+      expect(() =>
+        BlockTransaction.fromJSON({ '05': [{ Version1: h1 }] })
+      ).to.throw('Invalid transaction lane');
+      expect(() =>
+        BlockTransaction.fromJSON({ '0': [{ Version1: h1 }], '00': [] })
+      ).to.throw('Invalid transaction lane');
+      expect(() =>
+        parseBlockTransactions(`{"05":[{"Deploy":"${h3}"}]}`)
+      ).to.throw('Invalid transaction lane');
     });
 
     it('rejects a non-numeric lane', () => {
