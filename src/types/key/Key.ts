@@ -14,6 +14,7 @@ import { BlockGlobalAddr } from './BlockGlobalAddr';
 import { BalanceHoldAddr } from './BalanceHoldAddr';
 import { EntryPointAddr } from './EntryPointAddr';
 import { URef } from './URef';
+import { stripPrefix } from './strict';
 import { IResultWithBytes } from '../clvalue';
 
 // Re-exported so `PrefixName` keeps its published import path.
@@ -450,7 +451,7 @@ export class Key {
       case KeyTypeID.URef:
         return this.uRef!.toPrefixedString();
       case KeyTypeID.Transfer:
-        return this.transfer!.toPrefixedString();
+        return `${PrefixName.Transfer}${this.transfer!.toHex()}`;
       case KeyTypeID.DeployInfo:
         return `${PrefixName.DeployInfo}${this.deploy!.toHex()}`;
       case KeyTypeID.Dictionary:
@@ -746,11 +747,11 @@ export class Key {
 
     switch (result.type) {
       case KeyTypeID.EraId:
-        result.era = Era.fromJSON(source.replace(PrefixName.EraId, ''));
+        result.era = Era.fromJSON(stripPrefix(source, PrefixName.EraId));
 
         break;
       case KeyTypeID.Hash:
-        result.hash = Hash.fromHex(source.replace(PrefixName.Hash, ''));
+        result.hash = Hash.fromHex(stripPrefix(source, PrefixName.Hash));
         break;
       case KeyTypeID.URef:
         result.uRef = URef.fromString(source);
@@ -762,67 +763,74 @@ export class Key {
         result.transfer = TransferHash.fromJSON(source);
         break;
       case KeyTypeID.DeployInfo:
-        result.deploy = Hash.fromHex(source.replace(PrefixName.DeployInfo, ''));
+        result.deploy = Hash.fromHex(
+          stripPrefix(source, PrefixName.DeployInfo)
+        );
         break;
       case KeyTypeID.Balance:
-        result.balance = Hash.fromHex(source.replace(PrefixName.Balance, ''));
+        result.balance = Hash.fromHex(stripPrefix(source, PrefixName.Balance));
         break;
       case KeyTypeID.Bid:
-        result.bid = AccountHash.fromString(source.replace(PrefixName.Bid, ''));
+        result.bid = AccountHash.fromString(
+          stripPrefix(source, PrefixName.Bid)
+        );
         break;
       case KeyTypeID.Withdraw:
         result.withdraw = AccountHash.fromString(
-          source.replace(PrefixName.Withdraw, '')
+          stripPrefix(source, PrefixName.Withdraw)
         );
         break;
       case KeyTypeID.Dictionary:
         result.dictionary = Hash.fromHex(
-          source.replace(PrefixName.Dictionary, '')
+          stripPrefix(source, PrefixName.Dictionary)
         );
         break;
       case KeyTypeID.SystemContractRegistry:
         result.systemContactRegistry = Hash.fromHex(
-          source
-            .replace(PrefixName.SystemEntityRegistry, '')
-            .replace(PrefixName.SystemContractRegistry, '')
+          stripPrefix(
+            source,
+            source.startsWith(PrefixName.SystemEntityRegistry)
+              ? PrefixName.SystemEntityRegistry
+              : PrefixName.SystemContractRegistry
+          )
         );
         break;
       case KeyTypeID.EraSummary:
         result.eraSummary = Hash.fromHex(
-          source.replace(PrefixName.EraSummary, '')
+          stripPrefix(source, PrefixName.EraSummary)
         );
         break;
       case KeyTypeID.Unbond:
         result.unbond = AccountHash.fromString(
-          source.replace(PrefixName.Unbond, '')
+          stripPrefix(source, PrefixName.Unbond)
         );
         break;
       case KeyTypeID.ChainspecRegistry:
         result.chainspecRegistry = Hash.fromHex(
-          source.replace(PrefixName.ChainspecRegistry, '')
+          stripPrefix(source, PrefixName.ChainspecRegistry)
         );
         break;
       case KeyTypeID.ChecksumRegistry:
         result.checksumRegistry = Hash.fromHex(
-          source.replace(PrefixName.ChecksumRegistry, '')
+          stripPrefix(source, PrefixName.ChecksumRegistry)
         );
         break;
       case KeyTypeID.BidAddr:
         result.bidAddr = BidAddr.fromHex(
-          source.replace(PrefixName.BidAddr, '')
+          stripPrefix(source, PrefixName.BidAddr)
         );
         break;
       case KeyTypeID.Package:
-        result.package = Hash.fromHex(source.replace(PrefixName.Package, ''));
+        result.package = Hash.fromHex(stripPrefix(source, PrefixName.Package));
         break;
       case KeyTypeID.AddressableEntity:
         result.addressableEntity = EntityAddr.fromPrefixedString(
-          source.replace(PrefixName.AddressableEntity, '')
+          stripPrefix(source, PrefixName.AddressableEntity)
         );
         break;
       case KeyTypeID.ByteCode:
         result.byteCode = ByteCode.fromJSON(
-          source.replace(PrefixName.ByteCode, '')
+          stripPrefix(source, PrefixName.ByteCode)
         );
         break;
       case KeyTypeID.Message:
@@ -830,32 +838,32 @@ export class Key {
         break;
       case KeyTypeID.NamedKey:
         result.namedKey = NamedKeyAddr.fromString(
-          source.replace(PrefixName.NamedKey, '')
+          stripPrefix(source, PrefixName.NamedKey)
         );
         break;
       case KeyTypeID.BlockGlobal:
         result.blockGlobal = BlockGlobalAddr.fromString(
-          source.replace(PrefixName.BlockGlobal, '')
+          stripPrefix(source, PrefixName.BlockGlobal)
         );
         break;
       case KeyTypeID.BalanceHold:
         result.balanceHold = BalanceHoldAddr.fromString(
-          source.replace(PrefixName.BalanceHold, '')
+          stripPrefix(source, PrefixName.BalanceHold)
         );
         break;
       case KeyTypeID.EntryPoint:
         result.entryPoint = EntryPointAddr.fromString(
-          source.replace(PrefixName.EntryPoint, '')
+          stripPrefix(source, PrefixName.EntryPoint)
         );
         break;
       case KeyTypeID.State:
         result.state = EntityAddr.fromPrefixedString(
-          source.replace(PrefixName.State, '')
+          stripPrefix(source, PrefixName.State)
         );
         break;
       case KeyTypeID.RewardsHandling: {
         // No address of its own — the node writes zero padding in its place.
-        const padding = source.replace(PrefixName.RewardsHandling, '');
+        const padding = stripPrefix(source, PrefixName.RewardsHandling);
         if (padding !== Key.paddingHex()) {
           throw new Error(`invalid RewardsHandling key -> source: ${source}`);
         }
@@ -875,7 +883,11 @@ export class Key {
    */
   static parseTypeByString(source: string): Key {
     const openBracketIndex = source.indexOf('(');
-    if (openBracketIndex === -1) {
+    if (
+      openBracketIndex === -1 ||
+      !source.startsWith('Key::') ||
+      !source.endsWith(')')
+    ) {
       throw new Error('invalid key format');
     }
 

@@ -1,6 +1,7 @@
 import { concat } from '@ethersproject/bytes';
 import { Hash } from './Hash';
 import { PrefixName } from './PrefixName';
+import { stripPrefix } from './strict';
 import { IResultWithBytes } from '../clvalue';
 
 /**
@@ -58,7 +59,7 @@ export class ByteCode {
    */
   static fromJSON(data: string): ByteCode {
     if (data.startsWith(V1WasmPrefix)) {
-      return new ByteCode(Hash.fromHex(data.replace(V1WasmPrefix, '')));
+      return new ByteCode(Hash.fromHex(stripPrefix(data, V1WasmPrefix)));
     } else if (data.startsWith(EmptyPrefix)) {
       return new ByteCode(undefined, true);
     } else {
@@ -91,8 +92,9 @@ export class ByteCode {
     if (this.V1CasperWasm) {
       return PrefixName.ByteCode + V1WasmPrefix + this.V1CasperWasm.toHex();
     } else if (this.isEmpty) {
-      const emptyHash = Hash.fromBytes(new Uint8Array(Hash.ByteHashLen).fill(0))
-        ?.result;
+      const emptyHash = Hash.fromBytes(
+        new Uint8Array(Hash.ByteHashLen).fill(0)
+      )?.result;
       return PrefixName.ByteCode + EmptyPrefix + emptyHash.toHex();
     } else {
       throw new Error('Unexpected ByteCode type');

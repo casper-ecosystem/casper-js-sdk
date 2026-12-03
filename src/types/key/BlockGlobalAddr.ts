@@ -1,5 +1,6 @@
 import { jsonMember, jsonObject } from 'typedjson';
 import { IResultWithBytes } from '../clvalue';
+import { stripPrefix } from './strict';
 
 /**
  * Enum representing the types of block global addresses.
@@ -34,7 +35,8 @@ export function getBlockGlobalAddrTag(tag: number): BlockGlobalAddrTag {
 
 const BlockTimePrefix = 'time-';
 const MessageCountPrefix = 'message-count-';
-const PrefixNameBlockGlobal = 'block-global-';
+const LegacyPrefixNameBlockGlobal = 'block-global-';
+const PrefixNameBlockGlobal = 'block-';
 
 /**
  * Represents a block global address within the system, supporting both block time and message count addresses.
@@ -70,26 +72,34 @@ export class BlockGlobalAddr {
    * @throws Error if the format does not match known block global address types.
    */
   static fromString(source: string): BlockGlobalAddr {
-    const body = source.startsWith(PrefixNameBlockGlobal)
-      ? source.substring(PrefixNameBlockGlobal.length)
-      : source;
+    const body = source.startsWith(LegacyPrefixNameBlockGlobal)
+      ? stripPrefix(source, LegacyPrefixNameBlockGlobal)
+      : stripPrefix(source, PrefixNameBlockGlobal);
+    const isTime = body.startsWith(BlockTimePrefix);
+    const isCount = body.startsWith(MessageCountPrefix);
+    const padding = body.slice(
+      (isTime ? BlockTimePrefix : MessageCountPrefix).length
+    );
 
-    if (body.startsWith(BlockTimePrefix)) {
-      return new BlockGlobalAddr({}, undefined);
-    } else if (body.startsWith(MessageCountPrefix)) {
-      return new BlockGlobalAddr(undefined, {});
+    // The node ignores the padding value, so any hex of either width is read.
+    if (
+      !(isTime || isCount) ||
+      !/^([0-9a-fA-F]{62}|[0-9a-fA-F]{64})$/.test(padding)
+    ) {
+      throw new Error('Invalid BlockGlobalAddr format');
     }
-    throw new Error('Invalid BlockGlobalAddr format');
+    return isTime
+      ? new BlockGlobalAddr({}, undefined)
+      : new BlockGlobalAddr(undefined, {});
   }
 
   /**
-   * Returns a prefixed string representation of the BlockGlobalAddr.
-   * @returns A prefixed string that includes the block global address type and a default hash value.
+   * Returns the node's string form, `block-time-` or `block-message-count-` followed by 62 zero hex characters.
+   * @returns The prefixed string of the block global address.
    */
   toPrefixedString(): string {
-    const prefix = this.blockTime ? BlockTimePrefix : MessageCountPrefix;
-    const emptyHash = '0'.repeat(64);
-    return `${PrefixNameBlockGlobal}${prefix}${emptyHash}`;
+    const kind = this.blockTime ? BlockTimePrefix : MessageCountPrefix;
+    return `${PrefixNameBlockGlobal}${kind}${'0'.repeat(62)}`;
   }
 
   /**

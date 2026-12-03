@@ -209,3 +209,63 @@ describe('Key padded and half-built keys', () => {
     expect(() => key.bytes()).to.throw('Key.bytes:');
   });
 });
+
+describe('Key anchored prefixes and canonical strings', () => {
+  const H = 'cc'.repeat(32);
+
+  it('parses the debug form', () => {
+    expect(Key.newKey(`Key::Hash(${H})`).hash?.toHex()).to.equal(H);
+    expect(Key.newKey(`Key::Hash(hash-${H})`).hash?.toHex()).to.equal(H);
+    expect(Key.newKey('Key::Era(42)').era?.toJSON()).to.equal('42');
+  });
+
+  it.each([`Key::Hash(${H}`, `Key::Hash(${H})x`])('rejects %s', source => {
+    expect(() => Key.newKey(source)).to.throw('invalid key format');
+  });
+
+  it('rejects a prefix in the middle of the value', () => {
+    expect(() =>
+      Key.newKey(`Key::Hash(${H.slice(0, 32)}hash-${H.slice(32)})`)
+    ).to.throw(Error);
+  });
+
+  it('prints a debug-form Transfer key with its prefix', () => {
+    const key = Key.newKey(`Key::Transfer(${H})`);
+
+    expect(key.toPrefixedString()).to.equal(`transfer-${H}`);
+    expect(Key.newKey(key.toPrefixedString()).type).to.equal(
+      KeyTypeID.Transfer
+    );
+    expect(key.toJSON()).to.equal(H);
+  });
+
+  it('reads both SystemContractRegistry spellings', () => {
+    const zeros = '0'.repeat(64);
+
+    for (const head of [
+      'system-entity-registry-',
+      'system-contract-registry-'
+    ]) {
+      expect(Key.newKey(`${head}${zeros}`).toPrefixedString()).to.equal(
+        `system-entity-registry-${zeros}`
+      );
+    }
+  });
+
+  it('rejects both SystemContractRegistry spellings together', () => {
+    expect(() =>
+      Key.newKey(`system-entity-registry-system-contract-registry-${H}`)
+    ).to.throw(Error);
+  });
+
+  it('reads RewardsHandling only with the exact padding', () => {
+    const zeros = '0'.repeat(64);
+
+    expect(Key.newKey(`rewards-handling-${zeros}`).type).to.equal(
+      KeyTypeID.RewardsHandling
+    );
+    expect(() => Key.newKey(`rewards-handling-x${zeros}`)).to.throw(
+      'invalid RewardsHandling key'
+    );
+  });
+});

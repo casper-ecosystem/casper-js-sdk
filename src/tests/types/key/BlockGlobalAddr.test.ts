@@ -10,6 +10,7 @@ import {
 } from '../../../types';
 
 const emptyHash = '0'.repeat(64);
+const p62 = '0'.repeat(62);
 
 describe('BlockGlobalAddr', () => {
   it('BlockTime: fromString() / toPrefixedString() round-trips', () => {
@@ -17,7 +18,7 @@ describe('BlockGlobalAddr', () => {
 
     expect(addr.blockTime).to.deep.equal({});
     expect(addr.messageCount).to.be.undefined;
-    expect(addr.toPrefixedString()).to.equal(`block-global-time-${emptyHash}`);
+    expect(addr.toPrefixedString()).to.equal(`block-time-${'0'.repeat(62)}`);
   });
 
   it('MessageCount: fromString() / toPrefixedString() round-trips', () => {
@@ -26,7 +27,7 @@ describe('BlockGlobalAddr', () => {
     expect(addr.messageCount).to.deep.equal({});
     expect(addr.blockTime).to.be.undefined;
     expect(addr.toPrefixedString()).to.equal(
-      `block-global-message-count-${emptyHash}`
+      `block-message-count-${'0'.repeat(62)}`
     );
   });
 
@@ -35,6 +36,64 @@ describe('BlockGlobalAddr', () => {
       'Invalid BlockGlobalAddr format'
     );
   });
+
+  it('parses the node form and prints it back', () => {
+    const time = Key.newKey(`block-time-${p62}`);
+    const count = Key.newKey(`block-message-count-${p62}`);
+
+    expect(time.blockGlobal?.blockTime).not.to.be.undefined;
+    expect(time.toPrefixedString()).to.equal(`block-time-${p62}`);
+    expect(count.blockGlobal?.messageCount).not.to.be.undefined;
+    expect(count.toPrefixedString()).to.equal(`block-message-count-${p62}`);
+  });
+
+  it('parses the legacy form and prints the node form', () => {
+    const addr = BlockGlobalAddr.fromString(`block-global-time-${emptyHash}`);
+
+    expect(addr.blockTime).to.deep.equal({});
+    expect(addr.toPrefixedString()).to.equal(`block-time-${p62}`);
+  });
+
+  it('parses the body form with either padding length', () => {
+    expect(
+      BlockGlobalAddr.fromString(`message-count-${p62}`).messageCount
+    ).to.deep.equal({});
+    expect(
+      BlockGlobalAddr.fromString(`time-${emptyHash}`).blockTime
+    ).to.deep.equal({});
+  });
+
+  it('ignores the padding value and prints zeros', () => {
+    const key = Key.newKey(`block-time-1${p62.slice(1)}`);
+
+    expect(key.blockGlobal?.blockTime).not.to.be.undefined;
+    expect(key.toPrefixedString()).to.equal(`block-time-${p62}`);
+  });
+
+  it.each([
+    ['too long', `block-time-${p62}0000`],
+    ['non-hex', `block-time-zz${p62.slice(2)}`],
+    ['empty', 'block-time-']
+  ])('rejects %s padding', (_, source) => {
+    expect(() => Key.newKey(source)).to.throw('Invalid BlockGlobalAddr format');
+  });
+
+  it('rejects the legacy and node heads together', () => {
+    expect(() =>
+      BlockGlobalAddr.fromString(`block-global-block-time-${p62}`)
+    ).to.throw('Invalid BlockGlobalAddr format');
+  });
+
+  it.each([`block-time-${p62}`, `block-message-count-${p62}`])(
+    'round-trips %s through Key.newKey()',
+    source => {
+      const key = Key.newKey(source);
+
+      expect(Key.newKey(key.toPrefixedString()).toPrefixedString()).to.equal(
+        source
+      );
+    }
+  );
 
   it('BlockTime: toBytes() / fromBytes() round-trips', () => {
     const addr = BlockGlobalAddr.fromString(`time-${emptyHash}`);
@@ -49,9 +108,6 @@ describe('BlockGlobalAddr', () => {
     const parsed = BlockGlobalAddr.fromJSON(addr.toJSON());
     expect(parsed.toJSON()).to.equal(addr.toJSON());
   });
-
-  // Not covered: the Key.newKey() round-trip. Key.ts strips 'block-' where this
-  // class uses 'block-global-', so it cannot re-parse — a source defect, not a gap.
 });
 
 describe('BlockGlobal in Key', () => {
