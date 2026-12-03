@@ -54,7 +54,7 @@ sseClient.start(lastEventID);
   Listens for incoming messages, leverages the `EventParser` to check and parse messages, and dispatches parsed events to the corresponding subscription handler.
 
 - **Error Handling**:  
-  Monitors for errors during the SSE connection and raises exceptions when necessary.
+  Reconnects automatically after a retryable error, every 3 seconds, resuming after the last received event. HTTP errors are terminal. Stream errors and errors thrown by event handlers are reported through `onError` (or `console.error`), never thrown; other subscribers keep receiving events.
 
 #### Key Methods
 
@@ -80,7 +80,7 @@ sseClient.start(lastEventID);
   start(eventId?: number): void
   ```
 
-  Opens the connection to the SSE endpoint, optionally starting from a given event ID, and begins processing incoming events.
+  Opens the connection to the SSE endpoint, optionally starting from a given event ID (a non-negative integer), and begins processing incoming events. Calling it while a stream is open closes the previous stream first. After a reconnect the client resumes from the event after the last one it received.
 
 - **stop**
   ```ts
