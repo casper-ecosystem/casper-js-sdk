@@ -168,4 +168,12 @@ describe('StoredValue Transfer round trip', () => {
       flatV1.amount
     );
   });
+
+  it('writes null to and id back as null', () => {
+    const serializer = new TypedJSON(StoredValue);
+    const input = { Transfer: { ...flatV1, to: null, id: null } };
+    expect(serializer.toPlainJson(serializer.parse(input)!)).to.deep.equal(
+      input
+    );
+  });
 });

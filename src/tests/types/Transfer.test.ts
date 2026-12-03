@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { TypedJSON } from 'typedjson';
 
-import { Transfer } from '../../types';
+import { CLValueUInt512, Transfer } from '../../types';
 import { expectJsonRoundTrip } from '../roundtrip';
 
 const deployHash =
@@ -274,6 +274,43 @@ describe('Transfer', () => {
       expect(Object.prototype.hasOwnProperty.call(Transfer.prototype, 'toJSON'))
         .to.be.false;
       expect(JSON.parse(JSON.stringify(transfer)).Version2).to.be.undefined;
+    });
+
+    it('writes fields edited after parsing', () => {
+      const v2 = Transfer.fromJSON(v2Versioned);
+      v2.amount = CLValueUInt512.fromJSON('999');
+      v2.id = 42;
+      const v2Out = Transfer.toJSON(v2);
+      expect(v2Out.Version2.amount).to.equal('999');
+      expect(v2Out.Version2.id).to.equal(42);
+
+      const v1 = Transfer.fromJSON({ Version1: v1Flat });
+      v1.amount = CLValueUInt512.fromJSON('999');
+      v1.to = undefined;
+      const v1Out = Transfer.toJSON(v1);
+      expect(v1Out.Version1.amount).to.equal('999');
+      expect(v1Out.Version1.to).to.equal(null);
+      expect(v1Out.Version1.deploy_hash).to.equal(deployHash);
+    });
+
+    it('keeps null to and id from node JSON', () => {
+      const v1Null = { ...v1Flat, to: null, id: null };
+      const v2Null = {
+        Version2: { ...v2Versioned.Version2, to: null, id: null }
+      };
+      for (const input of [{ Version1: v1Null }, v2Null]) {
+        const parsed = Transfer.fromJSON(input);
+        expect(parsed.to).to.be.undefined;
+        expect(parsed.id).to.be.undefined;
+        expect(Transfer.toJSON(parsed)).to.deep.equal(input);
+      }
+      expect(Transfer.toJSON(Transfer.fromJSON(v1Null))).to.deep.equal({
+        Version1: v1Null
+      });
+    });
+
+    it('throws on a transfer missing required fields', () => {
+      expect(() => Transfer.toJSON(new Transfer())).to.throw();
     });
   });
 });

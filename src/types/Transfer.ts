@@ -57,7 +57,9 @@ export class TransferV1 {
   /** The optional ID of the transfer. Rounded above 2^53: read `exactId` for the exact value. */
   @jsonMember({
     constructor: Number,
-    deserializer: readTransferId('TransferV1.id')
+    preserveNull: true,
+    deserializer: readTransferId('TransferV1.id'),
+    serializer: (value?: number) => value ?? null
   })
   public id?: number;
 
@@ -89,14 +91,12 @@ export class TransferV1 {
    */
   @jsonMember({
     constructor: AccountHash,
+    preserveNull: true,
     deserializer: json => {
       if (!json) return;
       return AccountHash.fromJSON(json);
     },
-    serializer: value => {
-      if (!value) return;
-      return value.toJSON();
-    }
+    serializer: (value?: AccountHash) => (value ? value.toJSON() : null)
   })
   public to?: AccountHash;
 }
@@ -147,7 +147,9 @@ export class TransferV2 {
   /** The optional ID of the transfer. Rounded above 2^53: read `exactId` for the exact value. */
   @jsonMember({
     constructor: Number,
-    deserializer: readTransferId('TransferV2.id')
+    preserveNull: true,
+    deserializer: readTransferId('TransferV2.id'),
+    serializer: (value?: number) => value ?? null
   })
   public id?: number;
 
@@ -179,14 +181,12 @@ export class TransferV2 {
    */
   @jsonMember({
     constructor: AccountHash,
+    preserveNull: true,
     deserializer: json => {
       if (!json) return;
       return AccountHash.fromJSON(json);
     },
-    serializer: (value: AccountHash) => {
-      if (!value) return;
-      return value.toJSON();
-    }
+    serializer: (value?: AccountHash) => (value ? value.toJSON() : null)
   })
   public to?: AccountHash;
 }
@@ -366,29 +366,51 @@ export class Transfer {
   }
 
   /**
-   * Serializes a `Transfer` to the node's versioned JSON shape: `{Version1}` when it was
-   * read from V1 data, otherwise `{Version2}`.
+   * Serializes a `Transfer`'s current fields to the node's versioned JSON shape: `{Version1}`
+   * when it was read from V1 data, otherwise `{Version2}`.
    *
    * @param transfer The transfer to serialize.
    * @returns The versioned JSON that `Transfer.fromJSON` reads back.
+   * @throws Error if a required field is missing.
    */
   public static toJSON(transfer: Transfer): any {
-    const v1 = transfer.getTransferV1();
-    if (v1) return { Version1: new TypedJSON(TransferV1).toPlainJson(v1) };
-
-    const v2 =
-      transfer.getTransferV2() ??
-      Object.assign(new TransferV2(), {
+    const rethrow = (error: Error): never => {
+      throw error;
+    };
+    const origin = transfer.getTransferV1();
+    if (origin) {
+      const v1 = Object.assign(new TransferV1(), {
         amount: transfer.amount,
-        transactionHash: transfer.transactionHash,
-        from: transfer.from,
+        deployHash: transfer.transactionHash?.deploy ?? origin.deployHash,
+        from: transfer.from?.accountHash ?? origin.from,
         gas: transfer.gas,
         id: transfer.id,
         source: transfer.source,
         target: transfer.target,
         to: transfer.to
       });
-    return { Version2: new TypedJSON(TransferV2).toPlainJson(v2) };
+      return {
+        Version1: new TypedJSON(TransferV1, {
+          errorHandler: rethrow
+        }).toPlainJson(v1)
+      };
+    }
+
+    const v2 = Object.assign(new TransferV2(), {
+      amount: transfer.amount,
+      transactionHash: transfer.transactionHash,
+      from: transfer.from,
+      gas: transfer.gas,
+      id: transfer.id,
+      source: transfer.source,
+      target: transfer.target,
+      to: transfer.to
+    });
+    return {
+      Version2: new TypedJSON(TransferV2, {
+        errorHandler: rethrow
+      }).toPlainJson(v2)
+    };
   }
 
   /**
