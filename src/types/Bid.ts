@@ -3,6 +3,20 @@ import { PublicKey } from './keypair';
 import { CLValueUInt512 } from './clvalue';
 import { URef } from './key';
 import { HexBytes } from './HexBytes';
+import { Conversions } from './Conversions';
+
+const purseFromHex = (hex: string): URef => {
+  const urefBytes = HexBytes.fromHex(hex);
+  if (urefBytes.bytes.length !== 32) {
+    throw new Error(
+      `DelegationKind.fromJSON: Purse must be 32 bytes, got ${urefBytes.bytes.length}`
+    );
+  }
+  const bytesWithAccess = new Uint8Array(urefBytes.bytes.length + 1);
+  bytesWithAccess.set(urefBytes.bytes, 0);
+  bytesWithAccess[urefBytes.bytes.length] = 7;
+  return URef.fromBytes(bytesWithAccess).result;
+};
 
 /**
  * Represents the details of an era where an unbonding request was initiated.
@@ -162,11 +176,10 @@ export class DelegationKind {
   @jsonMember({
     name: 'Purse',
     constructor: URef,
-    deserializer: json => {
-      if (!json) return;
-      return URef.fromJSON(json);
-    },
-    serializer: (value?: URef) => value?.toJSON()
+    deserializer: json =>
+      json === undefined || json === null ? undefined : purseFromHex(json),
+    serializer: (value?: URef) =>
+      value ? Conversions.encodeBase16(value.data) : undefined
   })
   purse?: URef;
 
@@ -221,20 +234,7 @@ export class DelegationKind {
     if (json.PublicKey !== undefined && json.PublicKey !== null) {
       delegatorKind.publicKey = PublicKey.fromJSON(json.PublicKey);
     } else if (json.Purse !== undefined && json.Purse !== null) {
-      /**
-       * Purse is represented not in format at uref-{uref-bytes}-{access}
-       * but just a hex bytes
-       */
-      const urefBytes = HexBytes.fromHex(json.Purse);
-      if (urefBytes.bytes.length !== 32) {
-        throw new Error(
-          `DelegationKind.fromJSON: Purse must be 32 bytes, got ${urefBytes.bytes.length}`
-        );
-      }
-      const bytesWithAccess = new Uint8Array(urefBytes.bytes.length + 1);
-      bytesWithAccess.set(urefBytes.bytes, 0);
-      bytesWithAccess[urefBytes.bytes.length] = 7;
-      delegatorKind.purse = URef.fromBytes(bytesWithAccess).result;
+      delegatorKind.purse = purseFromHex(json.Purse);
     } else {
       throw new Error('unexpected DelegatorKind format');
     }

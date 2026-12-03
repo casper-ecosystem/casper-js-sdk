@@ -1,7 +1,13 @@
 import { TypedJSON } from 'typedjson';
 import { expect } from 'vitest';
 
-import { Bid, Conversions, DelegationKind } from '../../types';
+import {
+  Bid,
+  Conversions,
+  DelegationKind,
+  Delegator,
+  Reservation
+} from '../../types';
 import { auctionBidV1Json, auctionBidV2Json } from '../data';
 
 describe('Bid', () => {
@@ -78,4 +84,76 @@ describe('DelegationKind.fromJSON Purse', () => {
       'DelegationKind.fromJSON:'
     );
   });
+});
+
+describe('DelegationKind purse JSON round trip', () => {
+  const A = 'aa'.repeat(32);
+  const PK = '01' + 'ab'.repeat(32);
+
+  it('writes Purse as bare hex', () => {
+    const kind = DelegationKind.fromJSON({ Purse: A });
+    expect(new TypedJSON(DelegationKind).toPlainJson(kind)).to.deep.equal({
+      Purse: A
+    });
+  });
+
+  it('writes PublicKey unchanged', () => {
+    const kind = DelegationKind.fromJSON({ PublicKey: PK });
+    expect(new TypedJSON(DelegationKind).toPlainJson(kind)).to.deep.equal({
+      PublicKey: PK
+    });
+  });
+
+  it('reads Purse through the decorator path', () => {
+    const kind = new TypedJSON(DelegationKind).parse({ Purse: A });
+    expect(Conversions.encodeBase16(kind!.purse!.data)).to.equal(A);
+  });
+
+  it('rejects a wrong purse length on the decorator path', () => {
+    const t = new TypedJSON(DelegationKind, {
+      errorHandler: e => {
+        throw e;
+      }
+    });
+    expect(() => t.parse({ Purse: 'aa'.repeat(31) })).to.throw(
+      'Purse must be 32 bytes'
+    );
+    expect(() => DelegationKind.fromJSON({ Purse: 'aa'.repeat(31) })).to.throw(
+      'Purse must be 32 bytes'
+    );
+  });
+
+  it('keeps toHex unchanged', () => {
+    const kind = DelegationKind.fromJSON({ Purse: A });
+    expect(kind.toHex()).to.equal(`uref-${A}-007`);
+  });
+
+  for (const [name, Cls, base] of [
+    [
+      'Delegator',
+      Delegator,
+      {
+        bonding_purse: `uref-${'bb'.repeat(32)}-007`,
+        staked_amount: '10',
+        validator_public_key: PK
+      }
+    ],
+    [
+      'Reservation',
+      Reservation,
+      { delegation_rate: 5, validator_public_key: PK }
+    ]
+  ] as const) {
+    it(`${name} round trip keeps purse bytes`, () => {
+      const json = { ...base, delegator_kind: { Purse: A } };
+      const t = new TypedJSON(Cls as any);
+      const parsed: any = t.parse(json);
+      const out: any = t.toPlainJson(parsed);
+      expect(out.delegator_kind).to.deep.equal({ Purse: A });
+      const again: any = t.parse(out);
+      expect(Conversions.encodeBase16(again.delegatorKind.purse.data)).to.equal(
+        A
+      );
+    });
+  }
 });
