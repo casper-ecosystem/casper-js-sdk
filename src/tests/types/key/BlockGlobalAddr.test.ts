@@ -2,6 +2,7 @@ import { expect } from 'vitest';
 
 import {
   BlockGlobalAddr,
+  BlockGlobalAddrTag,
   CLTypeKey,
   CLTypeList,
   CLValueParser,
@@ -166,5 +167,63 @@ describe('BlockGlobal in Key', () => {
 
     expect(result.blockTime).not.to.be.undefined;
     expect(Array.from(bytes)).to.deep.equal([9]);
+  });
+
+  it('decodes ProtocolVersion bytes and re-encodes them identically', () => {
+    const input = `1502${zeros(31)}`;
+    const { result, bytes } = Key.fromBytes(fromHex(input));
+
+    expect(result.blockGlobal?.protocolVersion).not.to.be.undefined;
+    expect(result.blockGlobal?.blockTime).to.be.undefined;
+    expect(result.blockGlobal?.messageCount).to.be.undefined;
+    expect(result.blockGlobal?.addressableEntity).to.be.undefined;
+    expect(bytes).to.have.lengthOf(0);
+    expect(hex(result.bytes())).to.equal(input);
+  });
+
+  it('decodes AddressableEntity bytes and re-encodes them identically', () => {
+    const input = `1503${zeros(31)}`;
+    const { result, bytes } = Key.fromBytes(fromHex(input));
+
+    expect(result.blockGlobal?.addressableEntity).not.to.be.undefined;
+    expect(result.blockGlobal?.protocolVersion).to.be.undefined;
+    expect(bytes).to.have.lengthOf(0);
+    expect(hex(result.bytes())).to.equal(input);
+  });
+
+  it('rejects an unknown BlockGlobal tag', () => {
+    expect(() => Key.fromBytes(fromHex(`1504${zeros(31)}`))).to.throw(
+      'Invalid BlockGlobalAddrTag'
+    );
+  });
+});
+
+describe('BlockGlobal ProtocolVersion and AddressableEntity strings', () => {
+  it('exposes the tag constants', () => {
+    expect(BlockGlobalAddrTag.ProtocolVersion).to.equal(2);
+    expect(BlockGlobalAddrTag.AddressableEntity).to.equal(3);
+  });
+
+  it('ProtocolVersion: parses and prints the node form', () => {
+    const source = `block-protocol-version-${p62}`;
+    const key = Key.newKey(source);
+
+    expect(key.blockGlobal?.protocolVersion).not.to.be.undefined;
+    expect(key.toPrefixedString()).to.equal(source);
+  });
+
+  it('AddressableEntity: parses and prints the node form', () => {
+    const source = `block-addressable-entity-${p62}`;
+    const key = Key.newKey(source);
+
+    expect(key.blockGlobal?.addressableEntity).not.to.be.undefined;
+    expect(key.toPrefixedString()).to.equal(source);
+  });
+
+  it('accepts the legacy head and 64-character padding', () => {
+    expect(
+      BlockGlobalAddr.fromString(`block-global-protocol-version-${p62}00`)
+        .protocolVersion
+    ).not.to.be.undefined;
   });
 });

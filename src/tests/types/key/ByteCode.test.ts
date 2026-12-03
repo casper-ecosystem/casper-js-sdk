@@ -118,4 +118,37 @@ describe('ByteCode.fromBytes() remainder', () => {
       Error
     );
   });
+
+  it('V2: Key.fromBytes() leaves the remainder and re-encodes the key', () => {
+    const w = '65'.repeat(32);
+    const { result, bytes } = Key.fromBytes(fromHex(`1202${w}ab`));
+
+    expect(result.byteCode?.isEmptyCode()).to.be.false;
+    expect(hex(bytes)).to.equal('ab');
+    expect(hex(result.bytes())).to.equal(`1202${w}`);
+  });
+
+  it('rejects an unknown ByteCode tag', () => {
+    expect(() => Key.fromBytes(fromHex(`1203${'65'.repeat(32)}`))).to.throw(
+      'Invalid ByteCodeKind'
+    );
+  });
+});
+
+describe('ByteCode V2 strings', () => {
+  const w = '65'.repeat(32);
+
+  it('parses and prints byte-code-v2-wasm-', () => {
+    const source = `byte-code-v2-wasm-${w}`;
+    const key = Key.newKey(source);
+
+    expect(key.type).to.equal(KeyTypeID.ByteCode);
+    expect(key.toPrefixedString()).to.equal(source);
+  });
+
+  it('rejects non-hex in the hash', () => {
+    expect(() => Key.newKey(`byte-code-v2-wasm-${w.slice(2)}zz`)).to.throw(
+      Error
+    );
+  });
 });
