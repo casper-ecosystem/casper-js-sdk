@@ -1,10 +1,12 @@
 'use strict';
 
 /**
- * Picks the npm dist-tag for a release, so that only a newer stable version moves `latest`.
+ * Picks the npm dist-tag for a release, so that only a newer stable version moves `latest`
+ * and only a prerelease above it moves `next`.
  *
- * Usage: node scripts/release-dist-tag.js <version> <current latest>
- * Prints the dist-tag. Exit 1 when the version is not X.Y.Z / X.Y.Z-<pre> or `latest` is unusable.
+ * Usage: node scripts/release-dist-tag.js [--github-output] <version> <current latest>
+ * Prints the dist-tag, or with --github-output the `dist-tag`, `prerelease` and `make-latest`
+ * step outputs. Exit 1 when the version is not X.Y.Z / X.Y.Z-<pre> or `latest` is unusable.
  */
 
 const RELEASE =
@@ -35,18 +37,39 @@ function distTagFor(version, currentLatest) {
     throw new Error(
       `cannot read the current latest version: ${JSON.stringify(currentLatest)}`
     );
-  if (release.pre !== undefined) return 'next';
 
   const order = compareCore(release.core, latest.core);
+  const line = `release-${release.core[0]}.${release.core[1]}`;
+  if (release.pre !== undefined) return order > 0 ? 'next' : line;
   if (order === 0) throw new Error(`${version} is already the latest version`);
-  return order > 0 ? 'latest' : `release-${release.core[0]}.${release.core[1]}`;
+  return order > 0 ? 'latest' : line;
 }
 
-module.exports = { distTagFor };
+/** The dist-tag plus the matching GitHub Release flags. */
+function releaseOutputs(version, currentLatest) {
+  const distTag = distTagFor(version, currentLatest);
+  return {
+    distTag,
+    prerelease: parse(version).pre !== undefined,
+    makeLatest: distTag === 'latest'
+  };
+}
+
+module.exports = { distTagFor, releaseOutputs };
 
 if (require.main === module) {
+  const args = process.argv.slice(2);
+  const githubOutput = args[0] === '--github-output';
+  if (githubOutput) args.shift();
   try {
-    process.stdout.write(`${distTagFor(process.argv[2], process.argv[3])}\n`);
+    if (githubOutput) {
+      const out = releaseOutputs(args[0], args[1]);
+      process.stdout.write(
+        `dist-tag=${out.distTag}\nprerelease=${out.prerelease}\nmake-latest=${out.makeLatest}\n`
+      );
+    } else {
+      process.stdout.write(`${distTagFor(args[0], args[1])}\n`);
+    }
   } catch (error) {
     console.error(`::error::${error.message}`);
     process.exit(1);

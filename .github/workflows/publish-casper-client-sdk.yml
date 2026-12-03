@@ -63,6 +63,10 @@ jobs:
             echo "::error::casper-js-sdk@$GITHUB_REF_NAME is already published"; exit 1
           fi
 
+      # ci-casper-client-sdk.yml runs these too, but it does not gate a merge to dev.
+      - name: Script tests
+        run: npm run test:scripts
+
       - name: Pick the npm dist-tag
         id: dist-tag
         run: |
@@ -148,6 +152,22 @@ jobs:
         with:
           persist-credentials: false
 
+      # Re-derived here because `latest` can move while this job waits for approval.
+      # Runs on the runner's own Node, before setup-node writes registry auth this read does not need.
+      - name: Re-check the dist-tag
+        id: release
+        env:
+          VERIFIED_TAG: ${{ needs.verify.outputs.dist-tag }}
+        run: |
+          latest=$(npm view casper-js-sdk dist-tags.latest)
+          out=$(node scripts/release-dist-tag.js --github-output "$GITHUB_REF_NAME" "$latest")
+          tag=$(sed -n 's/^dist-tag=//p' <<< "$out")
+          [ "$tag" = "$VERIFIED_TAG" ] || {
+            echo "::error::dist-tag is now '$tag' (latest is $latest), not the verified '$VERIFIED_TAG'; re-run the workflow"
+            exit 1
+          }
+          echo "$out" >> "$GITHUB_OUTPUT"
+
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 #v7.1.0
         with:
@@ -168,7 +188,7 @@ jobs:
       # `id-token: write` above), so npmjs.com can attest what produced it.
       - name: Publish to npm
         env:
-          DIST_TAG: ${{ needs.verify.outputs.dist-tag }}
+          DIST_TAG: ${{ steps.release.outputs.dist-tag }}
         run: npm publish --access public --tag "$DIST_TAG" --provenance
 
       # The tag name reaches the shell through `env:`, not `${{ }}` interpolation:
@@ -183,8 +203,8 @@ jobs:
         with:
           name: Casper JS SDK v${{ github.ref_name }}
           body_path: RELEASE_NOTES.md
-          prerelease: ${{ needs.verify.outputs.dist-tag == 'next' }}
-          make_latest: ${{ needs.verify.outputs.dist-tag == 'latest' }}
+          prerelease: ${{ steps.release.outputs.prerelease }}
+          make_latest: ${{ steps.release.outputs.make-latest }}
           files: |
             casper-js-sdk.v${{ github.ref_name }}.js
             casper-js-sdk.sbom.json
