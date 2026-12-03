@@ -42,6 +42,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 #v7.1.0
@@ -160,8 +162,8 @@ jobs:
     timeout-minutes: 15
     services:
       casper-nctl:
-        # Newest pinned tag; `e2e/supported-tags.json` records the build_version
-        # it actually serves, which the tag name does not reliably encode.
+        # Newest pinned image: the digest pins it, the tag is a label. Move both together,
+        # with the scheduled-e2e matrix and `e2e/supported-tags.json`.
         image: makesoftware/casper-nctl:v222@sha256:4bd25680fe4170dc645939ce0e71675b661a7e28ec84a1d0ab29a255d987c305
         # Named so the faucet-key step below can `docker exec` into it.
         options: --name casper-nctl
@@ -174,6 +176,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Use Node.js 22.x
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 #v7.1.0
@@ -229,6 +233,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Use Node.js 18.x
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 #v7.1.0
@@ -264,6 +270,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Use Node.js 22.x
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 #v7.1.0

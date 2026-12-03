@@ -25,8 +25,8 @@ jobs:
       fail-fast: false
       matrix:
         node-version: [22.x, 24.x]
-        # ≈ current mainnet + latest. Keep in step with `e2e/supported-tags.json`,
-        # which also records the build_version each tag actually serves.
+        # ≈ current mainnet + latest. Keep in step with `e2e/supported-tags.json`; the
+        # digest in `include` pins each image, so a tag change needs its digest too.
         casper-image-tag: [v212, v222]
         include:
           - casper-image-tag: v212
@@ -47,6 +47,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 #v7.1.0
