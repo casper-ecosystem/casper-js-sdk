@@ -28,6 +28,17 @@ export const PrefixNameURef = 'uref-';
 /** Length of a URef hash in bytes. */
 export const ByteHashLen = 32;
 
+function assertAccess(access: unknown): asserts access is UrefAccess {
+  const value = access as number;
+  if (
+    !Number.isInteger(value) ||
+    value < (UrefAccess.None as number) ||
+    value > (UrefAccess.ReadAddWrite as number)
+  ) {
+    throw new Error('Unsupported AccessRights');
+  }
+}
+
 /**
  * Represents an Unforgeable Reference (URef) in the system, identified by a unique hash and associated with specific access permissions.
  * A URef is used to control permissions and securely reference data in smart contracts.
@@ -53,9 +64,7 @@ export class URef {
       throw new Error(`Invalid URef data length; expected ${ByteHashLen}`);
     }
 
-    if (!Object.values(UrefAccess).includes(access)) {
-      throw new Error('Unsupported AccessRights');
-    }
+    assertAccess(access);
 
     this.data = data;
     this.access = access;
@@ -97,6 +106,7 @@ export class URef {
    * @param access - The new access permission to set, defined by the `UrefAccess` enum.
    */
   setAccess(access: UrefAccess) {
+    assertAccess(access);
     this.access = access;
   }
 
