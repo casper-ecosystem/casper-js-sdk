@@ -177,6 +177,47 @@ describe('Numeric implementation tests', () => {
   });
 });
 
+describe('big uint constructor originalBytes', () => {
+  const classes = [
+    ['U128', CLValueUInt128],
+    ['U256', CLValueUInt256],
+    ['U512', CLValueUInt512]
+  ] as const;
+
+  for (const [name, Ctor] of classes) {
+    it(`writes the value, not ${name} bytes that encode a different one`, () => {
+      expect(new Ctor(1000, Uint8Array.of(1, 9)).bytes()).to.deep.eq(
+        Uint8Array.of(2, 0xe8, 0x03)
+      );
+    });
+
+    it(`writes the value when the ${name} length prefix does not match`, () => {
+      expect(new Ctor(5, Uint8Array.of(2, 5)).bytes()).to.deep.eq(
+        Uint8Array.of(1, 5)
+      );
+      expect(new Ctor(5, Uint8Array.of(1, 5, 0)).bytes()).to.deep.eq(
+        Uint8Array.of(1, 5)
+      );
+    });
+
+    it(`keeps a non-canonical ${name} encoding of the same value`, () => {
+      expect(new Ctor(0, Uint8Array.of(1, 0)).bytes()).to.deep.eq(
+        Uint8Array.of(1, 0)
+      );
+      expect(new Ctor(5, Uint8Array.of(2, 5, 0)).bytes()).to.deep.eq(
+        Uint8Array.of(2, 5, 0)
+      );
+    });
+
+    it(`copies the ${name} bytes it is given`, () => {
+      const source = Uint8Array.of(1, 5);
+      const v = new Ctor(5, source);
+      source[1] = 9;
+      expect(v.bytes()).to.deep.eq(Uint8Array.of(1, 5));
+    });
+  }
+});
+
 describe('decoded big uint bytes() isolation', () => {
   for (const clType of ['U128', 'U256', 'U512']) {
     it(`does not let a caller change a decoded ${clType} encoding`, () => {
