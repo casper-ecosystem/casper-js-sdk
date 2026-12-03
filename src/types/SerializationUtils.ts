@@ -199,9 +199,7 @@ export const serializeArgs = (ra: Args, asNamed = false) => {
  * @returns A Map where each key corresponds to an array of CLValueUInt512 rewards.
  * @throws Will throw an error if the input is malformed or duplicate keys are detected.
  */
-export const deserializeRewards = (
-  json: unknown
-): Map<string, CLValueUInt512[]> => {
+export const deserializeRewards = (json: unknown): Map<any, any> => {
   const publicKeyHex = /^(01[0-9a-fA-F]{64}|02[0-9a-fA-F]{66})$/;
   let entries: unknown[];
   if (Array.isArray(json)) {

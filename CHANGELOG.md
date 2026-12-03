@@ -24,6 +24,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `strictResponseId` option on `RpcClient` and `SpeculativeClient` rejects a response with a mismatched `id`
 - `HttpHandler.setRedirectPolicy('platform')` lets the platform follow redirects and forward custom headers
 - `BlockGlobalAddr` supports the `ProtocolVersion` and `AddressableEntity` keys, and `ByteCode` supports V2 Wasm
+- `Transfer.toJSON()`
+- `Package.userGroups` and `Package.disabledVersionKeys`
+- `TransformKind.parseAsWriteNamedKeyValue()`
 
 ### Fixed
 
@@ -82,6 +85,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `Key.bytes()`, `BlockGlobalAddr` and `ByteCode` accepted a missing or conflicting variant
 - `DelegationKind.fromJSON()` accepted a purse that is not 32 bytes
 - `Hold.blockTime` read from JSON was not a `Date`, and `BalanceHoldAddr` accepted block times beyond the `Date` range
+- `EraEndV2.rewards` was empty for the node's JSON object form
+- `TransformKind` predicates matched substrings at any depth, misclassifying `AddressableEntity`, `ContractPackage`, `MessageTopic` and `WriteContractWasm` writes
+- `ExecutionResult` motes fields read numeric `0` as `undefined` and threw on a missing `consumed`
+- `ExecutionResult.fromV1()` left `cost`, `refund`, `currentPrice`, `payment`, `transfers` and `limit` unset for failed deploys
+- `Transfer` inside `StoredValue` and execution results did not parse back after serialization
+- `BlockBodyV2` serialization kept one transaction per lane and wrote `V1` instead of `Version1`
+- Block transactions in lanes other than 0–5 were dropped
+- `Package` groups and disabled versions came back as arrays of `undefined`
+- `EntryPointAccess` accepted non-array groups and wrote them, or an empty access, as `Public`
+- `SeigniorageAllocation` accepted missing public keys or amounts and several variants at once
+- `DelegationKind` with a purse did not parse back after serialization
+- `Hash` shared its byte array with the caller
+- `URef` accepted access-right names and, in `setAccess()`, out-of-range values
 
 ### Changed
 
@@ -90,6 +106,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A `List` or `Map` whose element type encodes in zero bytes and holds no `Any` accepts only count 0
 - A `Map` decoded with a repeated key holds one entry with its last value and re-encodes to the original bytes
 - `CLValueMap` lookups by string return the first of keys that print alike
+
+### Deprecated
+
+- `Package.groups`, `Package.disabledVersions`, `NamedKeyKind` and `TransformKind.parseAsWriteNamedKey()`
 
 ### [5.3.1] - 2026-11-02
 
