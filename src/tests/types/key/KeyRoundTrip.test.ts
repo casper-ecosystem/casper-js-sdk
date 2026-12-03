@@ -54,6 +54,9 @@ const nodeBytes: Array<[label: string, hex: string]> = [
   ['EntryPoint V1', `1700${CONTRACT}${'ee'.repeat(32)}`],
   ['EntryPoint V2', `1701${CONTRACT}01020304`],
   ['State', `18${CONTRACT}`],
+  ['Message topic', `13${CONTRACT}${'ab'.repeat(32)}00`],
+  ['Message index 0', `13${CONTRACT}${'ab'.repeat(32)}0100000000`],
+  ['Message index 15', `13${CONTRACT}${'ab'.repeat(32)}010f000000`],
   ['RewardsHandling', `19${zeros(32)}`]
 ];
 

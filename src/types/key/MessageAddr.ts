@@ -97,8 +97,10 @@ export class MessageAddr {
       hashAddr = `${parts[0]}-${parts[1]}-${parts[2]}`;
       topicHash = parts[3];
 
-      if (parts[4].length === 0) {
-        throw new Error('Key not valid. Expected a non-empty message index.');
+      if (!/^[0-9a-fA-F]{1,8}$/.test(parts[4])) {
+        throw new Error(
+          'MessageAddr.fromString: message index must be 1 to 8 hex digits'
+        );
       }
 
       index = parseInt(parts[4], 16);
@@ -118,14 +120,14 @@ export class MessageAddr {
    */
   toPrefixedString(): string {
     let result = PrefixNameMessage;
-    if (!this.messageIndex) {
+    if (this.messageIndex === undefined) {
       result += TopicPrefix;
     }
     result += this.entityAddr.toPrefixedString();
     result += '-' + this.topicNameHash.toHex();
 
     if (this.messageIndex !== undefined) {
-      result += `-${this.messageIndex}`;
+      result += `-${this.messageIndex.toString(16)}`;
     }
 
     return result;
@@ -150,25 +152,35 @@ export class MessageAddr {
   static fromBytes(bytes: Uint8Array): IResultWithBytes<MessageAddr> {
     const entityAddr = EntityAddr.fromBytes(bytes);
     const topicNameHash = Hash.fromBytes(entityAddr.bytes);
-    let remainder = topicNameHash.bytes;
+    const remainder = topicNameHash.bytes;
 
-    let messageIndex: number | undefined;
-    if (remainder.length >= 4) {
-      messageIndex = new DataView(
-        remainder.buffer,
-        remainder.byteOffset,
-        4
-      ).getUint32(0, true);
-      remainder = remainder.subarray(4);
+    if (remainder.length < 1) {
+      throw new Error('MessageAddr.fromBytes: missing message index tag');
     }
+    const tag = remainder[0];
+    if (tag === 0) {
+      return {
+        result: new MessageAddr(entityAddr.result, topicNameHash.result),
+        bytes: remainder.subarray(1)
+      };
+    }
+    if (tag !== 1) {
+      throw new Error(
+        `MessageAddr.fromBytes: invalid message index tag ${tag}`
+      );
+    }
+    if (remainder.length < 5) {
+      throw new Error('MessageAddr.fromBytes: message index needs 4 bytes');
+    }
+    const index = new DataView(
+      remainder.buffer,
+      remainder.byteOffset + 1,
+      4
+    ).getUint32(0, true);
 
     return {
-      result: new MessageAddr(
-        entityAddr?.result,
-        topicNameHash?.result,
-        messageIndex
-      ),
-      bytes: remainder
+      result: new MessageAddr(entityAddr.result, topicNameHash.result, index),
+      bytes: remainder.subarray(5)
     };
   }
 
@@ -180,19 +192,22 @@ export class MessageAddr {
   toBytes(): Uint8Array {
     const entityBytes = this.entityAddr.toBytes();
     const topicBytes = this.topicNameHash.toBytes();
+    const hasIndex = this.messageIndex !== undefined;
     const result = new Uint8Array(
-      entityBytes.length +
-        topicBytes.length +
-        (this.messageIndex !== undefined ? 4 : 0)
+      entityBytes.length + topicBytes.length + (hasIndex ? 5 : 1)
     );
 
     result.set(entityBytes);
     result.set(topicBytes, entityBytes.length);
 
-    if (this.messageIndex !== undefined) {
-      const indexBuffer = new Uint8Array(4);
-      new DataView(indexBuffer.buffer).setUint32(0, this.messageIndex, true);
-      result.set(indexBuffer, entityBytes.length + topicBytes.length);
+    const tagOffset = entityBytes.length + topicBytes.length;
+    if (hasIndex) {
+      result[tagOffset] = 1;
+      new DataView(result.buffer).setUint32(
+        tagOffset + 1,
+        this.messageIndex!,
+        true
+      );
     }
 
     return result;
