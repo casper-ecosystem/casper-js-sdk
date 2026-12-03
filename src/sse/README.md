@@ -77,16 +77,18 @@ sseClient.start(lastEventID);
 - **start**
 
   ```ts
-  start(eventId?: number): void
+  start(eventId?: number, onError?: (error: SseError) => void): void
   ```
 
   Opens the connection to the SSE endpoint, optionally starting from a given event ID (a non-negative integer), and begins processing incoming events. Calling it while a stream is open closes the previous stream first. After a reconnect the client resumes from the event after the last one it received.
+
+  `onError` receives an `SseError` for stream failures (`code` holds the HTTP status of an HTTP error) and for errors thrown by event handlers (`cause` holds the thrown value). Without it, errors are logged with `console.error`.
 
 - **stop**
   ```ts
   stop(): void
   ```
-  Closes the SSE connection, stopping further event processing.
+  Closes the SSE connection, stopping further event processing, and cancels any pending reconnect.
 
 ---
 
