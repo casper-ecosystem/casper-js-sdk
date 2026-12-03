@@ -175,3 +175,37 @@ describe('Key.fromBytes() at the end of the input', () => {
     expect(rest.length).to.equal(0);
   });
 });
+
+describe('Key padded and half-built keys', () => {
+  const fromHex = (hex: string) => Uint8Array.from(Buffer.from(hex, 'hex'));
+  const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
+  const zeros = (n: number) => '00'.repeat(n);
+
+  it('RewardsHandling accepts zero padding', () => {
+    const { result, bytes } = Key.fromBytes(fromHex(`19${zeros(32)}`));
+
+    expect(result.type).to.equal(KeyTypeID.RewardsHandling);
+    expect(bytes).to.have.lengthOf(0);
+  });
+
+  it('RewardsHandling ignores the padding value and re-encodes zeros', () => {
+    const { result, bytes } = Key.fromBytes(fromHex(`19${zeros(31)}01`));
+
+    expect(bytes).to.have.lengthOf(0);
+    expect(hex(result.bytes())).to.equal(`19${zeros(32)}`);
+  });
+
+  it('bytes() throws when the payload for the type is missing', () => {
+    const key = new Key();
+    key.type = KeyTypeID.Hash;
+
+    expect(() => key.bytes()).to.throw('Key.bytes:');
+  });
+
+  it('bytes() throws for an unknown type', () => {
+    const key = new Key();
+    key.type = 99 as KeyTypeID;
+
+    expect(() => key.bytes()).to.throw('Key.bytes:');
+  });
+});

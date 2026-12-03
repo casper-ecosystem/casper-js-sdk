@@ -1,4 +1,5 @@
 import { jsonObject, jsonMember } from 'typedjson';
+import { concat } from '@ethersproject/bytes';
 import { PrefixName } from './PrefixName';
 import { AccountHash } from './Account';
 import { Hash } from './Hash';
@@ -129,6 +130,8 @@ export const keyIDbyPrefix = new Map<PrefixName, KeyTypeID>([
  * Default byte length for keys.
  */
 export const KEY_DEFAULT_BYTE_LENGTH = 32;
+
+const BLOCK_GLOBAL_PADDING_LENGTH = 31;
 
 /**
  * Represents a Key that can identify different types of entities in the system.
@@ -293,62 +296,99 @@ export class Key {
 
     switch (this.type) {
       case KeyTypeID.Balance:
-        return Key.concatBytes(this.balance?.toBytes(), typeBytes);
+        return Key.concatBytes(this.balance?.toBytes(), typeBytes, this.type);
       case KeyTypeID.Bid:
-        return Key.concatBytes(this.bid?.toBytes(), typeBytes);
+        return Key.concatBytes(this.bid?.toBytes(), typeBytes, this.type);
       case KeyTypeID.Withdraw:
-        return Key.concatBytes(this.withdraw?.toBytes(), typeBytes);
+        return Key.concatBytes(this.withdraw?.toBytes(), typeBytes, this.type);
       case KeyTypeID.SystemContractRegistry:
         return Key.concatBytes(
           this.systemContactRegistry?.toBytes(),
-          typeBytes
+          typeBytes,
+          this.type
         );
       case KeyTypeID.Unbond:
-        return Key.concatBytes(this.unbond?.toBytes(), typeBytes);
+        return Key.concatBytes(this.unbond?.toBytes(), typeBytes, this.type);
       case KeyTypeID.ChainspecRegistry:
-        return Key.concatBytes(this.chainspecRegistry?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.chainspecRegistry?.toBytes(),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.ChecksumRegistry:
-        return Key.concatBytes(this.checksumRegistry?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.checksumRegistry?.toBytes(),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.EraSummary:
-        return Key.concatBytes(this.eraSummary?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.eraSummary?.toBytes(),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.Account:
-        return Key.concatBytes(this.account?.toBytes(), typeBytes);
+        return Key.concatBytes(this.account?.toBytes(), typeBytes, this.type);
       case KeyTypeID.Hash:
-        return Key.concatBytes(this.hash?.toBytes(), typeBytes);
+        return Key.concatBytes(this.hash?.toBytes(), typeBytes, this.type);
       case KeyTypeID.EraId:
-        return Key.concatBytes(this.era?.toBytes(), typeBytes);
+        return Key.concatBytes(this.era?.toBytes(), typeBytes, this.type);
       case KeyTypeID.URef:
-        return Key.concatBytes(this.uRef?.bytes(), typeBytes);
+        return Key.concatBytes(this.uRef?.bytes(), typeBytes, this.type);
       case KeyTypeID.Transfer:
-        return Key.concatBytes(this.transfer?.toBytes(), typeBytes);
+        return Key.concatBytes(this.transfer?.toBytes(), typeBytes, this.type);
       case KeyTypeID.DeployInfo:
-        return Key.concatBytes(this.deploy?.toBytes(), typeBytes);
+        return Key.concatBytes(this.deploy?.toBytes(), typeBytes, this.type);
       case KeyTypeID.Dictionary:
-        return Key.concatBytes(this.dictionary?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.dictionary?.toBytes(),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.BidAddr:
-        return Key.concatBytes(this.bidAddr?.toBytes(), typeBytes);
+        return Key.concatBytes(this.bidAddr?.toBytes(), typeBytes, this.type);
       case KeyTypeID.Package:
-        return Key.concatBytes(this.package?.toBytes(), typeBytes);
+        return Key.concatBytes(this.package?.toBytes(), typeBytes, this.type);
       case KeyTypeID.AddressableEntity:
-        return Key.concatBytes(this.addressableEntity?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.addressableEntity?.toBytes(),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.ByteCode:
-        return Key.concatBytes(this.byteCode?.toBytes(), typeBytes);
+        return Key.concatBytes(this.byteCode?.toBytes(), typeBytes, this.type);
       case KeyTypeID.Message:
-        return Key.concatBytes(this.message?.toBytes(), typeBytes);
+        return Key.concatBytes(this.message?.toBytes(), typeBytes, this.type);
       case KeyTypeID.NamedKey:
-        return Key.concatBytes(this.namedKey?.toBytes(), typeBytes);
+        return Key.concatBytes(this.namedKey?.toBytes(), typeBytes, this.type);
       case KeyTypeID.BlockGlobal:
-        return Key.concatBytes(this.blockGlobal?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.blockGlobal &&
+            concat([
+              this.blockGlobal.toBytes(),
+              new Uint8Array(BLOCK_GLOBAL_PADDING_LENGTH)
+            ]),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.BalanceHold:
-        return Key.concatBytes(this.balanceHold?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.balanceHold?.toBytes(),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.EntryPoint:
-        return Key.concatBytes(this.entryPoint?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.entryPoint?.toBytes(),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.State:
-        return Key.concatBytes(this.state?.toBytes(), typeBytes);
+        return Key.concatBytes(this.state?.toBytes(), typeBytes, this.type);
       case KeyTypeID.RewardsHandling:
-        return Key.concatBytes(Key.paddingBytes(), typeBytes);
+        return Key.concatBytes(Key.paddingBytes(), typeBytes, this.type);
       default:
-        return new Uint8Array();
+        throw new Error(`Key.bytes: unknown key type ${this.type}`);
     }
   }
 
@@ -362,14 +402,20 @@ export class Key {
 
   /**
    * Concatenates the type and field bytes.
-   * @param typeBytes - The bytes representing the type.
    * @param fieldBytes - The bytes representing the field.
+   * @param typeBytes - The bytes representing the type.
+   * @param type - The key type, named in the error when the field is missing.
    * @returns A Uint8Array with concatenated type and field bytes.
+   * @throws Error if the field is missing.
    */
   private static concatBytes(
-    fieldBytes: Uint8Array = Uint8Array.from([]),
-    typeBytes?: Uint8Array
+    fieldBytes: Uint8Array | undefined,
+    typeBytes: Uint8Array | undefined,
+    type: KeyTypeID
   ): Uint8Array {
+    if (!fieldBytes) {
+      throw new Error(`Key.bytes: missing payload for key type ${type}`);
+    }
     if (typeBytes) {
       const result = new Uint8Array(typeBytes.length + fieldBytes.length);
       result.set(typeBytes);
@@ -605,8 +651,16 @@ export class Key {
       case KeyTypeID.BlockGlobal: {
         const { result: blockGlobal, bytes: blockGlobalBytes } =
           BlockGlobalAddr.fromBytes(contentBytes);
+        if (blockGlobalBytes.length < BLOCK_GLOBAL_PADDING_LENGTH) {
+          throw new Error(
+            'Key.fromBytes: BlockGlobal key is missing its 31 padding bytes'
+          );
+        }
         result.blockGlobal = blockGlobal;
-        return { result, bytes: blockGlobalBytes };
+        return {
+          result,
+          bytes: blockGlobalBytes.subarray(BLOCK_GLOBAL_PADDING_LENGTH)
+        };
       }
       case KeyTypeID.BalanceHold: {
         const { result: balanceHold, bytes: balanceHoldBytes } =

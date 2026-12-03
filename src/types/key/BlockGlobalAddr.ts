@@ -103,9 +103,15 @@ export class BlockGlobalAddr {
     const tag = getBlockGlobalAddrTag(tagByte);
 
     if (tag === BlockGlobalAddrTag.BlockTime) {
-      return { result: new BlockGlobalAddr({}, undefined), bytes };
+      return {
+        result: new BlockGlobalAddr({}, undefined),
+        bytes: bytes.subarray(1)
+      };
     } else if (tag === BlockGlobalAddrTag.MessageCount) {
-      return { result: new BlockGlobalAddr(undefined, {}), bytes };
+      return {
+        result: new BlockGlobalAddr(undefined, {}),
+        bytes: bytes.subarray(1)
+      };
     }
 
     throw new Error('Unexpected BlockGlobalAddr type');

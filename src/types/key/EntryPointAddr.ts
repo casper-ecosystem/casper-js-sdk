@@ -214,6 +214,11 @@ export class EntryPointAddr {
     const rem = entityAddr.bytes;
 
     if (entryPointTag === EntryPointTag.V1EntryPoint) {
+      if (rem.length < 32) {
+        throw new EntryPointError(
+          'EntryPointAddr.fromBytes: expected 32 name bytes'
+        );
+      }
       const nameBytes = rem.subarray(0, 32);
       return {
         result: new EntryPointAddr(
@@ -222,6 +227,11 @@ export class EntryPointAddr {
         bytes: rem.subarray(32)
       };
     } else if (entryPointTag === EntryPointTag.V2EntryPoint) {
+      if (rem.length < 4) {
+        throw new EntryPointError(
+          'EntryPointAddr.fromBytes: expected a 4-byte selector'
+        );
+      }
       const selector = new DataView(rem.buffer, rem.byteOffset, 4).getUint32(
         0,
         true

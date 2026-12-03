@@ -110,14 +110,15 @@ export class ByteCode {
     const kind = this.newByteCodeKindFromByte(tag);
     switch (kind) {
       case ByteCodeKind.EmptyKind:
-        return { result: new ByteCode(undefined, true), bytes };
-      case ByteCodeKind.V1CasperWasmKind: {
-        const wasmHash = Hash.fromBytes(
-          bytes.subarray(1, Hash.ByteHashLen + 1)
-        );
         return {
-          result: new ByteCode(wasmHash?.result),
-          bytes: wasmHash?.bytes
+          result: new ByteCode(undefined, true),
+          bytes: bytes.subarray(1)
+        };
+      case ByteCodeKind.V1CasperWasmKind: {
+        const wasmHash = Hash.fromBytes(bytes.subarray(1));
+        return {
+          result: new ByteCode(wasmHash.result),
+          bytes: wasmHash.bytes
         };
       }
       default:
