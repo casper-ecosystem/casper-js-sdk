@@ -3,7 +3,7 @@ import { expect } from 'vitest';
 import { Conversions } from '../../types';
 
 describe('Conversions', () => {
-  it('should convert CSPR to motes correctly', function() {
+  it('should convert CSPR to motes correctly', function () {
     const bal1 = Conversions.csprToMotes(1).toString();
     const bal2 = Conversions.csprToMotes('123400047000').toString();
     const bal3 = Conversions.csprToMotes(
@@ -37,7 +37,7 @@ describe('Conversions', () => {
     );
   });
 
-  it('should convert motes to CSPR correctly', function() {
+  it('should convert motes to CSPR correctly', function () {
     const bal1 = Conversions.motesToCSPR('1');
     const bal2 = Conversions.motesToCSPR('123400047000');
     const bal3 = Conversions.motesToCSPR(
@@ -56,5 +56,55 @@ describe('Conversions', () => {
     expect(() => Conversions.motesToCSPR('-100')).to.throw(
       'Motes cannot be negative number'
     );
+  });
+});
+
+describe('Conversions.decodeBase16', () => {
+  it('decodes lowercase, uppercase and empty hex', () => {
+    expect(Array.from(Conversions.decodeBase16('48656c6c6f'))).toEqual([
+      72, 101, 108, 108, 111
+    ]);
+    expect(Array.from(Conversions.decodeBase16('48656C6c6F'))).toEqual([
+      72, 101, 108, 108, 111
+    ]);
+    expect(Conversions.decodeBase16('')).toHaveLength(0);
+  });
+
+  it.each(['05zz', '1g', 'abc', '0x12', 'ab cd'])('rejects %j', input => {
+    expect(() => Conversions.decodeBase16(input)).toThrow('Invalid hex string');
+  });
+
+  it('rejects a long odd-length string in linear time', () => {
+    const start = Date.now();
+    expect(() => Conversions.decodeBase16('a'.repeat(1_000_001))).toThrow(
+      'Invalid hex string'
+    );
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+});
+
+describe('Conversions.decodeBase64', () => {
+  it('decodes canonical padded base64 and the empty string', () => {
+    expect(Array.from(Conversions.decodeBase64('SGVsbG8='))).toEqual([
+      72, 101, 108, 108, 111
+    ]);
+    expect(Conversions.decodeBase64('')).toHaveLength(0);
+  });
+
+  it.each(['SGV*bG8=', 'SGVsbG8', '-_8=', 'SGVsbG9=', 'SGVs\nbG8='])(
+    'rejects %j',
+    input => {
+      expect(() => Conversions.decodeBase64(input)).toThrow(
+        'Invalid base64 string'
+      );
+    }
+  );
+
+  it('rejects a long malformed string in linear time', () => {
+    const start = Date.now();
+    expect(() => Conversions.decodeBase64('A'.repeat(1_000_001))).toThrow(
+      'Invalid base64 string'
+    );
+    expect(Date.now() - start).toBeLessThan(1000);
   });
 });

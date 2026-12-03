@@ -25,6 +25,7 @@ export class Conversions {
    *
    * @param base64String - The Base-64 encoded string to be decoded.
    * @returns A `Uint8Array` containing the decoded bytes.
+   * @throws Error if the input is not canonical padded standard-alphabet Base-64.
    *
    * @example
    * const base64 = "SGVsbG8=";
@@ -32,7 +33,12 @@ export class Conversions {
    * console.log(bytes); // Outputs: Uint8Array(5) [72, 101, 108, 108, 111]
    */
   static decodeBase64(base64String: string): Uint8Array {
-    return new Uint8Array(Buffer.from(base64String, 'base64'));
+    const bytes = Buffer.from(base64String, 'base64');
+    // Re-encoding rejects every input Buffer would have decoded leniently.
+    if (bytes.toString('base64') !== base64String) {
+      throw new Error('Invalid base64 string');
+    }
+    return new Uint8Array(bytes);
   }
 
   /**
@@ -70,6 +76,7 @@ export class Conversions {
    *
    * @param base16String - The Base-16 encoded string to be decoded.
    * @returns A `Uint8Array` containing the decoded bytes.
+   * @throws Error if the input has odd length or contains a non-hex character.
    *
    * @example
    * const base16 = "48656c6c6f";
@@ -77,6 +84,9 @@ export class Conversions {
    * console.log(bytes); // Outputs: Uint8Array(5) [72, 101, 108, 108, 111]
    */
   static decodeBase16(base16String: string): Uint8Array {
+    if (base16String.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(base16String)) {
+      throw new Error('Invalid hex string');
+    }
     return new Uint8Array(Buffer.from(base16String, 'hex'));
   }
 
@@ -96,11 +106,13 @@ export class Conversions {
    */
   static csprToMotes(cspr: string | number): BigNumber {
     if (typeof cspr === 'string' && !/^\d+(\.\d+)?$/.test(cspr)) {
-      throw new Error('Invalid input: cspr must be a string representing a valid positive number.');
+      throw new Error(
+        'Invalid input: cspr must be a string representing a valid positive number.'
+      );
     }
 
     // eslint-disable-next-line prefer-const
-    let [integerPart, decimalPart = ""] = cspr.toString().split('.');
+    let [integerPart, decimalPart = ''] = cspr.toString().split('.');
     let result = BigNumber.from(integerPart).mul(10 ** 9);
 
     if (decimalPart.length > 0) {
@@ -136,7 +148,7 @@ export class Conversions {
 
     const resultStr = motesBigNumber.toBigInt().toString();
 
-    const integerPart = resultStr.slice(0, -9) || "0";
+    const integerPart = resultStr.slice(0, -9) || '0';
     const decimalPart = resultStr.slice(-9).padStart(9, '0');
 
     return `${integerPart}.${decimalPart}`.replace(/\.?0+$/, '');

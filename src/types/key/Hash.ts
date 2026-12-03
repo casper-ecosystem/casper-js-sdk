@@ -1,5 +1,6 @@
 import { jsonObject } from 'typedjson';
 import { IResultWithBytes } from '../clvalue';
+import { Conversions } from '../Conversions';
 
 /**
  * Represents a cryptographic hash.
@@ -33,7 +34,7 @@ export class Hash {
    * Creates a Hash instance from a hexadecimal string.
    * @param source - The hexadecimal string representation of the hash.
    * @returns A new Hash instance.
-   * @throws Error if the string length does not match the expected hash length.
+   * @throws Error if the string length does not match the expected hash length or it is not valid hex.
    */
   static fromHex(source: string): Hash {
     if (source.length !== Hash.StringHashLen) {
@@ -41,7 +42,7 @@ export class Hash {
         `Invalid string length, expected ${Hash.StringHashLen} characters.`
       );
     }
-    const bytes = Uint8Array.from(Buffer.from(source, 'hex'));
+    const bytes = Conversions.decodeBase16(source);
     return new Hash(bytes);
   }
 
