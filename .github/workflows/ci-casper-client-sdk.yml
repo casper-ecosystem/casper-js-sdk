@@ -42,6 +42,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Use Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 #v7.1.0
@@ -50,7 +52,7 @@ jobs:
           cache: 'npm'
 
       - name: Install
-        run: npm install
+        run: npm ci
 
       # `.npmrc` sets ignore-scripts=true, so the install above runs no lifecycle
       # script; this runs the ones `lavamoat.allowScripts` permits — currently none.
@@ -71,6 +73,9 @@ jobs:
 
       - name: Lints
         run: npm run lint:ci
+
+      - name: Script tests
+        run: npm run test:scripts
 
       # Full scope, not just the dependency findings: dead code fails here
       # rather than waiting for someone to run the report by hand.
@@ -148,7 +153,7 @@ jobs:
           retention-days: 1
 
   # The per-change e2e signal: one leg, read-path plus a single transfer, to stay
-  # inside ~5 minutes. Pinned image tags cannot drift between two PRs, so the
+  # inside ~5 minutes. Pinned image digests cannot drift between two PRs, so the
   # full tag × Node matrix runs weekly in `scheduled-e2e.yml` instead.
   e2e-smoke:
     runs-on: ubuntu-22.04
@@ -157,9 +162,9 @@ jobs:
     timeout-minutes: 15
     services:
       casper-nctl:
-        # Newest pinned tag; `e2e/supported-tags.json` records the build_version
-        # it actually serves, which the tag name does not reliably encode.
-        image: makesoftware/casper-nctl:v222
+        # Newest pinned image: the digest pins it, the tag is a label. Move both together,
+        # with the scheduled-e2e matrix and `e2e/supported-tags.json`.
+        image: makesoftware/casper-nctl:v222@sha256:4bd25680fe4170dc645939ce0e71675b661a7e28ec84a1d0ab29a255d987c305
         # Named so the faucet-key step below can `docker exec` into it.
         options: --name casper-nctl
         env:
@@ -171,6 +176,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Use Node.js 22.x
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 #v7.1.0
@@ -179,7 +186,7 @@ jobs:
           cache: 'npm'
 
       - name: Install
-        run: npm install
+        run: npm ci
 
       - name: Run allowed dependency scripts
         run: npx allow-scripts
@@ -226,6 +233,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Use Node.js 18.x
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 #v7.1.0
@@ -247,7 +256,7 @@ jobs:
           npm init -y >/dev/null
           # --engine-strict, or this job cannot fail on what it exists to prove:
           # npm otherwise just warns EBADENGINE and installs anyway.
-          npm install --engine-strict ./*.tgz
+          npm install --engine-strict --ignore-scripts ./*.tgz
 
       - name: Smoke test the published artifact
         run: node "$RUNNER_TEMP/consumer/smoke.js"
@@ -261,6 +270,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Use Node.js 22.x
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 #v7.1.0
@@ -269,14 +280,14 @@ jobs:
           cache: 'npm'
 
       - name: Install
-        run: npm install
+        run: npm ci
 
       - name: Fetch the Node 18 typings floor
         run: |
           mkdir -p "$RUNNER_TEMP/node18-types"
           cd "$RUNNER_TEMP/node18-types"
           npm init -y >/dev/null
-          npm install --no-audit --no-fund '@types/node@^18'
+          npm install --no-audit --no-fund --ignore-scripts '@types/node@^18'
 
       - name: Type-check src against @types/node@18
         run: npx tsc -p tsconfig.node18.json --typeRoots "$RUNNER_TEMP/node18-types/node_modules/@types"

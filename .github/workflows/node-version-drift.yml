@@ -1,6 +1,6 @@
 name: node-version-drift
 
-# The cheap half of the e2e schedule: pinned image tags cannot drift, so the one
+# The cheap half of the e2e schedule: pinned image digests cannot drift, so the one
 # thing a cron catches that a PR run cannot is the live *networks* moving past
 # what we test against. Two HTTP calls, not a node container — hence its own job.
 on:
@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Use Node.js 22.x
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 #v7.1.0
