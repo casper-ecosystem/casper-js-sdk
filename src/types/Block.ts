@@ -10,7 +10,6 @@ import {
 } from './Transaction';
 import { PublicKey } from './keypair';
 import { HexBytes } from './HexBytes';
-import { getEnumKeyByValue } from '../utils';
 
 /**
  * Represents a proof containing a public key and a signature, used for validating the authenticity of data.
@@ -428,59 +427,39 @@ export class BlockTransaction {
    * console.log(transactions); // Outputs an array of BlockTransaction instances.
    */
   public static fromJSON(data: any): BlockTransaction[] {
-    const serializer = new TypedJSON(TransactionHash);
-    const source = {
-      Mint: (data['0'] || []).map((json: any) => serializer.parse(json)),
-      Auction: (data['1'] || []).map((json: any) => serializer.parse(json)),
-      InstallUpgrade: (data['2'] || []).map((json: any) =>
-        serializer.parse(json)
-      ),
-      Large: (data['3'] || []).map((json: any) => serializer.parse(json)),
-      Medium: (data['4'] || []).map((json: any) => serializer.parse(json)),
-      Small: (data['5'] || []).map((json: any) => serializer.parse(json))
-    };
-
-    const transactions: BlockTransaction[] = [];
-    transactions.push(
-      ...getBlockTransactionsFromTransactionHashes(
-        source.Mint,
-        TransactionCategory.Mint
-      ),
-      ...getBlockTransactionsFromTransactionHashes(
-        source.Auction,
-        TransactionCategory.Auction
-      ),
-      ...getBlockTransactionsFromTransactionHashes(
-        source.InstallUpgrade,
-        TransactionCategory.InstallUpgrade
-      ),
-      ...getBlockTransactionsFromTransactionHashes(
-        source.Large,
-        TransactionCategory.Large
-      ),
-      ...getBlockTransactionsFromTransactionHashes(
-        source.Medium,
-        TransactionCategory.Medium
-      ),
-      ...getBlockTransactionsFromTransactionHashes(
-        source.Small,
-        TransactionCategory.Small
-      )
-    );
-
-    return transactions;
+    return readLanes(data ?? {});
   }
 
   public toJSON(): string {
     return JSON.stringify({
       [this.category.toString()]: [
         {
-          [getEnumKeyByValue(TransactionVersion, this.version) ??
-          '']: this.hash.toJSON()
+          [this.version === TransactionVersion.V1 ? 'Version1' : 'Deploy']:
+            this.hash.toJSON()
         }
       ]
     });
   }
+}
+
+function readLanes(source: Record<string, unknown>): BlockTransaction[] {
+  const serializer = new TypedJSON(TransactionHash);
+  const lanes = Object.keys(source).map(key => {
+    if (!/^\d+$/.test(key) || Number(key) > 255) {
+      throw new Error(`Invalid transaction lane: ${key}`);
+    }
+    return Number(key);
+  });
+  lanes.sort((x, y) => x - y);
+
+  return lanes.flatMap(lane =>
+    getBlockTransactionsFromTransactionHashes(
+      ((source[lane.toString()] as unknown[]) ?? []).map(
+        json => serializer.parse(json) as TransactionHash
+      ),
+      lane as TransactionCategory
+    )
+  );
 }
 
 /**
@@ -543,61 +522,7 @@ function getBlockTransactionsFromTransactionHashes(
  * console.log(transactions); // Outputs an array of BlockTransaction instances for Mint and Auction transactions.
  */
 export function parseBlockTransactions(data: string): BlockTransaction[] {
-  const source = JSON.parse(data) as {
-    '0'?: TransactionHash[];
-    '1'?: TransactionHash[];
-    '2'?: TransactionHash[];
-    '3'?: TransactionHash[];
-    '4'?: TransactionHash[];
-    '5'?: TransactionHash[];
-  };
-
-  const result: BlockTransaction[] = [];
-
-  if (source['0'])
-    result.push(
-      ...getBlockTransactionsFromTransactionHashes(
-        source['0'],
-        TransactionCategory.Mint
-      )
-    );
-  if (source['1'])
-    result.push(
-      ...getBlockTransactionsFromTransactionHashes(
-        source['1'],
-        TransactionCategory.Auction
-      )
-    );
-  if (source['2'])
-    result.push(
-      ...getBlockTransactionsFromTransactionHashes(
-        source['2'],
-        TransactionCategory.InstallUpgrade
-      )
-    );
-  if (source['3'])
-    result.push(
-      ...getBlockTransactionsFromTransactionHashes(
-        source['3'],
-        TransactionCategory.Large
-      )
-    );
-  if (source['4'])
-    result.push(
-      ...getBlockTransactionsFromTransactionHashes(
-        source['4'],
-        TransactionCategory.Medium
-      )
-    );
-  if (source['5'])
-    result.push(
-      ...getBlockTransactionsFromTransactionHashes(
-        source['5'],
-        TransactionCategory.Small
-      )
-    );
-
-  return result;
+  return readLanes(JSON.parse(data));
 }
 
 /**
@@ -922,13 +847,15 @@ export class BlockBodyV2 {
   @jsonMember(BlockTransaction, {
     name: 'transactions',
     deserializer: (json: any) => BlockTransaction.fromJSON(json),
-    serializer: (value: BlockTransaction[]) => {
-      return {
-        ...value.reduce((acc, tx) => {
-          return { ...acc, ...JSON.parse(tx.toJSON()) };
-        }, {})
-      };
-    }
+    serializer: (value: BlockTransaction[]) =>
+      value.reduce<Record<string, unknown[]>>((acc, tx) => {
+        const [lane, entries] = Object.entries(JSON.parse(tx.toJSON()))[0] as [
+          string,
+          unknown[]
+        ];
+        acc[lane] = [...(acc[lane] ?? []), ...entries];
+        return acc;
+      }, {})
   })
   public transactions: BlockTransaction[];
 

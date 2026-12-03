@@ -1,7 +1,19 @@
 import { describe, it, expect } from 'vitest';
 import { TypedJSON } from 'typedjson';
 
-import { Block, BlockWrapper, BlockV1, BlockV2, Proof } from '../../types';
+import {
+  Block,
+  BlockBodyV2,
+  BlockTransaction,
+  BlockWrapper,
+  BlockV1,
+  BlockV2,
+  Hash,
+  Proof,
+  TransactionCategory,
+  TransactionVersion,
+  parseBlockTransactions
+} from '../../types';
 import { getBlockByHashJson } from '../data';
 import getBlockByHashV1Json from '../data/rpc_response/get_block_by_hash_v1.json';
 import { expectTimestampRejected, ZLESS_TIMESTAMP } from '../timestamp';
@@ -115,6 +127,101 @@ describe('Block', () => {
 
       expect(built.hash.toHex()).to.equal(block.Version1.hash);
       expect(built.proofs).to.deep.equal(blockV1.proofs);
+    });
+  });
+
+  describe('block transactions', () => {
+    const h1 = '11'.repeat(32);
+    const h2 = '22'.repeat(32);
+    const h3 = '33'.repeat(32);
+    const bodyJson = (transactions: unknown) => ({
+      transactions,
+      rewarded_signatures: []
+    });
+    const parse = (transactions: unknown) =>
+      new TypedJSON(BlockBodyV2).parse(bodyJson(transactions));
+
+    it('serializes every transaction of a lane', () => {
+      const transactions = {
+        '5': [{ Version1: h1 }, { Version1: h2 }],
+        '3': [{ Deploy: h3 }]
+      };
+      const body = parse(transactions)!;
+      const out = new TypedJSON(BlockBodyV2).toPlainJson(body) as any;
+      expect(out.transactions).to.deep.equal({
+        '3': [{ Deploy: h3 }],
+        '5': [{ Version1: h1 }, { Version1: h2 }]
+      });
+    });
+
+    it('round-trips in ascending lane order', () => {
+      const body = parse({
+        '5': [{ Version1: h1 }, { Version1: h2 }],
+        '3': [{ Deploy: h3 }]
+      })!;
+      const again = new TypedJSON(BlockBodyV2).parse(
+        new TypedJSON(BlockBodyV2).toPlainJson(body) as object
+      )!;
+      expect(again.transactions.map(t => t.category)).to.deep.equal([3, 5, 5]);
+      expect(again.transactions.map(t => t.version)).to.deep.equal([
+        TransactionVersion.Deploy,
+        TransactionVersion.V1,
+        TransactionVersion.V1
+      ]);
+      expect(again.transactions.map(t => t.hash.toHex())).to.deep.equal([
+        h3,
+        h1,
+        h2
+      ]);
+    });
+
+    it('writes Version1 for V1 transactions', () => {
+      const tx = new BlockTransaction(
+        TransactionCategory.Small,
+        TransactionVersion.V1,
+        Hash.fromHex(h1)
+      );
+      expect(tx.toJSON()).to.equal(`{"5":[{"Version1":"${h1}"}]}`);
+    });
+
+    it('writes Deploy for deploy transactions', () => {
+      const tx = new BlockTransaction(
+        TransactionCategory.Large,
+        TransactionVersion.Deploy,
+        Hash.fromHex(h3)
+      );
+      expect(tx.toJSON()).to.equal(`{"3":[{"Deploy":"${h3}"}]}`);
+    });
+
+    it('reads lanes above 5', () => {
+      const body = parse({ '6': [{ Version1: h1 }] })!;
+      expect(body.transactions).to.have.length(1);
+      expect(body.transactions[0].category).to.equal(6);
+    });
+
+    it('reads lanes above 5 in parseBlockTransactions', () => {
+      const txs = parseBlockTransactions(`{"7":[{"Deploy":"${h3}"}]}`);
+      expect(txs).to.have.length(1);
+      expect(txs[0].category).to.equal(7);
+    });
+
+    it('rejects a non-numeric lane', () => {
+      expect(() =>
+        BlockTransaction.fromJSON({ x: [{ Version1: h1 }] })
+      ).to.throw('Invalid transaction lane');
+    });
+
+    it('rejects a lane outside u8 range', () => {
+      expect(() =>
+        BlockTransaction.fromJSON({ '256': [{ Version1: h1 }] })
+      ).to.throw('Invalid transaction lane');
+      expect(() => parseBlockTransactions('{"256":[]}')).to.throw(
+        'Invalid transaction lane'
+      );
+    });
+
+    it('returns nothing for empty lanes', () => {
+      expect(BlockTransaction.fromJSON({ '0': [], '1': [] })).to.deep.equal([]);
     });
   });
 });
