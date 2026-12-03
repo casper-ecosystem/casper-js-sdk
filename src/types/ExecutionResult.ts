@@ -211,6 +211,7 @@ export class ExecutionResultV2 {
    */
   @jsonArrayMember(Transfer, {
     name: 'transfers',
+    serializer: (value: Transfer[]) => value.map(it => Transfer.toJSON(it)),
     deserializer: (json: any) => json.map((it: string) => Transfer.fromJSON(it))
   })
   public transfers: Transfer[] = [];
@@ -365,6 +366,7 @@ export class ExecutionResult {
    */
   @jsonArrayMember(Transfer, {
     name: 'transfers',
+    serializer: (value: Transfer[]) => value.map(it => Transfer.toJSON(it)),
     deserializer: (json: any) => json.map((it: string) => Transfer.fromJSON(it))
   })
   public transfers: Transfer[] = [];
@@ -527,6 +529,7 @@ export class SpeculativeExecutionResult {
    */
   @jsonArrayMember(Transfer, {
     name: 'transfers',
+    serializer: (value: Transfer[]) => value.map(it => Transfer.toJSON(it)),
     deserializer: (json: any) => json.map((it: string) => Transfer.fromJSON(it))
   })
   public transfers: Transfer[] = [];

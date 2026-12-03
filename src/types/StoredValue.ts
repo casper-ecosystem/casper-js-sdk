@@ -1,7 +1,7 @@
-import { jsonArrayMember, jsonMember, jsonObject } from 'typedjson';
+import { jsonArrayMember, jsonMember, jsonObject, TypedJSON } from 'typedjson';
 
 import { Account } from './Account';
-import { Transfer } from './Transfer';
+import { Transfer, TransferV1 } from './Transfer';
 import { DeployInfo } from './DeployInfo';
 import { EraInfo } from './EraInfo';
 import { Bid } from './Bid';
@@ -76,6 +76,13 @@ export class StoredValue {
     deserializer: json => {
       if (!json) return;
       return Transfer.fromJSON(json);
+    },
+    serializer: (value: Transfer) => {
+      if (!value) return;
+      const v1 = value.getTransferV1();
+      return v1
+        ? new TypedJSON(TransferV1).toPlainJson(v1)
+        : Transfer.toJSON(value);
     }
   })
   transfer?: Transfer;

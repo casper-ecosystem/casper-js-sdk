@@ -366,6 +366,32 @@ export class Transfer {
   }
 
   /**
+   * Serializes a `Transfer` to the node's versioned JSON shape: `{Version1}` when it was
+   * read from V1 data, otherwise `{Version2}`.
+   *
+   * @param transfer The transfer to serialize.
+   * @returns The versioned JSON that `Transfer.fromJSON` reads back.
+   */
+  public static toJSON(transfer: Transfer): any {
+    const v1 = transfer.getTransferV1();
+    if (v1) return { Version1: new TypedJSON(TransferV1).toPlainJson(v1) };
+
+    const v2 =
+      transfer.getTransferV2() ??
+      Object.assign(new TransferV2(), {
+        amount: transfer.amount,
+        transactionHash: transfer.transactionHash,
+        from: transfer.from,
+        gas: transfer.gas,
+        id: transfer.id,
+        source: transfer.source,
+        target: transfer.target,
+        to: transfer.to
+      });
+    return { Version2: new TypedJSON(TransferV2).toPlainJson(v2) };
+  }
+
+  /**
    * Creates a `Transfer` instance from version 1 transfer data.
    *
    * @param transferV1 The version 1 transfer details.

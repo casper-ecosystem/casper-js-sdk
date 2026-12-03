@@ -1,7 +1,8 @@
 import { expect } from 'vitest';
 
 import { InfoGetDeployResultV1Compatible } from '../../rpc';
-import { ExecutionResult } from '../../types';
+import { TypedJSON } from 'typedjson';
+import { ExecutionResult, ExecutionResultV2 } from '../../types';
 import { nativeBurnTransactionJson } from '../data';
 
 describe('ExecutionResult', () => {
@@ -486,5 +487,56 @@ describe('ExecutionResult.fromV1 failure', () => {
     expect(result.transfers).to.deep.equal([]);
     expect(result.limit).to.equal(0);
     expect(result.errorMessage).to.equal('User error: 1');
+  });
+});
+
+describe('ExecutionResult V2 transfers round trip', () => {
+  it('writes two {Version2} transfers that read back', () => {
+    const json = JSON.parse(
+      JSON.stringify(nativeBurnTransactionJson.execution_info.execution_result)
+    );
+    const mk = (amount: string, hash: string) => ({
+      Version2: {
+        amount,
+        transaction_hash: { Version1: hash },
+        from: {
+          AccountHash:
+            'account-hash-d9c89d3ef62f1c8c5f951d1e44f136f133b728ae7291ea5d4f36530b6f02a910'
+        },
+        gas: '0',
+        id: 1,
+        source:
+          'uref-b27476d0aa1d55ce26512424b40b093e3057b4d79636f124a3a5e1a9f44733e8-007',
+        target:
+          'uref-654802c4a00cf5e05ecb5c57a7d7731b1f8fa50036c17b49a4b0a5e71dd35055-004',
+        to: 'account-hash-c54c0a2fd689a68dd4114d4852fefa414d24d04f531176729070ca83bd924bea'
+      }
+    });
+    const h1 =
+      '683cbcf69dd1a029d4291e873d600566b50b40a7a40da2ba98e169971cd92ddd';
+    const h2 =
+      '783cbcf69dd1a029d4291e873d600566b50b40a7a40da2ba98e169971cd92ddd';
+    json.Version2.transfers = [mk('100', h1), mk('200', h2)];
+
+    const written = ExecutionResult.toJSON(
+      ExecutionResult.fromJSON(json)
+    ) as any;
+    expect(written.transfers).to.deep.equal(json.Version2.transfers);
+
+    // ExecutionResult.toJSON writes the unversioned shape, which only the typedjson reader accepts.
+    const back = new TypedJSON(ExecutionResult).parse(written)!;
+    const backV2 = ExecutionResult.fromJSON({
+      Version2: new TypedJSON(ExecutionResultV2).toPlainJson(
+        ExecutionResult.fromJSON(json).originExecutionResultV2!
+      )
+    });
+    expect(backV2.transfers).to.have.lengthOf(2);
+    expect(back.transfers.map(t => t.amount.toString())).to.deep.equal([
+      '100',
+      '200'
+    ]);
+    expect(
+      back.transfers.map(t => t.transactionHash.transactionV1?.toHex())
+    ).to.deep.equal([h1, h2]);
   });
 });

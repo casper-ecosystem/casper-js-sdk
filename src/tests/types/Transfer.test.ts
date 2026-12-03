@@ -201,4 +201,79 @@ describe('Transfer', () => {
       );
     });
   });
+
+  describe('Transfer.toJSON', () => {
+    const v1Flat = {
+      amount: '193125900000000',
+      deploy_hash: deployHash,
+      from: fromAccountHash,
+      gas: '0',
+      id: 7,
+      source: sourceUref,
+      target: targetUref,
+      to: toAccountHash
+    };
+    const v2Versioned = {
+      Version2: {
+        amount: '193125900000000',
+        transaction_hash: { Version1: deployHash },
+        from: { AccountHash: fromAccountHash },
+        gas: '0',
+        id: 3,
+        source: sourceUref,
+        target: targetUref,
+        to: toAccountHash
+      }
+    };
+
+    it('writes {Version2} deep-equal to the input', () => {
+      expect(Transfer.toJSON(Transfer.fromJSON(v2Versioned))).to.deep.equal(
+        v2Versioned
+      );
+    });
+
+    it('writes {Version1} deep-equal to the input', () => {
+      const input = { Version1: v1Flat };
+      expect(Transfer.toJSON(Transfer.fromJSON(input))).to.deep.equal(input);
+    });
+
+    it('wraps a flat V1 input and reads back equal', () => {
+      const original = Transfer.fromJSON(v1Flat);
+      const json = Transfer.toJSON(original);
+      expect(json).to.deep.equal({ Version1: v1Flat });
+      expect(Transfer.toJSON(Transfer.fromJSON(json))).to.deep.equal(json);
+      expect(Transfer.fromJSON(json).amount.toString()).to.equal(
+        original.amount.toString()
+      );
+    });
+
+    it('writes a Transfer built in code as {Version2} that reads back', () => {
+      const source = Transfer.fromJSON(v2Versioned);
+      const built = new Transfer();
+      built.amount = source.amount;
+      built.transactionHash = source.transactionHash;
+      built.from = source.from;
+      built.gas = source.gas;
+      built.id = source.id;
+      built.source = source.source;
+      built.target = source.target;
+      built.to = source.to;
+
+      const json = Transfer.toJSON(built);
+      expect(json).to.deep.equal(v2Versioned);
+      const back = Transfer.fromJSON(json);
+      expect(back.amount.toString()).to.equal(built.amount.toString());
+      expect(back.gas).to.equal(built.gas);
+      expect(back.id).to.equal(built.id);
+      expect(back.source.toPrefixedString()).to.equal(sourceUref);
+      expect(back.to?.toPrefixedString()).to.equal(toAccountHash);
+    });
+
+    it('leaves JSON.stringify(transfer) unchanged', () => {
+      const transfer = Transfer.fromJSON(v2Versioned);
+      expect(Object.prototype.hasOwnProperty.call(Transfer.prototype, 'toJSON'))
+        .to.be.false;
+      expect(JSON.parse(JSON.stringify(transfer)).Version2).to.be.undefined;
+    });
+  });
 });
