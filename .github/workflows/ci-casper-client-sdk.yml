@@ -151,7 +151,7 @@ jobs:
           retention-days: 1
 
   # The per-change e2e signal: one leg, read-path plus a single transfer, to stay
-  # inside ~5 minutes. Pinned image tags cannot drift between two PRs, so the
+  # inside ~5 minutes. Pinned image digests cannot drift between two PRs, so the
   # full tag × Node matrix runs weekly in `scheduled-e2e.yml` instead.
   e2e-smoke:
     runs-on: ubuntu-22.04
@@ -162,7 +162,7 @@ jobs:
       casper-nctl:
         # Newest pinned tag; `e2e/supported-tags.json` records the build_version
         # it actually serves, which the tag name does not reliably encode.
-        image: makesoftware/casper-nctl:v222
+        image: makesoftware/casper-nctl:v222@sha256:4bd25680fe4170dc645939ce0e71675b661a7e28ec84a1d0ab29a255d987c305
         # Named so the faucet-key step below can `docker exec` into it.
         options: --name casper-nctl
         env:

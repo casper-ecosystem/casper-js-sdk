@@ -1,6 +1,6 @@
 name: scheduled-e2e
 
-# Weekly, not nightly: the matrix pins image tags, so on a quiet repo a nightly
+# Weekly, not nightly: the matrix pins image digests, so on a quiet repo a nightly
 # run replays the last PR run verbatim and produces a green wall nobody reads.
 # Per-change signal is the smoke job in `ci-casper-client-sdk.yml`; a newly
 # shipped node version is `node-version-drift.yml`.
@@ -28,9 +28,14 @@ jobs:
         # ≈ current mainnet + latest. Keep in step with `e2e/supported-tags.json`,
         # which also records the build_version each tag actually serves.
         casper-image-tag: [v212, v222]
+        include:
+          - casper-image-tag: v212
+            casper-image-digest: sha256:64f2c3f75a3c8133db59ffbc0e61a3c0599ed369813cae72c00a01924a3b7255
+          - casper-image-tag: v222
+            casper-image-digest: sha256:4bd25680fe4170dc645939ce0e71675b661a7e28ec84a1d0ab29a255d987c305
     services:
       casper-nctl:
-        image: makesoftware/casper-nctl:${{ matrix.casper-image-tag }}
+        image: makesoftware/casper-nctl:${{ matrix.casper-image-tag }}@${{ matrix.casper-image-digest }}
         # Named so the faucet-key step below can `docker exec` into it.
         options: --name casper-nctl
         env:

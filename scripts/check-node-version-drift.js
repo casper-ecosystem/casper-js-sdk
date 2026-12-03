@@ -136,7 +136,8 @@ async function main() {
       )}, past the newest node image the e2e matrix is pinned to ` +
       `(\`${highest.tag}\`, build ${formatVersion(highest.version)}).\n\n` +
       `Pick up a newer \`makesoftware/casper-nctl\` tag in ` +
-      `\`e2e/supported-tags.json\` and in the \`scheduled-e2e\` matrix, boot it ` +
+      `\`e2e/supported-tags.json\` and in the \`scheduled-e2e\` matrix, pin its ` +
+      `digest in \`scheduled-e2e.yml\` and \`ci-casper-client-sdk.yml\`, boot it ` +
       `once to record the \`build_version\` it actually reports, and re-run the ` +
       `full e2e matrix against it.\n\n${table}`
   );
