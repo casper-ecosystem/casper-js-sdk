@@ -402,3 +402,89 @@ describe('ExecutionResult.fromJSON — nested result parse', () => {
     );
   });
 });
+
+describe('ExecutionResult motes fields', () => {
+  const v2 = (overrides: Record<string, unknown> = {}) => {
+    const json = JSON.parse(
+      JSON.stringify(nativeBurnTransactionJson.execution_info.execution_result)
+    );
+    Object.assign(json.Version2, overrides);
+    return json;
+  };
+  const written = (json: any) =>
+    ExecutionResult.toJSON(ExecutionResult.fromJSON(json)) as any;
+
+  it('reads a numeric zero cost and writes it as "0"', () => {
+    const json = v2({ cost: 0 });
+    expect(ExecutionResult.fromJSON(json).cost).to.equal(0);
+    expect(written(json).cost).to.equal('0');
+  });
+
+  it('reads a string zero cost and writes it as "0"', () => {
+    const json = v2({ cost: '0' });
+    expect(ExecutionResult.fromJSON(json).cost).to.equal(0);
+    expect(written(json).cost).to.equal('0');
+  });
+
+  it('keeps zero refund and limit', () => {
+    const json = v2({ refund: '0', limit: '0' });
+    const result = ExecutionResult.fromJSON(json);
+    expect(result.refund).to.equal(0);
+    expect(result.limit).to.equal(0);
+    const out = written(json);
+    expect(out.refund).to.equal('0');
+    expect(out.limit).to.equal('0');
+  });
+
+  it('parses a result without consumed and omits it on write', () => {
+    const json = v2();
+    delete json.Version2.consumed;
+    const result = ExecutionResult.fromJSON(json);
+    expect(result.consumed).to.equal(undefined);
+    expect(result.originExecutionResultV2).to.exist;
+    expect(result.originExecutionResultV2!.consumed).to.equal(undefined);
+    expect(written(json)).to.not.have.property('consumed');
+    expect(ExecutionResult.toJSON(ExecutionResult.fromJSON(json))).to.be.an(
+      'object'
+    );
+  });
+
+  it('reads a null limit as undefined and omits it on write', () => {
+    const json = v2({ limit: null });
+    expect(ExecutionResult.fromJSON(json).limit).to.equal(undefined);
+    expect(written(json)).to.not.have.property('limit');
+  });
+
+  it('keeps normal values', () => {
+    const json = v2({ consumed: '100000' });
+    expect(ExecutionResult.fromJSON(json).consumed).to.equal(100000);
+    expect(written(json).consumed).to.equal('100000');
+  });
+});
+
+describe('ExecutionResult.fromV1 failure', () => {
+  const failure = {
+    Version1: {
+      Failure: {
+        effect: { operations: [], transforms: [] },
+        transfers: [],
+        cost: '2500000000',
+        error_message: 'User error: 1'
+      }
+    }
+  };
+
+  it('fills cost, refund, price, payment, transfers and limit', () => {
+    const result = ExecutionResult.fromJSON(
+      JSON.parse(JSON.stringify(failure))
+    );
+    expect(result.cost).to.equal(2500000000);
+    expect(result.consumed).to.equal(2500000000);
+    expect(result.refund).to.equal(0);
+    expect(result.currentPrice).to.equal(1);
+    expect(result.payment).to.equal(null);
+    expect(result.transfers).to.deep.equal([]);
+    expect(result.limit).to.equal(0);
+    expect(result.errorMessage).to.equal('User error: 1');
+  });
+});
