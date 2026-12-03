@@ -339,6 +339,8 @@ describe('TransformKind classification', () => {
   it('classifies 2.x Account and Contract', () => {
     expectOnly({ Write: { Account: {} } }, ['isWriteAccount']);
     expectOnly({ Write: { Contract: {} } }, ['isWriteContract']);
+    expectOnly({ Write: { BidKind: {} } }, ['isWriteBidKind']);
+    expectOnly({ Write: { NamedKey: {} } }, ['isWriteNamedKey']);
   });
 
   it('classifies 1.x writes by their top-level key', () => {
@@ -348,6 +350,10 @@ describe('TransformKind classification', () => {
     expectOnly({ WriteTransfer: {} }, ['isWriteTransfer']);
     expectOnly({ WriteAccount: 'account-hash-00' }, ['isWriteAccount']);
     expectOnly({ AddUInt512: '10' }, ['isAddUint512']);
+    expectOnly({ WriteBid: {} }, ['isWriteBid']);
+    expectOnly({ WriteWithdraw: [] }, ['isWriteWithdraw']);
+    expectOnly({ WriteUnbonding: [] }, ['isWriteUnbonding']);
+    expectOnly({ WriteDeployInfo: {} }, ['isWriteDeployInfo']);
   });
 
   it('matches a string kind exactly', () => {
@@ -394,6 +400,15 @@ describe('TransformKind NamedKey write', () => {
     expect(() => kind.parseAsWriteNamedKeyValue()).to.throw(
       'Error parsing as NamedKeyValue'
     );
+  });
+
+  it('throws on a NamedKey write missing named_key or name', () => {
+    const { named_key, name } = namedKeyWrite.Write.NamedKey;
+    for (const NamedKey of [{}, { name }, { named_key }]) {
+      expect(() =>
+        new TransformKind({ Write: { NamedKey } }).parseAsWriteNamedKeyValue()
+      ).to.throw('Error parsing as NamedKeyValue');
+    }
   });
 
   it('leaves parseAsWriteNamedKey unchanged', () => {

@@ -357,7 +357,7 @@ export class TransformKind {
     });
     const value = serializer.parse(this.data.Write.NamedKey);
 
-    if (!value) {
+    if (!value?.namedKey || !value.name) {
       throw new Error('Error parsing as NamedKeyValue');
     }
 
