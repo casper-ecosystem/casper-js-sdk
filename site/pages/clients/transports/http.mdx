@@ -46,13 +46,13 @@ handler.setCustomHeaders(headers: Record<string, string>): void
 
 ### setRequestTimeout
 
-Sets the timeout in milliseconds for the whole exchange, including redirects and reading the body. Default: `30000`.
+Sets the timeout in milliseconds for the whole exchange, including redirects and reading the body. Default: `300000` (300 seconds). `setRequestTimeout(0)` turns the timeout off.
 
 ```ts
 handler.setRequestTimeout(ms: number): void
 ```
 
-Throws `RangeError` unless `ms` is a positive safe integer.
+Throws `RangeError` unless `ms` is `0` or an integer from 1 to 2147483647.
 
 ### setMaxResponseSize
 

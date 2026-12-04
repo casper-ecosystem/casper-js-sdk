@@ -314,9 +314,9 @@ describe('HttpHandler', () => {
         { status: 200, headers }
       );
 
-    it('has a 30 000 ms timeout and a 64 MiB cap by default', () => {
+    it('has a 300 000 ms timeout and a 64 MiB cap by default', () => {
       const handler = new HttpHandler(endpoint) as any;
-      expect(handler.requestTimeout).to.equal(30000);
+      expect(handler.requestTimeout).to.equal(300000);
       expect(handler.maxResponseSize).to.equal(67108864);
     });
 
@@ -451,13 +451,98 @@ describe('HttpHandler', () => {
       }
     });
 
-    for (const setter of ['setRequestTimeout', 'setMaxResponseSize'] as const) {
-      it(`${setter} rejects non-positive-integer input`, () => {
+    it('setMaxResponseSize rejects non-positive-integer input', () => {
+      const handler = new HttpHandler(endpoint);
+      for (const bad of [0, -1, NaN, 1.5, Infinity]) {
+        expect(() => handler.setMaxResponseSize(bad)).to.throw(RangeError);
+      }
+      expect(() => handler.setMaxResponseSize(1)).to.not.throw();
+    });
+
+    const RANGE_MESSAGE =
+      'request timeout must be 0 (off) or an integer from 1 to 2147483647 ms';
+
+    it.each([2147483648, Number.MAX_SAFE_INTEGER, -1, 1.5, NaN, Infinity])(
+      'rejects a timeout of %s',
+      ms => {
         const handler = new HttpHandler(endpoint);
-        for (const bad of [0, -1, NaN, 1.5, Infinity]) {
-          expect(() => handler[setter](bad)).to.throw(RangeError);
-        }
-        expect(() => handler[setter](1)).to.not.throw();
+
+        expect(() => handler.setRequestTimeout(ms)).to.throw(
+          RangeError,
+          RANGE_MESSAGE
+        );
+      }
+    );
+
+    it.each([0, 1, 2147483647])('accepts a timeout of %s', ms => {
+      const handler = new HttpHandler(endpoint);
+
+      expect(() => handler.setRequestTimeout(ms)).to.not.throw();
+    });
+
+    for (const client of clients) {
+      it(`${client}: resolves a prompt response with the largest timeout`, async () => {
+        fetchStub.callsFake(
+          async () => new Response('{"id":"1"}', { status: 200 })
+        );
+        const handler = new HttpHandler(endpoint, client);
+        handler.setRequestTimeout(2147483647);
+
+        expect(await handler.processCall(mockRequest)).to.deep.equal({
+          id: '1'
+        });
+      });
+    }
+
+    for (const client of clients) {
+      describe(`${client}: fake-timer timeouts`, () => {
+        beforeEach(() => {
+          vi.useFakeTimers();
+        });
+        afterEach(() => {
+          vi.useRealTimers();
+        });
+
+        it(`${client}: never times out when the timeout is 0`, async () => {
+          fetchStub.callsFake(
+            () =>
+              new Promise(resolve => {
+                setTimeout(
+                  () => resolve(new Response('{"id":"1"}', { status: 200 })),
+                  400_000
+                );
+              })
+          );
+          const handler = new HttpHandler(endpoint, client);
+          handler.setRequestTimeout(0);
+
+          const pending = handler.processCall(mockRequest);
+          await vi.advanceTimersByTimeAsync(400_000);
+
+          expect(await pending).to.deep.equal({ id: '1' });
+          expect(vi.getTimerCount()).to.equal(0);
+        });
+
+        it(`${client}: times out at the 300 s default`, async () => {
+          stallUntilAborted();
+          const handler = new HttpHandler(endpoint, client);
+
+          let outcome: Error | undefined;
+          const pending = handler
+            .processCall(mockRequest)
+            .catch(err => (outcome = err as Error));
+
+          await vi.advanceTimersByTimeAsync(299_999);
+          expect(outcome).to.equal(undefined);
+
+          await vi.advanceTimersByTimeAsync(1);
+          await pending;
+          expect(outcome?.message).to.include(
+            client === 'fetch'
+              ? 'timed out after 300000 ms'
+              : 'timeout of 300000ms exceeded'
+          );
+        });
       });
     }
   });
