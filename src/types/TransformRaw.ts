@@ -12,17 +12,27 @@ import { BigNumber } from '@ethersproject/bignumber';
 import { AccountHash, Hash, URef } from './key';
 import { Contract } from './Contract';
 import { ContractPackage } from './ContractPackage';
+import { readTransferId, withExactId } from './transferId';
 
 /**
  * Represents a transfer operation in a transaction.
  */
-@jsonObject
+@jsonObject({
+  initializer: (_parsed, raw) => withExactId(new WriteTransfer(), raw)
+})
 export class WriteTransfer {
-  /**
-   * The optional ID of the transfer.
-   */
-  @jsonMember({ name: 'id', constructor: Number, preserveNull: true })
+  /** The optional ID of the transfer. Rounded above 2^53: read `exactId` for the exact value. */
+  @jsonMember({
+    name: 'id',
+    constructor: Number,
+    preserveNull: true,
+    deserializer: json =>
+      json === null ? null : readTransferId('WriteTransfer.id')(json)
+  })
   public id?: number;
+
+  /** The id as an exact decimal string. Use it for ids above 2^53, where `id` is rounded. */
+  public exactId?: string;
 
   /**
    * The recipient of the transfer, represented as an `AccountHash`.

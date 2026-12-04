@@ -368,11 +368,16 @@ describe('SpeculativeClient — execution_result members it cannot represent', (
   };
 
   it.each([
-    ['a transfer id above 2^53', { transfers: [unsafeTransfer] }],
     ['a limit above 2^53', { limit: '9007199254740993' }],
     ['mistyped effects', { effects: 'x' }]
   ])('rejects a v2 result with %s', async (_name, overrides) => {
     await expect(callWithV2(overrides)).rejects.toThrow();
+  });
+
+  it('resolves a v2 result with a transfer id above 2^53', async () => {
+    await expect(
+      callWithV2({ transfers: [unsafeTransfer] })
+    ).resolves.toBeDefined();
   });
 
   it('rejects a v1 result with a cost above 2^53', async () => {
