@@ -4,6 +4,7 @@ import { concat } from '@ethersproject/bytes';
 import { toError } from '../utils/errors';
 import { Hash } from './key';
 import { Deploy } from './Deploy';
+import { readNodeDeploy } from './NodeDeploy';
 import { Duration, Timestamp } from './Time';
 import { InitiatorAddr } from './InitiatorAddr';
 import { PricingMode } from './PricingMode';
@@ -785,7 +786,7 @@ export class TransactionWrapper {
     deserializer: json => {
       if (!json) return;
       assertBareBody(json, ['deploy', 'Deploy', 'transaction']);
-      return Deploy.fromJSON(json);
+      return readNodeDeploy(json);
     }
   })
   deploy?: Deploy;
