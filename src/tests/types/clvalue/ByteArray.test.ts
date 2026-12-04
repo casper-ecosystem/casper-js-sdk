@@ -48,4 +48,52 @@ describe('CLByteArray', () => {
 
     expect(CLValueParser.toJSON(parsed)).to.deep.eq(json);
   });
+
+  describe('size validation', () => {
+    it('rejects short input', () => {
+      expect(() =>
+        CLValueParser.fromJSON({
+          cl_type: { ByteArray: 32 },
+          bytes: '0102030405'
+        })
+      ).toThrow(/CLValueByteArray\.fromBytes:/);
+    });
+
+    it('accepts exact input', () => {
+      const v = CLValueParser.fromJSON({
+        cl_type: { ByteArray: 2 },
+        bytes: 'abcd'
+      });
+      expect(CLValueParser.toJSON(v).bytes).to.eq('abcd');
+    });
+
+    it('accepts zero size', () => {
+      const v = CLValueParser.fromJSON({
+        cl_type: { ByteArray: 0 },
+        bytes: ''
+      });
+      expect(v.bytes().length).to.eq(0);
+    });
+
+    it.each([-1, 32.5, 2 ** 32])('fromJSON rejects size %s', size => {
+      expect(() => CLTypeByteArray.fromJSON(size)).toThrow(/CLTypeByteArray:/);
+    });
+
+    it('constructs at max u32', () => {
+      expect(() => new CLTypeByteArray(2 ** 32 - 1)).not.toThrow();
+    });
+
+    it('constructor rejects negative size', () => {
+      expect(() => new CLTypeByteArray(-1)).toThrow(/CLTypeByteArray:/);
+    });
+
+    it('rejects short element inside a list', () => {
+      expect(() =>
+        CLValueParser.fromJSON({
+          cl_type: { List: { ByteArray: 4 } },
+          bytes: '02000000' + 'aabbccdd' + 'eeff'
+        })
+      ).toThrow(Error);
+    });
+  });
 });

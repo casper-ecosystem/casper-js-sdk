@@ -6,7 +6,9 @@ import {
   CLValueParser,
   CLTypeResult,
   CLTypeString,
-  CLTypeUInt32
+  CLTypeUInt32,
+  CLTypeList,
+  CLTypeUInt8
 } from '../../../types';
 import { expectByteRoundTrip } from '../../roundtrip';
 
@@ -99,5 +101,61 @@ describe('CLValueResult', () => {
 
     expect(json).to.deep.equal(expectedJson);
     expect(CLValueParser.fromJSON(expectedJson)).to.deep.equal(result);
+  });
+});
+
+describe('CLValueResult tags', () => {
+  const clType = { Result: { ok: 'U8', err: 'U8' } };
+
+  it('rejects a tag other than 0 or 1', () => {
+    expect(() =>
+      CLValueParser.fromJSON({ cl_type: clType, bytes: '0205' })
+    ).to.throw('CLValueResult.fromBytes: invalid tag 2');
+  });
+
+  it('decodes Ok and Err and round-trips their bytes', () => {
+    const ok = CLValueParser.fromJSON({ cl_type: clType, bytes: '0105' });
+    const err = CLValueParser.fromJSON({ cl_type: clType, bytes: '0005' });
+
+    expect(ok.result?.isSuccess).to.be.true;
+    expect(err.result?.isSuccess).to.be.false;
+    expect(CLValueParser.toJSON(ok).bytes).to.eq('0105');
+    expect(CLValueParser.toJSON(err).bytes).to.eq('0005');
+  });
+});
+
+describe('CLValueResult inner type check', () => {
+  it('rejects an inner value whose nested type differs', () => {
+    expect(() =>
+      CLValue.newCLResult(
+        new CLTypeList(CLTypeUInt8),
+        CLTypeUInt8,
+        CLValue.newCLList(CLTypeString, []),
+        true
+      )
+    ).to.throw(Error);
+  });
+});
+
+describe('CLValueResult decode cost', () => {
+  const tree = (depth: number): unknown =>
+    depth === 0
+      ? 'U8'
+      : { Tuple3: [tree(depth - 1), tree(depth - 1), tree(depth - 1)] };
+
+  it('does not re-serialize a large inner type for every decoded element', () => {
+    const n = 2000;
+    const clType = { List: { Result: { ok: { Option: tree(8) }, err: 'U8' } } };
+    const hexCount = n
+      .toString(16)
+      .padStart(8, '0')
+      .match(/../g)!
+      .reverse()
+      .join('');
+    const bytes = hexCount + '0100'.repeat(n);
+    const start = Date.now();
+    const v = CLValueParser.fromJSON({ cl_type: clType, bytes } as any);
+    expect(Date.now() - start).to.be.lessThan(2000);
+    expect(v.list!.size()).to.equal(n);
   });
 });

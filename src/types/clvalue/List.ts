@@ -4,6 +4,7 @@ import { CLTypeList, TypeID } from './cltype';
 import { CLValue, IResultWithBytes } from './CLValue';
 import { CLValueUInt32 } from './Numeric';
 import { CLValueParser } from './Parser';
+import { containsAny, holdsAnyValue, minEncodedSize } from './encodedSize';
 import { toBytesU32 } from '../ByteConverters';
 
 /**
@@ -26,6 +27,9 @@ export class CLValueList {
    * @param type - The CLTypeList representing the type of the list.
    * @param elements - Optional array of CLValues to initialize the list with.
    */
+  /** Element count read from the wire when decoding stopped early on `Any`. */
+  private declaredCount?: number;
+
   constructor(type: CLTypeList, elements: CLValue[] = []) {
     this.type = type;
     this.elements = elements;
@@ -37,8 +41,13 @@ export class CLValueList {
    */
   public bytes(): Uint8Array {
     const valueByteList = this.elements.map(e => e.bytes());
-    this?.type?.elementsType?.getTypeID() !== TypeID.Any &&
-      valueByteList.splice(0, 0, toBytesU32(this.size()));
+    // A non-empty List<Any> holds its whole encoding, count included, in its one element.
+    if (
+      this?.type?.elementsType?.getTypeID() !== TypeID.Any ||
+      this.size() === 0
+    ) {
+      valueByteList.splice(0, 0, toBytesU32(this.declaredCount ?? this.size()));
+    }
     return concat(valueByteList);
   }
 
@@ -47,7 +56,7 @@ export class CLValueList {
    * @returns A string in the format "[elem1, elem2, ...]".
    */
   public toString(): string {
-    const strData = this.elements.map(one => `"${one.toString()}"`);
+    const strData = this.elements.map(one => JSON.stringify(one.toString()));
     return `[${strData.join(',')}]`;
   }
 
@@ -64,6 +73,7 @@ export class CLValueList {
    * @param value - The CLValue to append to the list.
    */
   public append(value: CLValue): void {
+    this.declaredCount = undefined;
     this.elements.push(value);
   }
 
@@ -72,6 +82,7 @@ export class CLValueList {
    * @param index - The index of the element to remove.
    */
   public remove(index: number): void {
+    this.declaredCount = undefined;
     this.elements.splice(index, 1);
   }
 
@@ -80,6 +91,7 @@ export class CLValueList {
    * @returns The last element of the list, or undefined if the list is empty.
    */
   public pop(): CLValue | undefined {
+    this.declaredCount = undefined;
     return this.elements.pop();
   }
 
@@ -136,32 +148,50 @@ export class CLValueList {
     source: Uint8Array,
     clType: CLTypeList
   ): IResultWithBytes<CLValueList> {
-    const { result: u32, bytes: u32Bytes } = CLValueUInt32.fromBytes(source);
+    const elementType = clType.elementsType;
+    const { result: u32, bytes: afterCount } = CLValueUInt32.fromBytes(source);
     const size = u32.toNumber();
-    let remainder =
-      clType?.elementsType?.getTypeID() === TypeID.Any ? source : u32Bytes;
-    const elements: CLValue[] = [];
 
-    for (let i = 0; i < size; i++) {
-      if (remainder.length) {
-        const {
-          result: inner,
-          bytes: innerBytes
-        } = CLValueParser.fromBytesByType(remainder, clType.elementsType);
-
-        if (!inner) {
-          continue;
-        }
-
-        elements.push(inner);
-        remainder = innerBytes;
+    if (elementType?.getTypeID() === TypeID.Any) {
+      if (size === 0) {
+        return { result: new CLValueList(clType, []), bytes: afterCount };
       }
+      const { result: inner, bytes } = CLValueParser.fromBytesByType(
+        source,
+        elementType
+      );
+      return { result: new CLValueList(clType, [inner]), bytes };
     }
 
-    if (elements.length === 0) {
-      return { result: new CLValueList(clType, []), bytes: remainder };
+    const minSize = minEncodedSize(elementType);
+    const mayRunOutOnAny = containsAny(elementType);
+    if (minSize === 0 && size > 0 && !mayRunOutOnAny) {
+      throw new Error(
+        `CLValueList.fromBytes: ${size} elements of zero-width type ${elementType.toString()}`
+      );
+    }
+    if (size * minSize > afterCount.length) {
+      throw new Error(
+        `CLValueList.fromBytes: count ${size} exceeds the ${afterCount.length} bytes left`
+      );
     }
 
-    return { result: new CLValueList(clType, elements), bytes: remainder };
+    let remainder = afterCount;
+    const list = new CLValueList(clType, []);
+    let lastHeldAny = false;
+    for (let i = 0; i < size; i++) {
+      if (mayRunOutOnAny && lastHeldAny && remainder.length === 0) {
+        list.declaredCount = size;
+        break;
+      }
+      const { result: inner, bytes } = CLValueParser.fromBytesByType(
+        remainder,
+        elementType
+      );
+      list.elements.push(inner);
+      remainder = bytes;
+      lastHeldAny = mayRunOutOnAny && holdsAnyValue(inner);
+    }
+    return { result: list, bytes: remainder };
   }
 }

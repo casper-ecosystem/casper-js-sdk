@@ -7,7 +7,10 @@ import {
   CLTypeUInt8,
   CLValueParser,
   CLValueUInt32,
-  CLValue
+  CLValue,
+  CLValueUInt512,
+  CLValueUInt128,
+  CLValueUInt256
 } from '../../../types';
 
 const MAX_I64 = '9223372036854775807';
@@ -93,4 +96,135 @@ describe('Numeric implementation tests', () => {
     expect(num1JSON).to.be.deep.eq(expectedJson);
     expect(CLValueParser.fromJSON(expectedJson)).to.be.deep.eq(num1);
   });
+
+  describe('big uint exact bytes', () => {
+    const roundTrip = (cl_type: unknown, bytes: string) =>
+      CLValueParser.toJSON(CLValueParser.fromJSON({ cl_type, bytes } as any))
+        .bytes;
+
+    it('keeps a padded U512', () => {
+      const v = CLValueParser.fromJSON({ cl_type: 'U512', bytes: '020500' });
+      expect(v.toString()).to.be.eq('5');
+      expect(CLValueParser.toJSON(v).bytes).to.be.eq('020500');
+    });
+
+    it('keeps the [1,0] zero mid-buffer', () => {
+      expect(roundTrip({ Tuple2: ['U512', 'U8'] }, '010007')).to.be.eq(
+        '010007'
+      );
+    });
+
+    it('leaves canonical U512 unchanged', () => {
+      expect(roundTrip('U512', '0105')).to.be.eq('0105');
+      expect(roundTrip('U512', '00')).to.be.eq('00');
+    });
+
+    it('keeps padded U128 and U256', () => {
+      expect(roundTrip('U128', '020500')).to.be.eq('020500');
+      expect(roundTrip('U256', '020500')).to.be.eq('020500');
+    });
+
+    it('does not capture the remainder', () => {
+      const { result, bytes } = CLValueUInt512.fromBytes(
+        Uint8Array.from([1, 5, 0xff])
+      );
+      expect(Buffer.from(result.bytes()).toString('hex')).to.be.eq('0105');
+      expect(Array.from(bytes)).to.be.deep.eq([0xff]);
+    });
+
+    it('copies the consumed bytes from the source', () => {
+      const src = Uint8Array.from([2, 5, 0]);
+      const { result } = CLValueUInt512.fromBytes(src);
+      src.fill(0);
+      expect(Buffer.from(result.bytes()).toString('hex')).to.be.eq('020500');
+    });
+
+    it('serializes a constructed U512 canonically', () => {
+      expect(
+        Buffer.from(CLValue.newCLUInt512(5).bytes()).toString('hex')
+      ).to.be.eq('0105');
+    });
+
+    it('rejects an over-width prefix', () => {
+      expect(() =>
+        CLValueUInt128.fromBytes(
+          Uint8Array.from([17, ...new Array(17).fill(0)])
+        )
+      ).to.throw();
+      expect(() =>
+        CLValueUInt256.fromBytes(
+          Uint8Array.from([33, ...new Array(33).fill(0)])
+        )
+      ).to.throw();
+    });
+
+    it('accepts U512 max and rejects wider values', () => {
+      expect(() =>
+        CLValueUInt512.fromJSON((2n ** 512n - 1n).toString())
+      ).not.to.throw();
+      expect(() => CLValueUInt512.fromJSON((2n ** 512n).toString())).to.throw(
+        'CLValueUInt512.fromJSON:'
+      );
+      expect(() => CLValueUInt512.fromJSON((2n ** 600n).toString())).to.throw(
+        'CLValueUInt512.fromJSON:'
+      );
+    });
+
+    it('still rejects negative and fractional U512', () => {
+      expect(() => CLValueUInt512.fromJSON('-1')).to.throw();
+      expect(() => CLValueUInt512.fromJSON(1.5)).to.throw();
+    });
+  });
+});
+
+describe('big uint constructor originalBytes', () => {
+  const classes = [
+    ['U128', CLValueUInt128],
+    ['U256', CLValueUInt256],
+    ['U512', CLValueUInt512]
+  ] as const;
+
+  for (const [name, Ctor] of classes) {
+    it(`writes the value, not ${name} bytes that encode a different one`, () => {
+      expect(new Ctor(1000, Uint8Array.of(1, 9)).bytes()).to.deep.eq(
+        Uint8Array.of(2, 0xe8, 0x03)
+      );
+    });
+
+    it(`writes the value when the ${name} length prefix does not match`, () => {
+      expect(new Ctor(5, Uint8Array.of(2, 5)).bytes()).to.deep.eq(
+        Uint8Array.of(1, 5)
+      );
+      expect(new Ctor(5, Uint8Array.of(1, 5, 0)).bytes()).to.deep.eq(
+        Uint8Array.of(1, 5)
+      );
+    });
+
+    it(`keeps a non-canonical ${name} encoding of the same value`, () => {
+      expect(new Ctor(0, Uint8Array.of(1, 0)).bytes()).to.deep.eq(
+        Uint8Array.of(1, 0)
+      );
+      expect(new Ctor(5, Uint8Array.of(2, 5, 0)).bytes()).to.deep.eq(
+        Uint8Array.of(2, 5, 0)
+      );
+    });
+
+    it(`copies the ${name} bytes it is given`, () => {
+      const source = Uint8Array.of(1, 5);
+      const v = new Ctor(5, source);
+      source[1] = 9;
+      expect(v.bytes()).to.deep.eq(Uint8Array.of(1, 5));
+    });
+  }
+});
+
+describe('decoded big uint bytes() isolation', () => {
+  for (const clType of ['U128', 'U256', 'U512']) {
+    it(`does not let a caller change a decoded ${clType} encoding`, () => {
+      const v = CLValueParser.fromJSON({ cl_type: clType, bytes: '020500' });
+      const out = v.bytes();
+      out[1] = 9;
+      expect(CLValueParser.toJSON(v).bytes).to.be.eq('020500');
+    });
+  }
 });

@@ -2197,4 +2197,14 @@ describe('RpcClient — deploys whose argument bytes are not canonical', () => {
 
     await expect(getDeploy(json)).rejects.toThrow();
   });
+
+  it('returns no decoded args for a deploy whose argument cannot be decoded', async () => {
+    const result = await getDeploy(
+      nonCanonicalDeploysJson.nonAsciiStringFrom5x
+    );
+
+    expect(result.deploy.session.storedContractByName!.args).to.equal(
+      undefined
+    );
+  });
 });

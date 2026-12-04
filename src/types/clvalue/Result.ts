@@ -4,6 +4,7 @@ import { CLTypeResult } from './cltype';
 import { CLValue, IResultWithBytes } from './CLValue';
 import { CLValueParser } from './Parser';
 import { CLValueUInt8 } from './Numeric';
+import { Conversions } from '../Conversions';
 
 /**
  * Represents a Result type in the Casper type system.
@@ -21,14 +22,18 @@ export class CLValueResult {
    * @param inner - The CLValue contained within the Result.
    */
   constructor(type: CLTypeResult, isSuccess: boolean, inner: CLValue) {
-    const expectedTypeName = isSuccess
-      ? type.innerOk.getName()
-      : type.innerErr.getName();
-    const actualTypeName = inner.getType().getName();
+    const expectedType = isSuccess ? type.innerOk : type.innerErr;
+    const actualType = inner.getType();
 
-    if (expectedTypeName !== actualTypeName) {
+    // Identity first: a decoded inner value shares the declared type object, and
+    // serializing a large type per element would make decoding quadratic.
+    if (
+      expectedType !== actualType &&
+      Conversions.encodeBase16(expectedType.toBytes()) !==
+        Conversions.encodeBase16(actualType.toBytes())
+    ) {
       throw new Error(
-        `Inner value's type (${actualTypeName}) does not match the expected type (${expectedTypeName}) for ${
+        `Inner value's type (${actualType.toString()}) does not match the expected type (${expectedType.toString()}) for ${
           isSuccess ? 'Ok' : 'Error'
         }.`
       );
@@ -92,6 +97,11 @@ export class CLValueResult {
   ): IResultWithBytes<CLValueResult> {
     const { result: u8, bytes: u8Bytes } = CLValueUInt8.fromBytes(source);
     const resultTag = u8?.toNumber();
+
+    if (resultTag !== 0 && resultTag !== 1) {
+      throw new Error(`CLValueResult.fromBytes: invalid tag ${resultTag}`);
+    }
+
     const isSuccess = resultTag === 1;
     const innerType = isSuccess ? clType.innerOk : clType.innerErr;
 
