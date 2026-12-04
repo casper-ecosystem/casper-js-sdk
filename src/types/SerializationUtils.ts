@@ -112,7 +112,8 @@ defineUnit(MS_PER_YEAR, ['years', 'year', 'y']);
 
 /**
  * Parses a node-format (Rust `humantime`) duration such as `"1h 30m"` or `"2days"` into
- * milliseconds. Units are case-sensitive; only whole numbers are accepted.
+ * milliseconds. Units are case-sensitive; a fraction is accepted
+ * only if it resolves to a whole number of milliseconds.
  *
  * @param ttl The human-readable duration.
  * @returns The TTL in milliseconds.
@@ -143,11 +144,25 @@ export const dehumanizerTTL = (ttl: string): number => {
     }
     if (digits === '') throw fail();
     const value = Number(digits);
+    let fraction = '';
+    if (source[pos] === '.') {
+      if (!isDigit(source[pos - 1])) throw fail();
+      pos++;
+      while (pos < source.length && isDigit(source[pos]))
+        fraction += source[pos++];
+      if (fraction === '' || fraction.length > 9) throw fail();
+      skipSpace();
+    }
     const unitStart = pos;
     while (pos < source.length && isLetter(source[pos])) pos++;
     const ms = UNIT_MS[source.slice(unitStart, pos)];
     if (pos === unitStart || ms === undefined) throw fail();
-    total += value * ms;
+    // Integer arithmetic keeps "1.001s" exact; a sub-millisecond remainder is rejected.
+    // BigInt: a 9-digit fraction times a year or month exceeds 2^53.
+    const scale = BigInt('1' + '0'.repeat(fraction.length));
+    const scaled = BigInt(fraction || '0') * BigInt(ms);
+    if (scaled % scale !== BigInt(0)) throw fail();
+    total += value * ms + Number(scaled / scale);
     if (!Number.isSafeInteger(total)) throw fail();
     skipSpace();
   }

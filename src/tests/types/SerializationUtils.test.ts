@@ -127,10 +127,56 @@ describe('dehumanizerTTL', () => {
     }
   });
 
-  it('rejects fractions, signs, hex and exponents', () => {
-    for (const v of ['1.5h', '-30m', '0x10s', '1e9s']) {
+  it('rejects signs, hex and exponents', () => {
+    for (const v of ['-30m', '0x10s', '1e9s']) {
       expect(() => dehumanizerTTL(v)).to.throw('Invalid TTL');
     }
+  });
+
+  it('reads the fractional seconds 5.x wrote', () => {
+    expect(dehumanizerTTL('1.5s')).to.equal(1500);
+    expect(dehumanizerTTL('30m 0.001s')).to.equal(1800001);
+    expect(dehumanizerTTL('2h 30m 15.25s')).to.equal(9015250);
+    expect(dehumanizerTTL('0.5s')).to.equal(500);
+  });
+
+  it('resolves a fraction exactly', () => {
+    expect(dehumanizerTTL('1.001s')).to.equal(1001);
+  });
+
+  it('reads a fraction on any unit', () => {
+    expect(dehumanizerTTL('1.5h')).to.equal(5400000);
+    expect(dehumanizerTTL('1.5m')).to.equal(90000);
+  });
+
+  it('resolves a long fraction on a large unit exactly', () => {
+    expect(dehumanizerTTL('1.75825125y')).to.equal(55486189647);
+  });
+
+  it('rejects a long fraction on a large unit that is not whole milliseconds', () => {
+    expect(() => dehumanizerTTL('1.000000001y')).to.throw(
+      'Invalid TTL: "1.000000001y"'
+    );
+  });
+
+  it('rejects a fraction that is not a whole number of milliseconds', () => {
+    for (const v of ['1.0005s', '1.5ms', '1.0000000000s']) {
+      expect(() => dehumanizerTTL(v)).to.throw(
+        `Invalid TTL: ${JSON.stringify(v)}`
+      );
+    }
+  });
+
+  it('rejects a malformed fraction', () => {
+    for (const v of ['.5s', '1.s', '1.5', '1 .5s', '1. 5s', '1.5.5s']) {
+      expect(() => dehumanizerTTL(v)).to.throw(
+        `Invalid TTL: ${JSON.stringify(v)}`
+      );
+    }
+  });
+
+  it('reads a fractional TTL through Duration', () => {
+    expect(Duration.fromJSON('1.5s').toMilliseconds()).to.equal(1500);
   });
 
   it('rejects values beyond the safe integer range', () => {

@@ -49,6 +49,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `Conversions.motesToCSPR()` took quadratic time on long runs of zeros
 - `Conversions.csprToMotes()` dropped precision below one mote and did not validate number input
 - `Duration` TTL strings did not round-trip and did not parse the node's `days`, `months`, `years` and unseparated forms
+- TTL strings with fractional seconds, as 5.x wrote them, parse again
 - `Duration.parseDurationString()` read `ms` as minutes and misread fractional values
 - `Duration.toDurationString()` wrapped at 24 hours
 - V1 `ContractPackage.disabledVersions` swapped protocol and contract version
