@@ -543,6 +543,36 @@ describe('deploy validation', () => {
     ).to.include('Error parsing event data');
   });
 
+  describe('DeployAccepted: deploys whose argument bytes are not canonical', () => {
+    const accepted = (deploy: unknown) =>
+      raw(EventName.DeployAcceptedEventType, {
+        DeployAccepted: deploy
+      }).parseAsDeployAcceptedEvent();
+
+    it.each([
+      'canonical',
+      'nonAsciiStringFrom5x',
+      'trailingByteAfterU8',
+      'duplicateArgName',
+      'listCountExceedsBytes',
+      'optionTag2'
+    ] as const)('%s parses', name => {
+      const json = nonCanonicalDeploysJson[name];
+
+      expect(accepted(json).deployAccepted.hash.toHex()).to.equal(json.hash);
+    });
+
+    it('rejects tampered argument bytes', () => {
+      const deploy = structuredClone(
+        nonCanonicalDeploysJson.nonAsciiStringFrom5x
+      ) as any;
+      const arg = deploy.session.StoredContractByName.args[0][1];
+      arg.bytes = arg.bytes.slice(0, -2) + '00';
+
+      expect(() => accepted(deploy)).to.throw();
+    });
+  });
+
   it('TransactionAccepted: a tampered amount throws through the fallback', () => {
     expect(
       thrownBy(() =>
