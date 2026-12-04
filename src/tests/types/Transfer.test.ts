@@ -336,6 +336,25 @@ describe('Transfer', () => {
       });
     });
 
+    it('writes a large id as the number it was read as', () => {
+      const transfer = Transfer.fromJSON({
+        Version2: {
+          amount: '1',
+          transaction_hash: { Version1: deployHash },
+          from: { AccountHash: fromAccountHash },
+          gas: '0',
+          id: '1643249708140839113',
+          source: sourceUref,
+          target: targetUref,
+          to: toAccountHash
+        }
+      });
+
+      expect(Transfer.toJSON(transfer).Version2.id).to.equal(
+        Number('1643249708140839113')
+      );
+    });
+
     it('throws on a transfer missing required fields', () => {
       expect(() => Transfer.toJSON(new Transfer())).to.throw();
     });
