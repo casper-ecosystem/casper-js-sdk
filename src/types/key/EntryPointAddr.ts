@@ -4,6 +4,7 @@ import { concat } from '@ethersproject/bytes';
 import { EntityAddr } from './EntityAddr';
 import { Conversions } from '../Conversions';
 import { IResultWithBytes } from '../clvalue';
+import { decodeHexExact, stripPrefix } from './strict';
 
 /**
  * Enum representing the types of entry points in the Casper VM.
@@ -120,20 +121,20 @@ export class EntryPointAddr {
     const prefix = source.substring(0, lastIndex);
     const data = source.substring(lastIndex + 1);
 
-    const rawBytes = Buffer.from(data, 'hex');
-
     if (prefix.startsWith(V1Prefix)) {
       const entityAddr = EntityAddr.fromPrefixedString(
-        prefix.replace(V1Prefix, '')
+        stripPrefix(prefix, V1Prefix)
       );
-      const nameBytes = new Uint8Array(rawBytes);
+      const nameBytes = decodeHexExact(data, 32, 'EntryPointAddr.fromString');
 
       return new EntryPointAddr(new VmCasperV1(entityAddr, nameBytes));
     } else if (prefix.startsWith(V2Prefix)) {
       const entityAddr = EntityAddr.fromPrefixedString(
-        prefix.replace(V2Prefix, '')
+        stripPrefix(prefix, V2Prefix)
       );
-      const selector = rawBytes.readUInt32LE(0);
+      const selector = Buffer.from(
+        decodeHexExact(data, SelectorBytesLen, 'EntryPointAddr.fromString')
+      ).readUInt32LE(0);
 
       return new EntryPointAddr(
         undefined,
@@ -214,6 +215,11 @@ export class EntryPointAddr {
     const rem = entityAddr.bytes;
 
     if (entryPointTag === EntryPointTag.V1EntryPoint) {
+      if (rem.length < 32) {
+        throw new EntryPointError(
+          'EntryPointAddr.fromBytes: expected 32 name bytes'
+        );
+      }
       const nameBytes = rem.subarray(0, 32);
       return {
         result: new EntryPointAddr(
@@ -222,6 +228,11 @@ export class EntryPointAddr {
         bytes: rem.subarray(32)
       };
     } else if (entryPointTag === EntryPointTag.V2EntryPoint) {
+      if (rem.length < 4) {
+        throw new EntryPointError(
+          'EntryPointAddr.fromBytes: expected a 4-byte selector'
+        );
+      }
       const selector = new DataView(rem.buffer, rem.byteOffset, 4).getUint32(
         0,
         true

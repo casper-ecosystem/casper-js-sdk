@@ -69,3 +69,61 @@ describe('CLUref', () => {
     expect(json).to.be.deep.eq(expectedJson);
   });
 });
+
+describe('URef stream parsing and strict strings', () => {
+  const A = 'aa'.repeat(32);
+  const hex = (s: string) => Conversions.decodeBase16(s);
+
+  it('returns the tail after the 33 URef bytes', () => {
+    const { result, bytes } = URef.fromBytes(hex(A + '07' + 'ff'));
+    expect(Conversions.encodeBase16(result.data)).to.eq(A);
+    expect(result.access).to.eq(7);
+    expect(Conversions.encodeBase16(bytes)).to.eq('ff');
+  });
+
+  it('returns an empty remainder for exact input', () => {
+    expect(URef.fromBytes(hex(A + '07')).bytes.length).to.eq(0);
+  });
+
+  it('rejects 32 bytes', () => {
+    expect(() => URef.fromBytes(hex(A))).to.throw('Invalid URef bytes length');
+  });
+
+  it('does not alias the input buffer', () => {
+    const buf = hex(A + '07');
+    const { result } = URef.fromBytes(buf);
+    buf[0] = 0;
+    expect(result.data[0]).to.eq(0xaa);
+  });
+
+  it('parses the canonical string and short access', () => {
+    const canonical = 'uref-' + A + '-007';
+    expect(URef.fromString(canonical).toPrefixedString()).to.eq(canonical);
+    expect(URef.fromString('uref-' + A + '-7').toPrefixedString()).to.eq(
+      canonical
+    );
+  });
+
+  it('rejects malformed hex', () => {
+    expect(() => URef.fromString('uref-' + A + 'zz-007')).to.throw(
+      'incorrect uref format'
+    );
+    expect(() => URef.fromString('uref-' + A + 'a-007')).to.throw(
+      'incorrect uref format'
+    );
+  });
+
+  it('rejects malformed access', () => {
+    for (const tail of ['-007junk', '-007-extra', '- 07', '--0']) {
+      expect(() => URef.fromString('uref-' + A + tail)).to.throw(
+        'incorrect uref format'
+      );
+    }
+  });
+
+  it('rejects out-of-range access', () => {
+    expect(() => URef.fromString('uref-' + A + '-010')).to.throw(
+      'Unsupported AccessRights'
+    );
+  });
+});

@@ -1,5 +1,6 @@
 import { jsonMember, jsonObject } from 'typedjson';
 import { Hash } from './Hash';
+import { decodeHexExact, stripPrefix } from './strict';
 
 /** Prefix for transfer hashes in TransferHash. */
 export const PrefixNameTransfer = 'transfer-';
@@ -45,9 +46,9 @@ export class TransferHash extends Hash {
     const originPrefix = source.startsWith(PrefixNameTransfer)
       ? PrefixNameTransfer
       : '';
-    const hashHex = source.replace(originPrefix, '');
+    const hashHex = stripPrefix(source, originPrefix);
     return {
-      hashBytes: Uint8Array.from(Buffer.from(hashHex, 'hex')),
+      hashBytes: decodeHexExact(hashHex, 32, 'TransferHash'),
       originPrefix
     };
   }

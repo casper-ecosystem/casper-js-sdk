@@ -226,6 +226,11 @@ export class DelegationKind {
        * but just a hex bytes
        */
       const urefBytes = HexBytes.fromHex(json.Purse);
+      if (urefBytes.bytes.length !== 32) {
+        throw new Error(
+          `DelegationKind.fromJSON: Purse must be 32 bytes, got ${urefBytes.bytes.length}`
+        );
+      }
       const bytesWithAccess = new Uint8Array(urefBytes.bytes.length + 1);
       bytesWithAccess.set(urefBytes.bytes, 0);
       bytesWithAccess[urefBytes.bytes.length] = 7;

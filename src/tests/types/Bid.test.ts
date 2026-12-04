@@ -1,7 +1,7 @@
 import { TypedJSON } from 'typedjson';
 import { expect } from 'vitest';
 
-import { Bid } from '../../types';
+import { Bid, Conversions, DelegationKind } from '../../types';
 import { auctionBidV1Json, auctionBidV2Json } from '../data';
 
 describe('Bid', () => {
@@ -54,6 +54,28 @@ describe('Bid', () => {
     );
     expect(parsed!.delegators[0].validatorPublicKey.toHex()).to.equal(
       auctionBidV2Json.delegators[0].delegator.validator_public_key
+    );
+  });
+});
+
+describe('DelegationKind.fromJSON Purse', () => {
+  const A = 'aa'.repeat(32);
+
+  it('accepts a 32-byte purse with access 7', () => {
+    const kind = DelegationKind.fromJSON({ Purse: A });
+    expect(Conversions.encodeBase16(kind.purse!.data)).to.equal(A);
+    expect(kind.purse!.access).to.equal(7);
+  });
+
+  it('rejects a 33-byte purse', () => {
+    expect(() => DelegationKind.fromJSON({ Purse: A + '07' })).to.throw(
+      'DelegationKind.fromJSON:'
+    );
+  });
+
+  it('rejects a 31-byte purse', () => {
+    expect(() => DelegationKind.fromJSON({ Purse: 'aa'.repeat(31) })).to.throw(
+      'DelegationKind.fromJSON:'
     );
   });
 });

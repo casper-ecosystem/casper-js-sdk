@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `exactId` on `Transfer`, `TransferV1`, `TransferV2` and `WriteTransfer`: the transfer id as an exact decimal string
 - `strictResponseId` option on `RpcClient` and `SpeculativeClient` rejects a response with a mismatched `id`
 - `HttpHandler.setRedirectPolicy('platform')` lets the platform follow redirects and forward custom headers
+- `BlockGlobalAddr` supports the `ProtocolVersion` and `AddressableEntity` keys, and `ByteCode` supports V2 Wasm
 
 ### Fixed
 
@@ -72,6 +73,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `CLTypeOption.toString()` and `CLTypeResult.toString()` omitted nested inner types
 - `BidAddr.fromBytes()` returned the purse bytes as the remainder for purse kinds
 - `CLValueMap.bytes()` wrote a wrong entry count for a map ending in an `Any` value
+- `URef` and `Key::Message` did not decode when followed by more data, as in `List<URef>`
+- `Key::ByteCode`, `Key::BlockGlobal` and `Key::EntryPoint` consumed the wrong number of bytes; `Key::BlockGlobal` omitted the node's 31 padding bytes
+- `MessageAddr` did not encode its index as the node's `Option<u32>`, printed it in decimal and dropped index 0
+- Key strings with invalid hex, trailing characters, unanchored prefixes or a missing `)` were accepted
+- `BlockGlobalAddr.toPrefixedString()` printed a form `Key.newKey()` could not read back
+- `Key.toPrefixedString()` omitted the `transfer-` and `entry-point-` prefixes
+- `Key.bytes()`, `BlockGlobalAddr` and `ByteCode` accepted a missing or conflicting variant
+- `DelegationKind.fromJSON()` accepted a purse that is not 32 bytes
+- `Hold.blockTime` read from JSON was not a `Date`, and `BalanceHoldAddr` accepted block times beyond the `Date` range
 
 ### Changed
 

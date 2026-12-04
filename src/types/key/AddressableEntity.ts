@@ -1,6 +1,7 @@
 import { jsonObject, jsonMember } from 'typedjson';
 import { Hash } from './Hash';
 import { PrefixName } from './PrefixName';
+import { stripPrefix } from './strict';
 
 /**
  * Represents an addressable entity hash in the Casper network.
@@ -38,7 +39,7 @@ export class AddressableEntityHash extends Hash {
     const originPrefix = source.startsWith(PrefixName.AddressableEntity)
       ? PrefixName.AddressableEntity
       : '';
-    const hexBytes = Hash.fromHex(source.replace(originPrefix, ''));
+    const hexBytes = Hash.fromHex(stripPrefix(source, originPrefix));
     return new AddressableEntityHash(hexBytes.toBytes(), originPrefix);
   }
 

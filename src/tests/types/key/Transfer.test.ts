@@ -38,3 +38,23 @@ describe('TransferHash', () => {
     expect(parsedKey.toPrefixedString()).to.equal(prefixedStr);
   });
 });
+
+describe('TransferHash strict strings', () => {
+  const H = 'cc'.repeat(32);
+
+  it('parses prefixed and bare strings', () => {
+    expect(TransferHash.fromJSON('transfer-' + H).toPrefixedString()).to.equal(
+      'transfer-' + H
+    );
+    expect(TransferHash.fromJSON(H).toPrefixedString()).to.equal(H);
+  });
+
+  it.each([
+    'transfer-' + H + 'z',
+    H + '0',
+    'transfer-' + H + 'garbage',
+    'transfer-' + 'cc'.repeat(31)
+  ])('rejects %s', bad => {
+    expect(() => TransferHash.fromJSON(bad)).to.throw('TransferHash:');
+  });
+});
