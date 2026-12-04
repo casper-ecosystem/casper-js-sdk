@@ -1,6 +1,6 @@
 import { TypedJSON } from 'typedjson';
 
-import { IClient, IHandler } from './client';
+import { IClient, IHandler, RpcClientOptions } from './client';
 import {
   ChainGetBlockResult,
   ChainGetBlockResultV1Compatible,
@@ -76,9 +76,11 @@ import { toError } from '../utils/errors';
 
 export class RpcClient implements IClient {
   private handler: IHandler;
+  private strictResponseId: boolean;
 
-  constructor(handler: IHandler) {
+  constructor(handler: IHandler, options: RpcClientOptions = {}) {
     this.handler = handler;
+    this.strictResponseId = options.strictResponseId === true;
   }
 
   async getDeploy(hash: string): Promise<InfoGetDeployResult> {
@@ -1803,7 +1805,7 @@ export class RpcClient implements IClient {
 
     const resp = await this.handler.processCall(request);
 
-    assertResponseEnvelope(resp, request.id);
+    assertResponseEnvelope(resp, request.id, this.strictResponseId);
 
     if (resp.error) {
       throw toRpcFailure(resp.error);
