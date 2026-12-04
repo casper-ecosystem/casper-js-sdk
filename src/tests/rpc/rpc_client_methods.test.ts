@@ -37,6 +37,7 @@ import {
   getStatusJson,
   getBlockByHashJson,
   infoGetDeployJson,
+  mainnetBlock500001TransfersBody,
   stateGetAccountInfoJson
 } from '../data';
 
@@ -1955,17 +1956,25 @@ describe('RpcClient — lossless transport through HttpHandler', () => {
   });
 
   for (const kind of ['fetch', 'axios'] as const) {
-    it(`${kind}: getBlockTransfersByHash rejects a transfer id above 2^53`, async () => {
+    it(`${kind}: getBlockTransfersByHash reads a transfer id above 2^53`, async () => {
       const client = clientFor(kind, transfersBody('9007199254740993'));
-      let thrown: unknown;
-      try {
-        await client.getBlockTransfersByHash(HASH_HEX);
-      } catch (err) {
-        thrown = err;
-      }
-      expect(thrown).to.be.instanceOf(Error);
+      const result = await client.getBlockTransfersByHash(HASH_HEX);
+
+      expect(result.transfers[0].id).to.equal(Number('9007199254740993'));
+      expect(result.transfers[0].exactId).to.equal('9007199254740993');
     });
   }
+
+  it('reads the transfers of mainnet block 500001', async () => {
+    const client = clientFor('fetch', mainnetBlock500001TransfersBody);
+    const result = await client.getBlockTransfersByHash(
+      '52821d9894abd120444a466eae2533739fdb5144feb9263c28371a5f52677fcd'
+    );
+
+    expect(result.transfers).to.have.lengthOf(1);
+    expect(result.transfers[0].exactId).to.equal('1643249708140839113');
+    expect(result.transfers[0].amount.toString()).to.equal('39999900000000');
+  });
 
   it('getBlockTransfersByHash resolves a safe transfer id exactly', async () => {
     const client = clientFor('fetch', transfersBody('9007199254740991'));

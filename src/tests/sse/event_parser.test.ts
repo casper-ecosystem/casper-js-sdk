@@ -118,7 +118,7 @@ describe('RawEvent — typed event parsing', () => {
     expect(payload.messages).to.deep.equal([]);
   });
 
-  it('TransactionProcessed: a transfer id above 2^53 is never yielded rounded', () => {
+  it('TransactionProcessed: reads a transfer id above 2^53', () => {
     const unsafeId = '9007199254740993';
     const json = structuredClone(transactionProcessedJson) as any;
     json.TransactionProcessed.execution_result = {
@@ -152,22 +152,15 @@ describe('RawEvent — typed event parsing', () => {
     const text = JSON.stringify(json).replace('"__ID__"', unsafeId);
     expect(text).to.contain(`"id":${unsafeId}`);
 
-    let transfers: any[];
-    try {
-      transfers = new RawEvent(
-        EventName.TransactionProcessedEventType,
-        text,
-        '1'
-      ).parseAsTransactionProcessedEvent().transactionProcessedPayload
-        .executionResult.transfers;
-    } catch {
-      return;
-    }
-    for (const t of transfers ?? []) {
-      expect(typeof t.id === 'number' && t.id !== Number(unsafeId)).to.be.false;
-      if (typeof t.id === 'number')
-        expect(Number.isSafeInteger(t.id)).to.be.true;
-    }
+    const transfers = new RawEvent(
+      EventName.TransactionProcessedEventType,
+      text,
+      '1'
+    ).parseAsTransactionProcessedEvent().transactionProcessedPayload
+      .executionResult.transfers;
+
+    expect(transfers[0].exactId).to.equal(unsafeId);
+    expect(transfers[0].id).to.equal(Number(unsafeId));
   });
 
   const deployProcessedWithTransferId = (id: string): string =>
@@ -213,29 +206,25 @@ describe('RawEvent — typed event parsing', () => {
       }
     }).replace('"__ID__"', id);
 
-  const writeTransferId = (text: string): unknown =>
+  const parseWriteTransfer = (text: string) =>
     new RawEvent(EventName.DeployProcessedEventType, text, '1')
       .parseAsDeployProcessedEvent()
-      .deployProcessed.executionResult.success!.effect.transforms[0].transform.parseAsWriteTransfer()
-      .id;
+      .deployProcessed.executionResult.success!.effect.transforms[0].transform.parseAsWriteTransfer()!;
+
+  const writeTransferId = (text: string): unknown =>
+    parseWriteTransfer(text).id;
 
   it('parses DeployProcessed with its WriteTransfer', () => {
     expect(writeTransferId(deployProcessedWithTransferId('7'))).to.equal(7);
   });
 
-  it('DeployProcessed: a WriteTransfer id above 2^53 is never yielded rounded', () => {
+  it('DeployProcessed: reads a WriteTransfer id above 2^53', () => {
     const unsafeId = '9007199254740993';
     const text = deployProcessedWithTransferId(unsafeId);
     expect(text).to.contain(`"id":${unsafeId}`);
 
-    let id: unknown;
-    try {
-      id = writeTransferId(text);
-    } catch {
-      return;
-    }
-    // No double holds this id, so any number here is a rounded one.
-    expect(id).to.not.be.a('number');
+    expect(writeTransferId(text)).to.equal(Number(unsafeId));
+    expect(parseWriteTransfer(text).exactId).to.equal(unsafeId);
   });
 
   it('shouldHandleEvent still matches when the raw text holds an unsafe integer', () => {

@@ -4,11 +4,14 @@ import { InitiatorAddr } from './InitiatorAddr';
 import { AccountHash, Hash, URef } from './key';
 import { CLValueUInt512 } from './clvalue';
 import { BigNumber } from '@ethersproject/bignumber';
+import { readTransferId, withExactId } from './transferId';
 
 /**
  * Represents the details of a version 1 (V1) transfer transaction.
  */
-@jsonObject
+@jsonObject({
+  initializer: (_parsed, raw) => withExactId(new TransferV1(), raw)
+})
 export class TransferV1 {
   /**
    * The amount being transferred in a version 1 transaction.
@@ -51,11 +54,15 @@ export class TransferV1 {
   })
   public gas: number;
 
-  /**
-   * The optional ID of the transfer.
-   */
-  @jsonMember({ constructor: Number })
+  /** The optional ID of the transfer. Rounded above 2^53: read `exactId` for the exact value. */
+  @jsonMember({
+    constructor: Number,
+    deserializer: readTransferId('TransferV1.id')
+  })
   public id?: number;
+
+  /** The id as an exact decimal string. Use it for ids above 2^53, where `id` is rounded. */
+  public exactId?: string;
 
   /**
    * The source URef (Universal Reference) of the transfer.
@@ -97,7 +104,9 @@ export class TransferV1 {
 /**
  * Represents the details of a version 2 (V2) transfer transaction.
  */
-@jsonObject
+@jsonObject({
+  initializer: (_parsed, raw) => withExactId(new TransferV2(), raw)
+})
 export class TransferV2 {
   /**
    * The amount being transferred in a version 2 transaction.
@@ -135,11 +144,15 @@ export class TransferV2 {
   })
   public gas: number;
 
-  /**
-   * The optional ID of the transfer.
-   */
-  @jsonMember({ constructor: Number })
+  /** The optional ID of the transfer. Rounded above 2^53: read `exactId` for the exact value. */
+  @jsonMember({
+    constructor: Number,
+    deserializer: readTransferId('TransferV2.id')
+  })
   public id?: number;
+
+  /** The id as an exact decimal string. Use it for ids above 2^53, where `id` is rounded. */
+  public exactId?: string;
 
   /**
    * The source URef (Universal Reference) of the transfer.
@@ -199,7 +212,7 @@ class TransferVersioned {
 /**
  * Represents a transfer transaction, which can be either version 1 (V1) or version 2 (V2).
  */
-@jsonObject
+@jsonObject({ initializer: (_parsed, raw) => withExactId(new Transfer(), raw) })
 export class Transfer {
   /**
    * The amount being transferred in the transaction.
@@ -237,11 +250,15 @@ export class Transfer {
   })
   public gas: number;
 
-  /**
-   * The optional ID of the transfer.
-   */
-  @jsonMember({ constructor: Number })
+  /** The optional ID of the transfer. Rounded above 2^53: read `exactId` for the exact value. */
+  @jsonMember({
+    constructor: Number,
+    deserializer: readTransferId('Transfer.id')
+  })
   public id?: number;
+
+  /** The id as an exact decimal string. Use it for ids above 2^53, where `id` is rounded. */
+  public exactId?: string;
 
   /**
    * The source URef (Universal Reference) of the transfer.
@@ -323,6 +340,9 @@ export class Transfer {
       transfer.from = versioned.Version2.from;
       transfer.gas = versioned.Version2.gas;
       transfer.id = versioned.Version2.id;
+      if (versioned.Version2.exactId !== undefined) {
+        transfer.exactId = versioned.Version2.exactId;
+      }
       transfer.source = versioned.Version2.source;
       transfer.target = versioned.Version2.target;
       transfer.to = versioned.Version2.to;
@@ -360,6 +380,7 @@ export class Transfer {
     transfer.from = new InitiatorAddr(undefined, transferV1.from);
     transfer.gas = transferV1.gas;
     transfer.id = transferV1.id;
+    if (transferV1.exactId !== undefined) transfer.exactId = transferV1.exactId;
     transfer.source = transferV1.source;
     transfer.target = transferV1.target;
     transfer.to = transferV1.to;
