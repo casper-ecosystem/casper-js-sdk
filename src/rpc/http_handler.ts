@@ -19,7 +19,8 @@ export const ErrRpcResponseUnmarshal = new Error(
   'failed to unmarshal rpc response'
 );
 
-const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+const DEFAULT_REQUEST_TIMEOUT_MS = 300_000;
+const MAX_TIMER_MS = 2_147_483_647;
 const DEFAULT_MAX_RESPONSE_SIZE = 64 * 1024 * 1024;
 
 const oversizeMessage = (max: number) =>
@@ -122,12 +123,16 @@ export class HttpHandler implements IHandler {
   }
 
   /**
-   * Sets the per-request timeout in milliseconds (default 30 000). It covers
-   * the whole exchange, including reading the response body.
-   * @throws {RangeError} unless `ms` is a positive safe integer.
+   * Sets the timeout for the whole exchange, body included, in milliseconds (default 300 000).
+   * `0` turns it off.
+   * @throws {RangeError} unless `ms` is `0` or an integer from 1 to 2 147 483 647.
    */
   setRequestTimeout(ms: number) {
-    assertPositiveSafeInteger('request timeout', ms);
+    if (!Number.isInteger(ms) || ms < 0 || ms > MAX_TIMER_MS) {
+      throw new RangeError(
+        `request timeout must be 0 (off) or an integer from 1 to ${MAX_TIMER_MS} ms`
+      );
+    }
     this.requestTimeout = ms;
   }
 
@@ -177,7 +182,10 @@ export class HttpHandler implements IHandler {
             url,
             headers: { 'Content-Type': 'application/json', ...headers },
             data: body,
-            timeout: Math.max(1, deadline - Date.now()),
+            timeout:
+              this.requestTimeout === 0
+                ? 0
+                : Math.max(1, deadline - Date.now()),
             // The cap is enforced by readBodyText: axios's maxContentLength
             // errors inside Response.text(), which Chromium reports as a network error.
             responseType: this.responseStreams ? 'stream' : 'text',
@@ -241,10 +249,13 @@ export class HttpHandler implements IHandler {
   private async processFetchRequest(body: string): Promise<RpcResponse> {
     const controller = new AbortController();
     let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, this.requestTimeout);
+    const timer =
+      this.requestTimeout === 0
+        ? undefined
+        : setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+          }, this.requestTimeout);
 
     try {
       let response: Response;
@@ -292,7 +303,7 @@ export class HttpHandler implements IHandler {
       }
       return parseJsonLossless(text);
     } finally {
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
     }
   }
 
