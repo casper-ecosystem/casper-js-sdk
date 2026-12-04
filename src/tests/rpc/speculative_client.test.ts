@@ -299,16 +299,35 @@ describe('SpeculativeClient — envelope', () => {
     expect(requests[0].id?.toString()).not.to.equal(requests[1].id?.toString());
   });
 
-  it('rejects a response whose id differs from the request', async () => {
-    const { handler } = createHandler(() => ({
-      jsonrpc: '2.0',
-      id: 'other',
-      result: { execution_result: v2ExecutionResult }
-    }));
+  describe('response id', () => {
+    const mismatched = () =>
+      createHandler(() => ({
+        jsonrpc: '2.0',
+        id: 'other',
+        result: { execution_result: v2ExecutionResult }
+      })).handler;
 
-    await expect(
-      new SpeculativeClient(handler).speculativeExec('7', buildDeploy())
-    ).rejects.toThrow('RPC response id mismatch');
+    it('accepts a response whose id differs from the request by default', async () => {
+      await expect(
+        new SpeculativeClient(mismatched()).speculativeExec('7', buildDeploy())
+      ).resolves.toBeDefined();
+    });
+
+    it('rejects a mismatched id with strictResponseId on the constructor', async () => {
+      await expect(
+        new SpeculativeClient(mismatched(), {
+          strictResponseId: true
+        }).speculativeExec('7', buildDeploy())
+      ).rejects.toThrow('RPC response id mismatch');
+    });
+
+    it('rejects a mismatched id with strictResponseId on the factory', async () => {
+      await expect(
+        SpeculativeClient.newSpeculativeClient(mismatched(), {
+          strictResponseId: true
+        }).speculativeExec('7', buildDeploy())
+      ).rejects.toThrow('RPC response id mismatch');
+    });
   });
 });
 

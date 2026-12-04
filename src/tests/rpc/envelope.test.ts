@@ -19,7 +19,10 @@ function clientWith(respond: (request: RpcRequest) => unknown): {
       return respond(request) as RpcResponse;
     }
   };
-  return { client: new RpcClient(handler), requests };
+  return {
+    client: new RpcClient(handler, { strictResponseId: true }),
+    requests
+  };
 }
 
 const result = getStatusJson.result;
@@ -58,15 +61,67 @@ describe('RpcClient — JSON-RPC envelope', () => {
     await client.getStatus();
   });
 
-  it('rejects a response whose id differs from the request', async () => {
-    const { client } = clientWith(request => ({
-      jsonrpc: '2.0',
-      id: request.id!.toString() + '9',
-      result
-    }));
+  const fixedIdHandler = (id: unknown) => {
+    const sent: string[] = [];
+    const handler: IHandler = {
+      processCall: async (request: RpcRequest) => {
+        sent.push(String(request.id?.toJSON()));
+        return {
+          jsonrpc: '2.0',
+          id,
+          result: { api_version: '2.0.0', peers: [] }
+        } as unknown as RpcResponse;
+      }
+    };
+    return { handler, sent };
+  };
 
-    await expect(client.getStatus()).rejects.toThrow(
-      'RPC response id mismatch'
+  it.each([
+    ['a string', '1'],
+    ['a number', 1]
+  ])('accepts a handler that always answers with %s id', async (_name, id) => {
+    const { handler, sent } = fixedIdHandler(id);
+    const client = new RpcClient(handler);
+
+    await client.getPeers();
+    await client.getPeers();
+    await client.getPeers();
+
+    expect(new Set(sent).size).to.equal(3);
+  });
+
+  it('rejects a mismatched id when strictResponseId is set', async () => {
+    const { handler } = fixedIdHandler('not-the-request-id');
+    const client = new RpcClient(handler, { strictResponseId: true });
+
+    await expect(client.getPeers()).rejects.toThrow(
+      /RPC response id mismatch: sent \d+, got not-the-request-id/
+    );
+  });
+
+  it.each([
+    ['absent', undefined],
+    ['null', null]
+  ])('accepts an %s id when strictResponseId is set', async (_name, id) => {
+    const { handler } = fixedIdHandler(id);
+
+    await expect(
+      new RpcClient(handler, { strictResponseId: true }).getPeers()
+    ).resolves.toBeDefined();
+  });
+
+  it('rejects a wrong jsonrpc version by default', async () => {
+    const { handler } = fixedIdHandler('1');
+    const bad: IHandler = {
+      processCall: async r =>
+        ({
+          ...(await handler.processCall(r)),
+          jsonrpc: '1.0'
+        }) as unknown as RpcResponse
+    };
+
+    await expect(new RpcClient(bad).getPeers()).rejects.toThrow(
+      'RPC response has jsonrpc "1.0", expected 2.0'
     );
   });
 

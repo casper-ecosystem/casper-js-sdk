@@ -11,7 +11,8 @@ export function nextRequestId(): IDValue {
 /** Checks only what the response carries, so handlers that omit `id` or `jsonrpc` keep working. */
 export function assertResponseEnvelope(
   resp: unknown,
-  requestId: IDValue
+  requestId: IDValue,
+  strictId = false
 ): void {
   const r = resp as Record<string, unknown> | null | undefined;
   const version = (r?.jsonrpc ?? r?.version) as unknown;
@@ -20,6 +21,8 @@ export function assertResponseEnvelope(
       `RPC response has jsonrpc ${JSON.stringify(version)}, expected 2.0`
     );
   }
+
+  if (!strictId) return;
 
   const id = r?.id;
   if (id === undefined || id === null) return;

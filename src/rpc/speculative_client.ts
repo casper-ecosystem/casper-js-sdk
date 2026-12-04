@@ -7,7 +7,7 @@ import {
   SpeculativeExecParams
 } from './request';
 import { RpcResponse, SpeculativeExecResult } from './response';
-import { IHandler } from './client';
+import { IHandler, RpcClientOptions } from './client';
 import { IDValue } from './id_value';
 import { assertResponseEnvelope, nextRequestId } from './envelope';
 import { Deploy } from '../types';
@@ -18,30 +18,37 @@ import { Deploy } from '../types';
  */
 export class SpeculativeClient {
   private handler: IHandler;
+  private strictResponseId: boolean;
 
   /**
    * Creates an instance of the `SpeculativeClient`.
    *
    * @param handler The handler used to process RPC requests.
+   * @param options Client options, e.g. `strictResponseId`.
    */
-  constructor(handler: IHandler) {
+  constructor(handler: IHandler, options: RpcClientOptions = {}) {
     this.handler = handler;
+    this.strictResponseId = options.strictResponseId === true;
   }
 
   /**
    * Static method to create a new `SpeculativeClient` instance.
    *
    * @param handler The handler used to process RPC requests.
+   * @param options Client options, e.g. `strictResponseId`.
    * @returns A new instance of the `SpeculativeClient`.
    */
-  static newSpeculativeClient(handler: IHandler): SpeculativeClient {
-    return new SpeculativeClient(handler);
+  static newSpeculativeClient(
+    handler: IHandler,
+    options?: RpcClientOptions
+  ): SpeculativeClient {
+    return new SpeculativeClient(handler, options);
   }
 
   /**
    * Executes a speculative transaction on the Casper Network.
    *
-   * @param reqID The JSON-RPC request id; `''` or `'0'` generates one. A response echoing a different id rejects.
+   * @param reqID The JSON-RPC request id; `''` or `'0'` generates one. A response echoing a different id rejects only with `strictResponseId`.
    * @param deploy The deploy object that represents the transaction to be executed.
    * @param identifier (Optional) The block identifier where the speculative transaction should be executed.
    *
@@ -95,7 +102,7 @@ export class SpeculativeClient {
     }
 
     // After the strict parse, so a mistyped envelope member reports as a parse failure.
-    assertResponseEnvelope(data, request.id);
+    assertResponseEnvelope(data, request.id, this.strictResponseId);
 
     try {
       return SpeculativeExecResult.fromJSON(data);
