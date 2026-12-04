@@ -38,11 +38,21 @@ The underlying HTTP client to use.
 
 ### setCustomHeaders
 
-Sets custom HTTP headers (for example an `Authorization` token) to include with every request to the endpoint's origin. With custom headers set, `HttpHandler` follows 307/308 redirects itself and sends the headers only while the target keeps the endpoint's origin (scheme, host and port); any other redirect status rejects with an `HttpError`.
+Sets custom HTTP headers (for example an `Authorization` token) to include with every request to the endpoint's origin. With custom headers set, `HttpHandler` follows 307/308 redirects itself and sends the headers only while the target keeps the endpoint's origin (scheme, host and port); any other redirect status rejects with an `HttpError`. Browsers hide redirect targets from a manual follow, so there every redirect rejects under the default; `setRedirectPolicy('platform')` lets the platform follow redirects and forward the headers to whatever origin they lead to.
 
 ```ts
 handler.setCustomHeaders(headers: Record<string, string>): void
 ```
+
+### setRedirectPolicy
+
+Chooses how redirects are handled when custom headers are set. `'same-origin'` (default) follows 307/308 itself and sends the headers only to the endpoint's origin. `'platform'` lets the platform follow every redirect and forward the headers wherever it leads.
+
+```ts
+handler.setRedirectPolicy(policy: 'same-origin' | 'platform'): void
+```
+
+Throws `TypeError` for any other value.
 
 ### setRequestTimeout
 

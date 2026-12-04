@@ -735,6 +735,76 @@ describe('HttpHandler', () => {
           }
         });
 
+        const makePlatform = (headers?: Record<string, string>) => {
+          const handler = make(headers);
+          handler.setRedirectPolicy('platform');
+          return handler;
+        };
+
+        it("'platform' sends custom headers and leaves redirects to the platform", async () => {
+          answer(ok);
+          const result = await makePlatform().processCall(mockRequest);
+
+          expect(result).to.deep.equal(mockRpcResponse);
+          expect(fetchStub.callCount).to.equal(1);
+          const sent = await inspect(0);
+          expect(sent.headers.get('x-api-key')).to.equal('K');
+          expect([undefined, 'follow']).to.include(sent.redirect);
+        });
+
+        it("'platform' changes nothing when no header is set", async () => {
+          answer(ok);
+          await makePlatform({}).processCall(mockRequest);
+
+          expect(fetchStub.callCount).to.equal(1);
+          expect([undefined, 'follow']).to.include((await inspect(0)).redirect);
+        });
+
+        it("returns to 'same-origin' when set back", async () => {
+          answer(ok);
+          const handler = makePlatform();
+          handler.setRedirectPolicy('same-origin');
+          await handler.processCall(mockRequest);
+
+          expect((await inspect(0)).redirect).to.equal('manual');
+        });
+
+        it('rejects an unknown redirect policy', () => {
+          expect(() => make().setRedirectPolicy('strict' as any)).to.throw(
+            TypeError,
+            "redirect policy must be 'same-origin' or 'platform'"
+          );
+        });
+
+        it('names the way out when the platform hides a redirect', async () => {
+          answer(() => {
+            const res = new Response(null, { status: 200 });
+            Object.defineProperty(res, 'type', { value: 'opaqueredirect' });
+            Object.defineProperty(res, 'status', { value: 0 });
+            return res;
+          });
+          const err = await rejection(make());
+
+          expect(err.message).to.include(
+            'redirect target is hidden by the platform'
+          );
+          expect(err.message).to.include("setRedirectPolicy('platform')");
+        });
+
+        if (client === 'fetch') {
+          it("'platform' passes a relative endpoint to fetch unresolved", async () => {
+            answer(ok);
+            const handler = new HttpHandler('/rpc', client);
+            handler.setCustomHeaders({ 'X-Api-Key': 'K' });
+            handler.setRedirectPolicy('platform');
+
+            await handler.processCall(mockRequest);
+
+            expect(fetchStub.callCount).to.equal(1);
+            expect(fetchStub.getCall(0).args[0]).to.equal('/rpc');
+          });
+        }
+
         it('bounds the whole redirect chain by one timeout', async () => {
           let calls = 0;
           fetchStub.callsFake((input: any, init?: RequestInit) => {

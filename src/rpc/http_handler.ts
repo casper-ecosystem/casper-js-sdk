@@ -94,6 +94,7 @@ export class HttpHandler implements IHandler {
   private responseStreams = false;
   private referrer?: string;
   private customHeaders: Record<string, string> = {};
+  private redirectPolicy: 'same-origin' | 'platform' = 'same-origin';
   private requestTimeout = DEFAULT_REQUEST_TIMEOUT_MS;
   private maxResponseSize = DEFAULT_MAX_RESPONSE_SIZE;
 
@@ -116,6 +117,21 @@ export class HttpHandler implements IHandler {
 
   setCustomHeaders(headers: Record<string, string>) {
     this.customHeaders = headers;
+  }
+
+  /**
+   * Redirect handling with custom headers set. `'same-origin'` (default) follows 307/308 itself
+   * and keeps the headers on the endpoint's origin; `'platform'` lets fetch follow any redirect
+   * and forward the headers wherever it leads.
+   * @throws {TypeError} for any other value.
+   */
+  setRedirectPolicy(policy: 'same-origin' | 'platform') {
+    if (policy !== 'same-origin' && policy !== 'platform') {
+      throw new TypeError(
+        "redirect policy must be 'same-origin' or 'platform'"
+      );
+    }
+    this.redirectPolicy = policy;
   }
 
   setReferrer(url: string) {
@@ -308,8 +324,8 @@ export class HttpHandler implements IHandler {
   }
 
   /**
-   * Sends once without custom headers; with them, follows 307/308 itself so
-   * the headers only ever reach the endpoint's own origin.
+   * Sends once without custom headers or under the `'platform'` policy; otherwise
+   * follows 307/308 itself so the headers stay on the endpoint's origin.
    */
   private async followRedirects<R extends Hop>(
     send: (
@@ -318,8 +334,9 @@ export class HttpHandler implements IHandler {
       manual: boolean
     ) => Promise<R>
   ): Promise<R> {
-    if (Object.keys(this.customHeaders).length === 0) {
-      return await send(this.endpoint, {}, false);
+    const hasHeaders = Object.keys(this.customHeaders).length > 0;
+    if (!hasHeaders || this.redirectPolicy === 'platform') {
+      return await send(this.endpoint, this.customHeaders, false);
     }
 
     // A relative endpoint resolves against the page, as fetch and axios resolve it.
@@ -338,7 +355,7 @@ export class HttpHandler implements IHandler {
 
       if (result.opaque) {
         throw new RedirectError(
-          `${ErrProcessHttpRequest.message}, details: redirect target is hidden by the platform`
+          `${ErrProcessHttpRequest.message}, details: redirect target is hidden by the platform; setRedirectPolicy('platform') lets the platform follow it`
         );
       }
       if (result.status < 300 || result.status >= 400) return result;
