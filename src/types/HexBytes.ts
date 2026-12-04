@@ -1,5 +1,7 @@
 import { jsonObject, jsonMember } from 'typedjson';
 
+import { Conversions } from './Conversions';
+
 /**
  * Represents a collection of bytes stored as a `Uint8Array` with methods
  * to convert to/from hexadecimal and JSON.
@@ -47,12 +49,10 @@ export class HexBytes {
    *
    * @param hexString The hexadecimal string to convert.
    * @returns A new `HexBytes` instance.
+   * @throws Error if the string is not valid hex.
    */
   static fromHex(hexString: string): HexBytes {
-    const bytes = new Uint8Array(
-      hexString.match(/.{1,2}/g)!.map(byte => parseInt(byte, 16))
-    );
-    return new HexBytes(bytes);
+    return new HexBytes(Conversions.decodeBase16(hexString));
   }
 
   /**
