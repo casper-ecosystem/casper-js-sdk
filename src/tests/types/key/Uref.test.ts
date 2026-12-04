@@ -127,3 +127,45 @@ describe('URef stream parsing and strict strings', () => {
     );
   });
 });
+
+describe('URef access validation', () => {
+  const data = () => new Uint8Array(32);
+
+  it('accepts every valid access value', () => {
+    const u = new URef(data(), UrefAccess.ReadAddWrite);
+
+    expect(u.access).to.equal(UrefAccess.ReadAddWrite);
+  });
+
+  it('rejects an enum name string', () => {
+    expect(
+      () => new URef(data(), 'ReadAddWrite' as unknown as UrefAccess)
+    ).to.throw('Unsupported AccessRights');
+  });
+
+  it('rejects out-of-range and non-integer access', () => {
+    for (const bad of [8, -1, 1.5]) {
+      expect(() => new URef(data(), bad as UrefAccess)).to.throw(
+        'Unsupported AccessRights'
+      );
+    }
+  });
+
+  it('setAccess rejects invalid values and leaves access unchanged', () => {
+    const u = new URef(data(), UrefAccess.ReadAddWrite);
+
+    for (const bad of [8, 263]) {
+      expect(() => u.setAccess(bad as UrefAccess)).to.throw(
+        'Unsupported AccessRights'
+      );
+      expect(u.access).to.equal(UrefAccess.ReadAddWrite);
+    }
+  });
+
+  it('setAccess applies a valid value', () => {
+    const u = new URef(data(), UrefAccess.ReadAddWrite);
+    u.setAccess(UrefAccess.Read);
+
+    expect(u.bytes()[32]).to.equal(1);
+  });
+});

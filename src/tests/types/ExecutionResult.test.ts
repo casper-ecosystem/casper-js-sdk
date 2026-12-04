@@ -1,7 +1,13 @@
 import { expect } from 'vitest';
 
 import { InfoGetDeployResultV1Compatible } from '../../rpc';
-import { ExecutionResult } from '../../types';
+import { TypedJSON } from 'typedjson';
+import {
+  ExecutionResult,
+  ExecutionResultStatusData,
+  ExecutionResultV2,
+  SpeculativeExecutionResult
+} from '../../types';
 import { nativeBurnTransactionJson } from '../data';
 
 describe('ExecutionResult', () => {
@@ -400,5 +406,196 @@ describe('ExecutionResult.fromJSON — nested result parse', () => {
     expect(ExecutionResult.fromJSON(json).effects).to.have.lengthOf(
       json.Version2.effects.length
     );
+  });
+});
+
+describe('ExecutionResult motes fields', () => {
+  const v2 = (overrides: Record<string, unknown> = {}) => {
+    const json = JSON.parse(
+      JSON.stringify(nativeBurnTransactionJson.execution_info.execution_result)
+    );
+    Object.assign(json.Version2, overrides);
+    return json;
+  };
+  const written = (json: any) =>
+    ExecutionResult.toJSON(ExecutionResult.fromJSON(json)) as any;
+
+  it('reads a numeric zero cost and writes it as "0"', () => {
+    const json = v2({ cost: 0 });
+    expect(ExecutionResult.fromJSON(json).cost).to.equal(0);
+    expect(written(json).cost).to.equal('0');
+  });
+
+  it('reads a string zero cost and writes it as "0"', () => {
+    const json = v2({ cost: '0' });
+    expect(ExecutionResult.fromJSON(json).cost).to.equal(0);
+    expect(written(json).cost).to.equal('0');
+  });
+
+  it('keeps zero refund and limit', () => {
+    const json = v2({ refund: '0', limit: '0' });
+    const result = ExecutionResult.fromJSON(json);
+    expect(result.refund).to.equal(0);
+    expect(result.limit).to.equal(0);
+    const out = written(json);
+    expect(out.refund).to.equal('0');
+    expect(out.limit).to.equal('0');
+  });
+
+  it('parses a result without consumed and omits it on write', () => {
+    const json = v2();
+    delete json.Version2.consumed;
+    const result = ExecutionResult.fromJSON(json);
+    expect(result.consumed).to.equal(undefined);
+    expect(result.originExecutionResultV2).to.exist;
+    expect(result.originExecutionResultV2!.consumed).to.equal(undefined);
+    expect(written(json)).to.not.have.property('consumed');
+    expect(ExecutionResult.toJSON(ExecutionResult.fromJSON(json))).to.be.an(
+      'object'
+    );
+  });
+
+  it('reads a null limit as undefined and omits it on write', () => {
+    const json = v2({ limit: null });
+    expect(ExecutionResult.fromJSON(json).limit).to.equal(undefined);
+    expect(written(json)).to.not.have.property('limit');
+  });
+
+  it('keeps normal values', () => {
+    const json = v2({ consumed: '100000' });
+    expect(ExecutionResult.fromJSON(json).consumed).to.equal(100000);
+    expect(written(json).consumed).to.equal('100000');
+  });
+});
+
+describe('ExecutionResult.fromV1 failure', () => {
+  const failure = {
+    Version1: {
+      Failure: {
+        effect: { operations: [], transforms: [] },
+        transfers: [],
+        cost: '2500000000',
+        error_message: 'User error: 1'
+      }
+    }
+  };
+
+  it('fills cost, refund, price, payment, transfers and limit', () => {
+    const result = ExecutionResult.fromJSON(
+      JSON.parse(JSON.stringify(failure))
+    );
+    expect(result.cost).to.equal(2500000000);
+    expect(result.consumed).to.equal(2500000000);
+    expect(result.refund).to.equal(0);
+    expect(result.currentPrice).to.equal(1);
+    expect(result.payment).to.equal(null);
+    expect(result.transfers).to.deep.equal([]);
+    expect(result.limit).to.equal(0);
+    expect(result.errorMessage).to.equal('User error: 1');
+  });
+});
+
+describe('ExecutionResult V2 transfers round trip', () => {
+  it('writes two {Version2} transfers that read back', () => {
+    const json = JSON.parse(
+      JSON.stringify(nativeBurnTransactionJson.execution_info.execution_result)
+    );
+    const mk = (amount: string, hash: string) => ({
+      Version2: {
+        amount,
+        transaction_hash: { Version1: hash },
+        from: {
+          AccountHash:
+            'account-hash-d9c89d3ef62f1c8c5f951d1e44f136f133b728ae7291ea5d4f36530b6f02a910'
+        },
+        gas: '0',
+        id: 1,
+        source:
+          'uref-b27476d0aa1d55ce26512424b40b093e3057b4d79636f124a3a5e1a9f44733e8-007',
+        target:
+          'uref-654802c4a00cf5e05ecb5c57a7d7731b1f8fa50036c17b49a4b0a5e71dd35055-004',
+        to: 'account-hash-c54c0a2fd689a68dd4114d4852fefa414d24d04f531176729070ca83bd924bea'
+      }
+    });
+    const h1 =
+      '683cbcf69dd1a029d4291e873d600566b50b40a7a40da2ba98e169971cd92ddd';
+    const h2 =
+      '783cbcf69dd1a029d4291e873d600566b50b40a7a40da2ba98e169971cd92ddd';
+    json.Version2.transfers = [mk('100', h1), mk('200', h2)];
+
+    const written = ExecutionResult.toJSON(
+      ExecutionResult.fromJSON(json)
+    ) as any;
+    expect(written.transfers).to.deep.equal(json.Version2.transfers);
+
+    // ExecutionResult.toJSON writes the unversioned shape, which only the typedjson reader accepts.
+    const back = new TypedJSON(ExecutionResult).parse(written)!;
+    const backV2 = ExecutionResult.fromJSON({
+      Version2: new TypedJSON(ExecutionResultV2).toPlainJson(
+        ExecutionResult.fromJSON(json).originExecutionResultV2!
+      )
+    });
+    expect(backV2.transfers).to.have.lengthOf(2);
+    expect(back.transfers.map(t => t.amount.toString())).to.deep.equal([
+      '100',
+      '200'
+    ]);
+    expect(
+      back.transfers.map(t => t.transactionHash.transactionV1?.toHex())
+    ).to.deep.equal([h1, h2]);
+  });
+});
+
+describe('zero motes outside ExecutionResultV2', () => {
+  const transfer = {
+    Version2: {
+      amount: '100',
+      transaction_hash: {
+        Version1:
+          '683cbcf69dd1a029d4291e873d600566b50b40a7a40da2ba98e169971cd92ddd'
+      },
+      from: {
+        AccountHash:
+          'account-hash-d9c89d3ef62f1c8c5f951d1e44f136f133b728ae7291ea5d4f36530b6f02a910'
+      },
+      gas: '0',
+      id: 1,
+      source:
+        'uref-b27476d0aa1d55ce26512424b40b093e3057b4d79636f124a3a5e1a9f44733e8-007',
+      target:
+        'uref-654802c4a00cf5e05ecb5c57a7d7731b1f8fa50036c17b49a4b0a5e71dd35055-004',
+      to: null
+    }
+  };
+
+  it('keeps a numeric zero V1 cost', () => {
+    const serializer = new TypedJSON(ExecutionResultStatusData);
+    const status = serializer.parse({
+      effect: { operations: [], transforms: [] },
+      transfers: [],
+      cost: 0
+    })!;
+    expect(status.cost).to.equal(0);
+    expect((serializer.toPlainJson(status) as any).cost).to.equal('0');
+  });
+
+  it('keeps zero limit and consumed on a speculative result and writes its transfers', () => {
+    const serializer = new TypedJSON(SpeculativeExecutionResult);
+    const result = serializer.parse({
+      block_hash:
+        '683cbcf69dd1a029d4291e873d600566b50b40a7a40da2ba98e169971cd92ddd',
+      transfers: [transfer],
+      limit: 0,
+      consumed: 0,
+      effects: [],
+      messages: [],
+      error: null
+    })!;
+    expect(result.limit).to.equal(0);
+    expect(result.consumed).to.equal(0);
+    const written = serializer.toPlainJson(result) as any;
+    expect(written.limit).to.equal('0');
+    expect(written.consumed).to.equal('0');
+    expect(written.transfers).to.deep.equal([transfer]);
   });
 });

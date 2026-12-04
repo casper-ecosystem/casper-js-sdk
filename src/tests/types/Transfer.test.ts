@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { TypedJSON } from 'typedjson';
 
-import { Transfer } from '../../types';
+import {
+  CLValueUInt512,
+  Hash,
+  InitiatorAddr,
+  PublicKey,
+  TransactionHash,
+  Transfer
+} from '../../types';
 import { expectJsonRoundTrip } from '../roundtrip';
 
 const deployHash =
@@ -199,6 +206,157 @@ describe('Transfer', () => {
       expect(json.transaction_hash).to.deep.equal(
         transferV2Json.Version2.transaction_hash
       );
+    });
+  });
+
+  describe('Transfer.toJSON', () => {
+    const v1Flat = {
+      amount: '193125900000000',
+      deploy_hash: deployHash,
+      from: fromAccountHash,
+      gas: '0',
+      id: 7,
+      source: sourceUref,
+      target: targetUref,
+      to: toAccountHash
+    };
+    const v2Versioned = {
+      Version2: {
+        amount: '193125900000000',
+        transaction_hash: { Version1: deployHash },
+        from: { AccountHash: fromAccountHash },
+        gas: '0',
+        id: 3,
+        source: sourceUref,
+        target: targetUref,
+        to: toAccountHash
+      }
+    };
+
+    it('writes {Version2} deep-equal to the input', () => {
+      expect(Transfer.toJSON(Transfer.fromJSON(v2Versioned))).to.deep.equal(
+        v2Versioned
+      );
+    });
+
+    it('writes {Version1} deep-equal to the input', () => {
+      const input = { Version1: v1Flat };
+      expect(Transfer.toJSON(Transfer.fromJSON(input))).to.deep.equal(input);
+    });
+
+    it('wraps a flat V1 input and reads back equal', () => {
+      const original = Transfer.fromJSON(v1Flat);
+      const json = Transfer.toJSON(original);
+      expect(json).to.deep.equal({ Version1: v1Flat });
+      expect(Transfer.toJSON(Transfer.fromJSON(json))).to.deep.equal(json);
+      expect(Transfer.fromJSON(json).amount.toString()).to.equal(
+        original.amount.toString()
+      );
+    });
+
+    it('writes a Transfer built in code as {Version2} that reads back', () => {
+      const source = Transfer.fromJSON(v2Versioned);
+      const built = new Transfer();
+      built.amount = source.amount;
+      built.transactionHash = source.transactionHash;
+      built.from = source.from;
+      built.gas = source.gas;
+      built.id = source.id;
+      built.source = source.source;
+      built.target = source.target;
+      built.to = source.to;
+
+      const json = Transfer.toJSON(built);
+      expect(json).to.deep.equal(v2Versioned);
+      const back = Transfer.fromJSON(json);
+      expect(back.amount.toString()).to.equal(built.amount.toString());
+      expect(back.gas).to.equal(built.gas);
+      expect(back.id).to.equal(built.id);
+      expect(back.source.toPrefixedString()).to.equal(sourceUref);
+      expect(back.to?.toPrefixedString()).to.equal(toAccountHash);
+    });
+
+    it('leaves JSON.stringify(transfer) unchanged', () => {
+      const transfer = Transfer.fromJSON(v2Versioned);
+      expect(Object.prototype.hasOwnProperty.call(Transfer.prototype, 'toJSON'))
+        .to.be.false;
+      expect(JSON.parse(JSON.stringify(transfer)).Version2).to.be.undefined;
+    });
+
+    it('writes fields edited after parsing', () => {
+      const v2 = Transfer.fromJSON(v2Versioned);
+      v2.amount = CLValueUInt512.fromJSON('999');
+      v2.id = 42;
+      const v2Out = Transfer.toJSON(v2);
+      expect(v2Out.Version2.amount).to.equal('999');
+      expect(v2Out.Version2.id).to.equal(42);
+
+      const v1 = Transfer.fromJSON({ Version1: v1Flat });
+      v1.amount = CLValueUInt512.fromJSON('999');
+      v1.to = undefined;
+      const v1Out = Transfer.toJSON(v1);
+      expect(v1Out.Version1.amount).to.equal('999');
+      expect(v1Out.Version1.to).to.equal(null);
+      expect(v1Out.Version1.deploy_hash).to.equal(deployHash);
+    });
+
+    it('writes the edited sender and hash of a Version1 transfer', () => {
+      const key = PublicKey.fromHex('01' + 'ab'.repeat(32));
+      const v1 = Transfer.fromJSON({ Version1: v1Flat });
+      v1.from = new InitiatorAddr(key);
+      v1.transactionHash = TransactionHash.fromDeployHash(
+        Hash.fromHex('cd'.repeat(32))
+      );
+      const out = Transfer.toJSON(v1);
+      expect(out.Version1.from).to.equal(key.accountHash().toPrefixedString());
+      expect(out.Version1.deploy_hash).to.equal('cd'.repeat(32));
+    });
+
+    it('throws on a Version1 transfer given a hash that is not a deploy hash', () => {
+      const v1 = Transfer.fromJSON({ Version1: v1Flat });
+      v1.transactionHash = TransactionHash.fromTransactionHash(
+        Hash.fromHex('cd'.repeat(32))
+      );
+      expect(() => Transfer.toJSON(v1)).to.throw('deploy hash');
+    });
+
+    it('keeps null to and id from node JSON', () => {
+      const v1Null = { ...v1Flat, to: null, id: null };
+      const v2Null = {
+        Version2: { ...v2Versioned.Version2, to: null, id: null }
+      };
+      for (const input of [{ Version1: v1Null }, v2Null]) {
+        const parsed = Transfer.fromJSON(input);
+        expect(parsed.to).to.be.undefined;
+        expect(parsed.id).to.be.undefined;
+        expect(Transfer.toJSON(parsed)).to.deep.equal(input);
+      }
+      expect(Transfer.toJSON(Transfer.fromJSON(v1Null))).to.deep.equal({
+        Version1: v1Null
+      });
+    });
+
+    it('writes a large id as the number it was read as', () => {
+      const transfer = Transfer.fromJSON({
+        Version2: {
+          amount: '1',
+          transaction_hash: { Version1: deployHash },
+          from: { AccountHash: fromAccountHash },
+          gas: '0',
+          id: '1643249708140839113',
+          source: sourceUref,
+          target: targetUref,
+          to: toAccountHash
+        }
+      });
+
+      expect(Transfer.toJSON(transfer).Version2.id).to.equal(
+        Number('1643249708140839113')
+      );
+    });
+
+    it('throws on a transfer missing required fields', () => {
+      expect(() => Transfer.toJSON(new Transfer())).to.throw();
     });
   });
 });

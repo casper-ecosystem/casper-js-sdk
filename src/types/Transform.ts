@@ -30,6 +30,7 @@ import {
 } from './TransformRaw';
 import { Contract } from './Contract';
 import { NamedKeyKind } from './NamedKeyKind';
+import { NamedKeyValue } from './NamedKey';
 import { ContractPackage } from './ContractPackage';
 
 /**
@@ -86,7 +87,7 @@ export class TransformKind {
    * @returns `true` if the transformation is a WriteTransfer, otherwise `false`.
    */
   public isWriteTransfer(): boolean {
-    return this.isTransformation('WriteTransfer');
+    return this.kindKey() === 'WriteTransfer';
   }
 
   /**
@@ -96,8 +97,7 @@ export class TransformKind {
    */
   public isWriteAccount(): boolean {
     return (
-      this.isTransformation('WriteAccount') ||
-      (this.isTransformation('Write') && this.isTransformation('Account'))
+      this.kindKey() === 'WriteAccount' || this.writeVariant() === 'Account'
     );
   }
 
@@ -107,7 +107,7 @@ export class TransformKind {
    * @returns `true` if the transformation is a WriteCLValue, otherwise `false`.
    */
   public isCLValueWrite(): boolean {
-    return this.isTransformation('WriteCLValue');
+    return this.kindKey() === 'WriteCLValue';
   }
 
   /**
@@ -116,20 +116,9 @@ export class TransformKind {
    * @returns `true` if the transformation is a WriteContract, otherwise `false`.
    */
   public isWriteContract(): boolean {
-    /**
-     * v1 compatible check
-     */
-    if (this.isTransformation('WriteContract')) {
-      return true;
-    }
-
-    /**
-     * v2 compatible check
-     */
-    const serializer = new TypedJSON(RawWriteContract);
-    const jsonRes = serializer.parse(this.data);
-
-    return !!jsonRes?.Write?.Contract;
+    return (
+      this.kindKey() === 'WriteContract' || this.writeVariant() === 'Contract'
+    );
   }
 
   /**
@@ -138,7 +127,7 @@ export class TransformKind {
    * @returns `true` if the transformation is a WriteWithdraw, otherwise `false`.
    */
   public isWriteWithdraw(): boolean {
-    return this.isTransformation('WriteWithdraw');
+    return this.kindKey() === 'WriteWithdraw';
   }
 
   /**
@@ -147,7 +136,7 @@ export class TransformKind {
    * @returns `true` if the transformation is a WriteUnbonding, otherwise `false`.
    */
   public isWriteUnbonding(): boolean {
-    return this.isTransformation('WriteUnbonding');
+    return this.kindKey() === 'WriteUnbonding';
   }
 
   /**
@@ -156,7 +145,9 @@ export class TransformKind {
    * @returns `true` if the transformation is a WriteCLValue, otherwise `false`.
    */
   public isWriteCLValue(): boolean {
-    return this.isTransformation('CLValue');
+    return (
+      this.kindKey() === 'WriteCLValue' || this.writeVariant() === 'CLValue'
+    );
   }
 
   /**
@@ -165,7 +156,7 @@ export class TransformKind {
    * @returns `true` if the transformation is a WritePackage, otherwise `false`.
    */
   public isWritePackage(): boolean {
-    return this.isTransformation('Package');
+    return this.writeVariant() === 'Package';
   }
 
   /**
@@ -174,7 +165,7 @@ export class TransformKind {
    * @returns `true` if the transformation is a WriteAddressableEntity, otherwise `false`.
    */
   public isWriteAddressableEntity(): boolean {
-    return this.isTransformation('AddressableEntity');
+    return this.writeVariant() === 'AddressableEntity';
   }
 
   /**
@@ -183,7 +174,7 @@ export class TransformKind {
    * @returns `true` if the transformation is a WriteBidKind, otherwise `false`.
    */
   public isWriteBidKind(): boolean {
-    return this.isTransformation('BidKind');
+    return this.writeVariant() === 'BidKind';
   }
 
   /**
@@ -192,7 +183,7 @@ export class TransformKind {
    * @returns `true` if the transformation is a WriteNamedKey, otherwise `false`.
    */
   public isWriteNamedKey(): boolean {
-    return this.isTransformation('NamedKey');
+    return this.writeVariant() === 'NamedKey';
   }
 
   /**
@@ -201,7 +192,7 @@ export class TransformKind {
    * @returns `true` if the transformation is a WriteMessage, otherwise `false`.
    */
   public isWriteMessage(): boolean {
-    return this.isTransformation('Message');
+    return this.writeVariant() === 'Message';
   }
 
   /**
@@ -210,7 +201,7 @@ export class TransformKind {
    * @returns `true` if the transformation is a WriteMessageTopic, otherwise `false`.
    */
   public isWriteMessageTopic(): boolean {
-    return this.isTransformation('MessageTopic');
+    return this.writeVariant() === 'MessageTopic';
   }
 
   /**
@@ -219,7 +210,7 @@ export class TransformKind {
    * @returns `true` if the transformation is a WriteBid, otherwise `false`.
    */
   public isWriteBid(): boolean {
-    return this.isTransformation('WriteBid');
+    return this.kindKey() === 'WriteBid';
   }
 
   /**
@@ -228,7 +219,7 @@ export class TransformKind {
    * @returns `true` if the transformation is AddUInt512, otherwise `false`.
    */
   public isAddUint512(): boolean {
-    return this.isTransformation('AddUInt512');
+    return this.kindKey() === 'AddUInt512';
   }
 
   /**
@@ -237,7 +228,7 @@ export class TransformKind {
    * @returns `true` if the transformation is a WriteDeployInfo, otherwise `false`.
    */
   public isWriteDeployInfo(): boolean {
-    return this.isTransformation('WriteDeployInfo');
+    return this.kindKey() === 'WriteDeployInfo';
   }
 
   /**
@@ -246,20 +237,10 @@ export class TransformKind {
    * @returns `true` if the transformation is a WriteContractPackage, otherwise `false`.
    */
   public isWriteContractPackage(): boolean {
-    /**
-     * v1 compatible check
-     */
-    if (this.isTransformation('WriteContractPackage')) {
-      return true;
-    }
-
-    /**
-     * v2 compatible check
-     */
-    const serializer = new TypedJSON(RawWriteContractPackage);
-    const jsonRes = serializer.parse(this.data);
-
-    return !!jsonRes?.Write?.ContractPackage;
+    return (
+      this.kindKey() === 'WriteContractPackage' ||
+      this.writeVariant() === 'ContractPackage'
+    );
   }
 
   /**
@@ -345,7 +326,9 @@ export class TransformKind {
    * Attempts to parse the transformation as a WriteNamedKey.
    *
    * @returns A `NamedKeyKind` object if the data matches, otherwise `throw an error`.
+   * @deprecated Use `parseAsWriteNamedKeyValue()`.
    */
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
   public parseAsWriteNamedKey(): NamedKeyKind | null {
     const serializer = new TypedJSON(RawDataNamedKey);
     const jsonRes = serializer.parse(this.data);
@@ -355,6 +338,30 @@ export class TransformKind {
     }
 
     return jsonRes.Write.NamedKey;
+  }
+
+  /**
+   * Attempts to parse the transformation as a WriteNamedKey.
+   *
+   * @returns A `NamedKeyValue` if the data matches, otherwise `throw an error`.
+   */
+  public parseAsWriteNamedKeyValue(): NamedKeyValue {
+    if (this.writeVariant() !== 'NamedKey') {
+      throw new Error('Error parsing as NamedKeyValue');
+    }
+
+    const serializer = new TypedJSON(NamedKeyValue, {
+      errorHandler: e => {
+        throw e;
+      }
+    });
+    const value = serializer.parse(this.data.Write.NamedKey);
+
+    if (!value?.namedKey || !value.name) {
+      throw new Error('Error parsing as NamedKeyValue');
+    }
+
+    return value;
   }
 
   /**
@@ -546,43 +553,31 @@ export class TransformKind {
     return jsonRes.Write.ContractPackage;
   }
 
-  /**
-   * Recursively checks if any key in the provided object (including nested objects)
-   * contains the specified name.
-   *
-   * @param obj - The object to search through.
-   * @param name - The transformation name to search for within the keys.
-   * @returns true if a key containing the name is found; otherwise, false.
-   */
-  private containsKeyRecursive(obj: any, name: string): boolean {
-    for (const key in obj) {
-      if (Object.prototype.hasOwnProperty.call(obj, key)) {
-        if (key.includes(name)) {
-          return true;
-        }
-        if (typeof obj[key] === 'object' && obj[key] !== null) {
-          if (this.containsKeyRecursive(obj[key], name)) {
-            return true;
-          }
-        }
-      }
-    }
-    return false;
+  private kindKey(): string | undefined {
+    if (typeof this.data === 'string') return this.data;
+    if (this.data === null || typeof this.data !== 'object') return undefined;
+    const keys = Object.keys(this.data);
+    return keys.length === 1 ? keys[0] : undefined;
+  }
+
+  private writeVariant(): string | undefined {
+    if (this.kindKey() !== 'Write') return undefined;
+    const inner = this.data.Write;
+    if (inner === null || typeof inner !== 'object') return undefined;
+    const keys = Object.keys(inner);
+    return keys.length === 1 ? keys[0] : undefined;
   }
 
   /**
-   * Checks if `TransformKind` has the transformation specified by name.
+   * Checks if `TransformKind` is the transformation named `name`, matched against the
+   * discriminant only: the bare string, the single top-level key, or the single
+   * variant key under `Write`. Payloads are never searched.
    *
    * @param `name` - transformation name (aka WriteTransfer)
-   * @returns `true` if the transformation is a WriteTransfer, otherwise `false`.
+   * @returns `true` if the discriminant equals `name`, otherwise `false`.
    */
   public isTransformation(name: string): boolean {
-    if (typeof this.data === 'string') {
-      return this.data.includes(name);
-    } else if (typeof this.data === 'object' && this.data !== null) {
-      return this.containsKeyRecursive(this.data, name);
-    }
-    return false;
+    return this.kindKey() === name || this.writeVariant() === name;
   }
 }
 
@@ -678,4 +673,5 @@ export class TransformKey {
 }
 
 // Re-exported so `NamedKeyKind` keeps its published import path.
+// eslint-disable-next-line @typescript-eslint/no-deprecated
 export { NamedKeyKind };
