@@ -644,5 +644,57 @@ describe('SseClient', () => {
         expect(before.closed).to.be.false;
       }
     );
+
+    describe('start id given as a string', () => {
+      const asId = (value: unknown) => value as number;
+
+      it.each([
+        ['1234', '1234'],
+        ['007', '7']
+      ])('accepts %j', async (id, sent) => {
+        new SseClient(URL).start(asId(id));
+
+        expect((await lastStream()).url).to.equal(`${URL}?start_from=${sent}`);
+      });
+
+      it('reuses it when no event arrived before the reconnect', async () => {
+        vi.useFakeTimers();
+        const client = new SseClient(URL);
+        client.start(asId('10'), () => undefined);
+        (await lastStream()).onerror?.({});
+        vi.advanceTimersByTime(3000);
+
+        expect((await lastStream()).url).to.equal(`${URL}?start_from=10`);
+      });
+
+      it('resumes after the last event like a numeric id', async () => {
+        vi.useFakeTimers();
+        const client = new SseClient(URL);
+        client.subscribe(EventName.StepEventType, () => undefined);
+        client.start(asId('10'), () => undefined);
+        const first = await lastStream();
+
+        first.onmessage?.(msg('11'));
+        first.onerror?.({});
+        vi.advanceTimersByTime(3000);
+
+        expect((await lastStream()).url).to.equal(`${URL}?start_from=12`);
+      });
+
+      it.each(['9007199254740993', '12a', '', '-1', '1.5', ' 12', '0x10'])(
+        'rejects %j',
+        id => {
+          expect(() => new SseClient(URL).start(asId(id))).to.throw(
+            `eventId must be a non-negative safe integer, got ${id}`
+          );
+        }
+      );
+
+      it.each([-1, 1.5, NaN, null])('still rejects %j', id => {
+        expect(() => new SseClient(URL).start(asId(id))).to.throw(
+          'eventId must be a non-negative safe integer'
+        );
+      });
+    });
   });
 });

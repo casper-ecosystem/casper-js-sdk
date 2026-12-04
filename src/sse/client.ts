@@ -225,17 +225,18 @@ export class SseClient {
    *   reaches the caller of `start`.
    */
   public start(eventId?: number, onError?: (error: SseError) => void): void {
-    if (
-      eventId !== undefined &&
-      !(Number.isSafeInteger(eventId) && eventId >= 0)
-    ) {
+    const id =
+      typeof eventId === 'string' && /^\d+$/.test(eventId)
+        ? Number(eventId)
+        : eventId;
+    if (id !== undefined && !(Number.isSafeInteger(id) && id >= 0)) {
       throw new Error(
         `eventId must be a non-negative safe integer, got ${eventId}`
       );
     }
     this.stop();
     this.onError = onError;
-    this.resumeId = eventId;
+    this.resumeId = id;
     this.lastSeenId = undefined;
     this.connect();
   }
