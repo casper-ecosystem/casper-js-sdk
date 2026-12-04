@@ -1,4 +1,5 @@
 import { jsonObject, jsonMember, jsonArrayMember, TypedJSON } from 'typedjson';
+import { parseJsonLossless } from '../utils/json';
 
 import {
   Effect,
@@ -19,6 +20,26 @@ import {
   Hash,
   Transform
 } from '../types';
+
+const rethrow = (error: Error): never => {
+  throw error;
+};
+
+// Re-parses with a throwing handler only to recover why a lenient parse came back empty.
+function parseFailure(
+  json: unknown,
+  type: new (...args: any[]) => unknown,
+  what: string
+): Error {
+  try {
+    TypedJSON.parse(json, type, { errorHandler: rethrow });
+  } catch (error) {
+    return new Error(`${what}: ${(error as Error)?.message ?? error}`, {
+      cause: error
+    });
+  }
+  return new Error(`${what}: no value`);
+}
 
 export enum EventName {
   APIVersionEventType = 'ApiVersion',
@@ -57,9 +78,14 @@ export class RawEvent {
     type: new (params: any) => T,
     parser?: (data: any) => T
   ): T {
-    const serializer = new TypedJSON(type);
-    const parsed = parser ? parser(this.data) : serializer.parse(this.data);
-    if (!parsed) throw new Error('Error parsing event data');
+    if (parser) {
+      const parsed = parser(this.data);
+      if (!parsed) throw new Error('Error parsing event data');
+      return parsed;
+    }
+    const json = parseJsonLossless(this.data);
+    const parsed = new TypedJSON(type).parse(json);
+    if (!parsed) throw parseFailure(json, type, 'Error parsing event data');
     return parsed;
   }
 
@@ -152,7 +178,7 @@ export class BlockAddedEvent {
       throw new Error('Parse JSON on null or undefined data');
     }
 
-    const parsedData = JSON.parse(data);
+    const parsedData = parseJsonLossless(data);
 
     if (parsedData.BlockAdded && parsedData.BlockAdded.block) {
       const serializer = new TypedJSON(BlockAddedWrapper);
@@ -348,7 +374,7 @@ export class TransactionAcceptedEvent {
     }
 
     try {
-      const parsed = JSON.parse(data);
+      const parsed = parseJsonLossless(data);
       const transactionEvent = new TransactionAcceptedEvent();
 
       const wrapper = TypedJSON.parse(
@@ -370,6 +396,14 @@ export class TransactionAcceptedEvent {
         return transactionEvent;
       }
 
+      const wrapperFailure = wrapper
+        ? undefined
+        : parseFailure(
+            parsed.TransactionAccepted,
+            TransactionWrapper,
+            'Failed to parse TransactionWrapper'
+          );
+
       const deployEvent = TypedJSON.parse(
         parsed.TransactionAccepted,
         DeployAcceptedEvent
@@ -383,7 +417,12 @@ export class TransactionAcceptedEvent {
         return transactionEvent;
       }
 
-      throw new Error('Failed to match any transaction structure');
+      throw new Error(
+        wrapperFailure
+          ? `Failed to match any transaction structure: ${wrapperFailure.message}`
+          : 'Failed to match any transaction structure',
+        { cause: wrapperFailure }
+      );
     } catch (error) {
       throw new Error(
         `Error deserializing TransactionAcceptedEvent: ${error}`,
@@ -417,7 +456,7 @@ export class TransactionExpiredEvent {
     }
 
     try {
-      const parsedData = JSON.parse(data);
+      const parsedData = parseJsonLossless(data);
 
       const transactionEvent = new TransactionExpiredEvent();
       const transactionExpiredPayload = TypedJSON.parse(
@@ -425,7 +464,11 @@ export class TransactionExpiredEvent {
         TransactionExpiredPayload
       );
       if (!transactionExpiredPayload)
-        throw new Error('transactionExpiredPayload is nil');
+        throw parseFailure(
+          parsedData.TransactionExpired,
+          TransactionExpiredPayload,
+          'transactionExpiredPayload is nil'
+        );
 
       if (transactionExpiredPayload) {
         transactionEvent.transactionExpiredPayload = transactionExpiredPayload;
@@ -533,18 +576,22 @@ export class TransactionProcessedEvent {
     }
 
     try {
-      const parsedData = JSON.parse(data);
+      const parsedData = parseJsonLossless(data);
       const transactionEvent = new TransactionProcessedEvent();
       const parsedTransactionPayload = TypedJSON.parse(
         parsedData.TransactionProcessed,
         TransactionProcessedPayload
       );
 
-      if (parsedTransactionPayload) {
-        transactionEvent.transactionProcessedPayload = parsedTransactionPayload;
-      }
+      if (!parsedTransactionPayload)
+        throw parseFailure(
+          parsedData.TransactionProcessed,
+          TransactionProcessedPayload,
+          'Failed to parse TransactionProcessedPayload'
+        );
 
-      const payload = transactionEvent.transactionProcessedPayload;
+      transactionEvent.transactionProcessedPayload = parsedTransactionPayload;
+      const payload = parsedTransactionPayload;
 
       if (
         payload.transactionHash?.transactionV1 ||
@@ -776,12 +823,17 @@ export class FinalitySignatureEvent {
     }
 
     try {
-      const parsed = JSON.parse(data);
+      const parsed = parseJsonLossless(data);
       const wrapped = TypedJSON.parse(
         parsed.FinalitySignature,
         FinalitySignatureWrapper
       );
-      if (!wrapped) throw new Error('FinalitySignatureWrapper is nil');
+      if (!wrapped)
+        throw parseFailure(
+          parsed.FinalitySignature,
+          FinalitySignatureWrapper,
+          'FinalitySignatureWrapper is nil'
+        );
 
       let finalitySignature: FinalitySignature;
       if (wrapped.v1) {
@@ -806,7 +858,12 @@ export class FinalitySignatureEvent {
           parsed.FinalitySignature,
           FinalitySignatureV1
         );
-        if (!v1Event) throw new Error('Failed to parse FinalitySignatureV1');
+        if (!v1Event)
+          throw parseFailure(
+            parsed.FinalitySignature,
+            FinalitySignatureV1,
+            'Failed to parse FinalitySignatureV1'
+          );
 
         finalitySignature = {
           blockHash: v1Event.blockHash,

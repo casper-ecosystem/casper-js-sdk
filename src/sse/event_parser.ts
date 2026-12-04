@@ -1,3 +1,4 @@
+import { parseJsonLossless } from '../utils/json';
 import { RawEvent } from './event';
 
 /**
@@ -13,7 +14,7 @@ export class EventParser {
    */
   public shouldHandleEvent(data: string, eventName: string): boolean {
     try {
-      const parsed = JSON.parse(data);
+      const parsed = parseJsonLossless(data);
       return parsed && Object.prototype.hasOwnProperty.call(parsed, eventName);
     } catch (error) {
       console.error('Error parsing JSON:', error);

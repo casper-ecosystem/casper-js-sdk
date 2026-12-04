@@ -20,6 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `ExecutableDeployItem.fromJSON()`
 - `TransactionInvocationTarget.fromJSON()`
 - `PricingMode.fromJSON()`
+- `exactId` on `Transfer`, `TransferV1`, `TransferV2` and `WriteTransfer`: the transfer id as an exact decimal string
+- `strictResponseId` option on `RpcClient` and `SpeculativeClient` rejects a response with a mismatched `id`
+- `HttpHandler.setRedirectPolicy('platform')` lets the platform follow redirects and forward custom headers
 
 ### Fixed
 
@@ -45,6 +48,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `InitiatorAddr.fromJSON()` accepted `{}` and lowercase keys
 - `CalltableSerialization.fromBytes()` accepted non-canonical layouts
 - `TransactionV1.fromJSON()` hid the underlying parse error
+- Deploy, transaction and block-transfer getters reject a response that does not validate or does not match the requested hash
+- These getters and `SpeculativeClient` reject a malformed response instead of returning a partial object
+- u64 values above 2^53 in RPC and SSE responses are no longer rounded; a `number` field holding one rejects the call, except a transfer `id`
+- Deploys with `List<List<U8>>` args holding `List<U8>` bytes failed validation
+- `InfoGetTransactionResult.fromJSON()` could not read a serialized `InfoGetTransactionResult`
+- JSON-RPC error bodies no longer make `HttpError.isNotFound()` true
+- An unknown speculative `execution_result` throws
+- With custom headers set, `HttpHandler` sends them only to the endpoint's origin; 301/302/303 redirects reject
+- Network errors no longer expose request headers, URL credentials or the query string
+- SSE parse errors name the payload that failed and carry its cause
+
+### Changed
+
+- RPC requests time out after 300 s and responses are capped at 64 MiB; change with `HttpHandler.setRequestTimeout()` (`0` turns it off) / `setMaxResponseSize()`
+- Each request has a unique JSON-RPC id; a response with a mismatched `jsonrpc` is rejected
 
 ### [5.3.1] - 2026-11-02
 

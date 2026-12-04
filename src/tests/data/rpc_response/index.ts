@@ -10,6 +10,7 @@ import specExecCep18TransferSuccessV200Json from './specexec_cep18transfer_succe
 import specExecTransferFailureV200Json from './specexec_transfer_failure_v200.json';
 import specExecTransferSuccessV158Json from './specexec_transfer_success_v158.json';
 import specExecTransferFailureV158Json from './specexec_transfer_failure_v158.json';
+import { mainnetBlock500001TransfersBody } from './mainnet_block_500001_transfers';
 
 export {
   getStatusJson,
@@ -23,5 +24,6 @@ export {
   specExecCep18TransferSuccessV200Json,
   specExecTransferFailureV200Json,
   specExecTransferSuccessV158Json,
-  specExecTransferFailureV158Json
+  specExecTransferFailureV158Json,
+  mainnetBlock500001TransfersBody
 };

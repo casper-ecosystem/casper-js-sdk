@@ -65,6 +65,49 @@ describe('RPC Client', () => {
     ).to.deep.equal(txResult.transaction.hash.toHex());
   });
 
+  describe('InfoGetTransactionResult shapes', () => {
+    const { deploy, ...rest } = infoGetTransactionResultV1Json.result as any;
+
+    it('resolves a V1 result whose deploy sits under transaction.Deploy', () => {
+      const json = { ...rest, transaction: { Deploy: deploy } };
+      const parsed = new TypedJSON(InfoGetTransactionResultV1Compatible).parse(
+        json
+      )!;
+
+      const txResult =
+        InfoGetTransactionResultV1Compatible.newInfoGetTransactionResultFromV1Compatible(
+          parsed,
+          json
+        );
+
+      expect(
+        txResult.executionInfo?.executionResult.initiator.publicKey?.toHex()
+      ).to.equal(deploy.header.account);
+    });
+
+    it('parses its own serialized JSON', () => {
+      const original = InfoGetTransactionResult.fromJSON(
+        infoGetTransactionResultV1Json.result
+      )!;
+      original.executionInfo = undefined;
+      const plain = TypedJSON.toPlainJson(original, InfoGetTransactionResult);
+
+      const again = InfoGetTransactionResult.fromJSON(plain);
+
+      expect(again?.transaction.hash.toHex()).to.equal(
+        original.transaction.hash.toHex()
+      );
+    });
+
+    it('still parses the node shape', () => {
+      const result = InfoGetTransactionResult.fromJSON(
+        infoGetTransactionResultV1Json.result
+      );
+
+      expect(result).to.not.be.null;
+    });
+  });
+
   it('Should process RPC.getBlockByHash response', () => {
     const serializer = new TypedJSON(ChainGetBlockResultV1Compatible);
     const result = serializer.parse(getBlockByHashJson.result)!;

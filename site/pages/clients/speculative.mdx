@@ -59,7 +59,7 @@ Executes a deploy speculatively. The transaction is **not** written to the chain
 
 - **Type:** `string`
 
-A unique request ID string for this speculative execution call.
+The JSON-RPC request id. Pass `''` or `'0'` to have one generated. The call rejects if the node's response carries a different `id`.
 
 #### deploy
 

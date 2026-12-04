@@ -40,6 +40,29 @@ import {
   Transfer
 } from '../types';
 
+function parseStrict<T>(
+  json: any,
+  type: new (...args: any[]) => T,
+  name: string
+): T {
+  const parsed = TypedJSON.parse(json, type, {
+    errorHandler: e => {
+      throw e;
+    }
+  });
+  if (!parsed) {
+    throw new Error(`Error parsing ${name}`);
+  }
+  return parsed;
+}
+
+// Routed through TransactionWrapper so a deploy member gets the same nested-body check.
+const deserializeDeployMember = (json: any): Deploy | undefined =>
+  json
+    ? parseStrict({ Deploy: json }, TransactionWrapper, 'TransactionWrapper')
+        .deploy
+    : undefined;
+
 @jsonObject
 export class RpcResponse {
   @jsonMember({ name: 'jsonrpc', constructor: String })
@@ -49,8 +72,9 @@ export class RpcResponse {
     constructor: IDValue,
     name: 'id',
     deserializer: json => {
-      if (!json) return;
-      return IDValue.fromJSON(json);
+      return json === undefined || json === null
+        ? undefined
+        : IDValue.fromJSON(json);
     }
   })
   id?: IDValue;
@@ -281,7 +305,11 @@ export class InfoGetDeployResult {
   @jsonMember({ name: 'api_version', constructor: String })
   apiVersion: string;
 
-  @jsonMember({ name: 'deploy', constructor: Deploy })
+  @jsonMember({
+    name: 'deploy',
+    constructor: Deploy,
+    deserializer: deserializeDeployMember
+  })
   deploy: Deploy;
 
   @jsonMember({ name: 'execution_info', constructor: DeployExecutionInfo })
@@ -333,7 +361,8 @@ export class InfoGetTransactionResult {
     deserializer: json => {
       if (!json) return;
       return Transaction.fromJSON(json);
-    }
+    },
+    serializer: value => value.toJSON()
   })
   transaction: Transaction;
 
@@ -359,18 +388,31 @@ export class InfoGetTransactionResult {
   }
 
   static fromJSON(json: any): InfoGetTransactionResult | null {
-    const serializer = new TypedJSON(InfoGetTransactionResultV1Compatible);
-    const temp = serializer.parse(json);
+    const wrapper = json?.transaction;
+    const isOwnShape =
+      !!wrapper &&
+      typeof wrapper === 'object' &&
+      !('Deploy' in wrapper) &&
+      !('Version1' in wrapper);
 
-    if (temp) {
-      return InfoGetTransactionResultV1Compatible.newInfoGetTransactionResultFromV1Compatible(
-        temp,
-        json
-      );
+    if (isOwnShape) {
+      const ownSerializer = new TypedJSON(InfoGetTransactionResult, {
+        errorHandler: e => {
+          throw e;
+        }
+      });
+      return ownSerializer.parse(json) ?? null;
     }
 
-    const transactionResultSerializer = new TypedJSON(InfoGetTransactionResult);
-    return transactionResultSerializer.parse(json) ?? null;
+    const temp = new TypedJSON(InfoGetTransactionResultV1Compatible).parse(
+      json
+    );
+    if (!temp) return null;
+
+    return InfoGetTransactionResultV1Compatible.newInfoGetTransactionResultFromV1Compatible(
+      temp,
+      json
+    );
   }
 }
 
@@ -379,7 +421,10 @@ export class InfoGetDeployResultV1Compatible {
   @jsonMember({ name: 'api_version', constructor: String })
   apiVersion: string;
 
-  @jsonMember({ constructor: Deploy })
+  @jsonMember({
+    constructor: Deploy,
+    deserializer: deserializeDeployMember
+  })
   deploy: Deploy;
 
   @jsonArrayMember(DeployExecutionResult, { name: 'execution_results' })
@@ -420,7 +465,10 @@ export class InfoGetTransactionResultV1Compatible {
   @jsonMember({ constructor: TransactionWrapper })
   transaction?: TransactionWrapper;
 
-  @jsonMember({ constructor: Deploy })
+  @jsonMember({
+    constructor: Deploy,
+    deserializer: deserializeDeployMember
+  })
   deploy?: Deploy;
 
   @jsonMember({ constructor: ExecutionInfo, name: 'execution_info' })
@@ -479,7 +527,7 @@ export class InfoGetTransactionResultV1Compatible {
             parsedResult.blockHeight
           );
           executionInfo.executionResult.initiator = new InitiatorAddr(
-            parsedResult.deploy!.header.account
+            parsedResult.transaction.deploy.header.account
           );
           info.executionInfo = executionInfo;
         }
@@ -867,7 +915,7 @@ export class SpeculativeExecResult {
   executionResultV1?: ExecutionResultV1;
 
   /**
-   * Stores the raw json object if version could not be parsed.
+   * The raw RPC response the result was parsed from.
    */
   rawJSON?: any;
 
@@ -888,6 +936,7 @@ export class SpeculativeExecResult {
   /**
    * Parses and returns a version-aware SpeculativeExecResult from raw JSON.
    * Supports both Casper v1.5.x and v2.0 formats.
+   * @throws Error if `execution_result` is in neither format, or any of its members fails to parse.
    */
   static fromJSON(json: any): SpeculativeExecResult {
     const result = new SpeculativeExecResult();
@@ -907,16 +956,20 @@ export class SpeculativeExecResult {
         execJson.consumed !== undefined)
     ) {
       // Casper v2.0
-      result.executionResult = new TypedJSON(SpeculativeExecutionResult).parse(
-        execJson
+      result.executionResult = parseStrict(
+        execJson,
+        SpeculativeExecutionResult,
+        'SpeculativeExecutionResult'
       );
     } else if (execJson && ('Success' in execJson || 'Failure' in execJson)) {
       // Casper v1.5.x
-      result.executionResultV1 = new TypedJSON(ExecutionResultV1).parse(
-        execJson
+      result.executionResultV1 = parseStrict(
+        execJson,
+        ExecutionResultV1,
+        'ExecutionResultV1'
       );
     } else {
-      console.warn('Unknown execution_result format:', execJson);
+      throw new Error('Unknown execution_result format');
     }
 
     return result;

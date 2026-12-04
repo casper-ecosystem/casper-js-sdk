@@ -17,6 +17,8 @@ import {
   CLValue,
   Transaction
 } from '../../types';
+import { nonCanonicalDeploysJson } from '../data';
+import { transactionWithListU8 } from '../data/transaction';
 
 describe('Deploy', () => {
   it('should stringify/parse DeployHeader correctly', async function () {
@@ -347,4 +349,19 @@ describe('Deploy', () => {
       );
     }
   );
+
+  it('parses a genuine deploy whose List<List<U8>> args hold List<U8> bytes', () => {
+    const json = transactionWithListU8.transaction.Deploy;
+    const deploy = Deploy.fromJSON(json);
+    expect(deploy.hash.toHex()).toBe(json.hash);
+  });
+
+  it('still rejects non-canonical argument bytes in caller-supplied JSON', () => {
+    const json = nonCanonicalDeploysJson.nonAsciiStringFrom5x;
+
+    expect(() => Deploy.fromJSON(json)).to.throw();
+    expect(() => Transaction.fromJSON(json)).to.throw(
+      "The JSON can't be parsed as a Transaction."
+    );
+  });
 });
