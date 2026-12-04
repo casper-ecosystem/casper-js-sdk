@@ -1,0 +1,174 @@
+{
+  "mint2023": {
+    "hash": "37995075aee063fb422a0756904221e346e5a84af5bf10f5dab58693749c4a49",
+    "header": {
+      "account": "0135ef6e3a5f623a6bb5212d985b1ca8c6d3277c7f2bd04ecb0c9aa5dc24755c77",
+      "timestamp": "2023-03-10T16:02:01.114Z",
+      "ttl": "3m",
+      "gas_price": 1,
+      "body_hash": "8de0016aef952a8ab18164a91a7935a8d7cdf135528c07d0f3f9a36936ee9f26",
+      "dependencies": [],
+      "chain_name": "casper-test"
+    },
+    "payment": {
+      "ModuleBytes": {
+        "module_bytes": "",
+        "args": [
+          [
+            "amount",
+            {
+              "cl_type": "U512",
+              "bytes": "0500e40b5402",
+              "parsed": "10000000000"
+            }
+          ]
+        ]
+      }
+    },
+    "session": {
+      "StoredContractByHash": {
+        "hash": "730583953e102f27dcdae854aeff0647363a9e47411d8f81684a2832852bd1f5",
+        "entry_point": "mint",
+        "args": [
+          [
+            "recipient",
+            {
+              "cl_type": "Key",
+              "bytes": "001d7e8962e3b78b29a5bf430ebc0137f561482819d839655f06f17459a4198207",
+              "parsed": "account-hash-1d7e8962e3b78b29a5bf430ebc0137f561482819d839655f06f17459a4198207"
+            }
+          ],
+          [
+            "token_metas",
+            {
+              "cl_type": {
+                "List": {
+                  "Map": {
+                    "key": "String",
+                    "value": "String"
+                  }
+                }
+              },
+              "bytes": "0100000006000000040000006e616d6512000000456767666f7263652057686974656c6973740b0000006465736372697074696f6e12000000456767666f7263652057686974656c697374080000004d6174657269616c1200000053656c76796ee2809973206e6f64756c65731000000059656172206f66206372656174696f6e04000000323032320b0000005574696c697a6174696f6e1d000000427265616b2077686974656c69737465642047656e657369732045676705000000696d6167652c00000068747470733a2f2f6173736574732e656767666f7263652e696f2f73656c76796e2d68616d6d65722e706e67",
+              "parsed": [
+                [
+                  {
+                    "key": "name",
+                    "value": "Eggforce Whitelist"
+                  },
+                  {
+                    "key": "description",
+                    "value": "Eggforce Whitelist"
+                  },
+                  {
+                    "key": "Material",
+                    "value": "Selvyn’s nodules"
+                  },
+                  {
+                    "key": "Year of creation",
+                    "value": "2022"
+                  },
+                  {
+                    "key": "Utilization",
+                    "value": "Break whitelisted Genesis Egg"
+                  },
+                  {
+                    "key": "image",
+                    "value": "https://assets.eggforce.io/selvyn-hammer.png"
+                  }
+                ]
+              ]
+            }
+          ]
+        ]
+      }
+    },
+    "approvals": [
+      {
+        "signer": "0135ef6e3a5f623a6bb5212d985b1ca8c6d3277c7f2bd04ecb0c9aa5dc24755c77",
+        "signature": "010be4f3467036e818cd8633a04368c1470d18dbd84b120fd5856a7db0c89af0c842771cbdfc492063ce0eb2dd18f49b0933c2f0ecaa149c4b5cf8e426af119e04"
+      }
+    ]
+  },
+  "rebalance2026": {
+    "hash": "813d714920f7f31a8b76ad2f17c1269830da92ade17eea1edde809a5f170c9fb",
+    "header": {
+      "account": "016c4d07d0a2de432c3ed0ec8cf7744ae070183e2e16679c7398e0bd417c380106",
+      "timestamp": "2026-07-18T12:59:28.636Z",
+      "ttl": "30m",
+      "gas_price": 1,
+      "body_hash": "ad0c5f5edd54dca6ab20b1f91f86d433483af2cb5f9b24523c9a136b1a7b7f9d",
+      "dependencies": [],
+      "chain_name": "casper-test"
+    },
+    "payment": {
+      "ModuleBytes": {
+        "module_bytes": "",
+        "args": [
+          [
+            "amount",
+            {
+              "cl_type": "U512",
+              "bytes": "0500f2052a01",
+              "parsed": "5000000000"
+            }
+          ]
+        ]
+      }
+    },
+    "session": {
+      "StoredContractByHash": {
+        "hash": "35341215afbfbb6130d99c9cac03fd1174b9178670b8fe0ece07fc3026f1e9d0",
+        "entry_point": "rebalance",
+        "args": [
+          [
+            "new_strategy",
+            {
+              "cl_type": "U8",
+              "bytes": "01",
+              "parsed": 1
+            }
+          ],
+          [
+            "conservative_pct",
+            {
+              "cl_type": "U8",
+              "bytes": "28",
+              "parsed": 40
+            }
+          ],
+          [
+            "balanced_pct",
+            {
+              "cl_type": "U8",
+              "bytes": "23",
+              "parsed": 35
+            }
+          ],
+          [
+            "aggressive_pct",
+            {
+              "cl_type": "U8",
+              "bytes": "19",
+              "parsed": 25
+            }
+          ],
+          [
+            "reasoning",
+            {
+              "cl_type": "String",
+              "bytes": "dc01000043757272656e7420616c6c6f636174696f6e206973206f7665722d636f6e63656e74726174656420696e20616767726573736976652073747261746567792028353025292077697468206f6e6c7920312e324d20435350522054564ce2809468696768206c6971756964697479207269736b2e20525741207369676e616c7320696e64696361746520666c696768742d746f2d7361666574793a205041584720757020312e313325202b20575449206f696c2073757267696e6720332e353825207369676e616c20696e666c6174696f6e20707265737375726520616e6420646566656e7369766520706f736974696f6e696e672e2055532054726561737572792031305920617420342e353431252072657175697265732031332e3625206d696e696d756d2044654669207969656c643b2063757272656e742061676772657373697665202831342e352529206a7573746966696573206f6e6c7920323525206578706f737572652e20526562616c616e636520746f2034302f33352f32352028636f6e7365727661746976652f62616c207c207368613235363a33386465616364373332333239363534326337656235393632656331323063323637306433363334313362323333363264616565623030616530343533333266",
+              "parsed": "Current allocation is over-concentrated in aggressive strategy (50%) with only 1.2M CSPR TVL—high liquidity risk. RWA signals indicate flight-to-safety: PAXG up 1.13% + WTI oil surging 3.58% signal inflation pressure and defensive positioning. US Treasury 10Y at 4.541% requires 13.6% minimum DeFi yield; current aggressive (14.5%) justifies only 25% exposure. Rebalance to 40/35/25 (conservative/bal | sha256:38deacd7323296542c7eb5962ec120c2670d363413b23362daeeb00ae045332f"
+            }
+          ]
+        ]
+      }
+    },
+    "approvals": [
+      {
+        "signer": "016c4d07d0a2de432c3ed0ec8cf7744ae070183e2e16679c7398e0bd417c380106",
+        "signature": "012dbbbacd8f8c8c68746aa52ef5201ab6f0c86cf0066a276125c4c826ef0f98489fe9d900768a96925eae3f6b65133ead1c9b89a46dd4daccf6b1f0b97945440e"
+      }
+    ]
+  }
+}

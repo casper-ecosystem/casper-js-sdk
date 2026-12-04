@@ -15,6 +15,7 @@ import {
   infoGetDeployJson,
   nativeBurnTransactionJson
 } from '../data/rpc_response';
+import { nonCanonicalDeploysJson } from '../data';
 import { expectTimestampRejected, ZLESS_TIMESTAMP } from '../timestamp';
 
 const causeMessages = (error: unknown): string[] =>
@@ -447,5 +448,29 @@ describe('RawEvent — malformed payloads', () => {
     expect(((caught as Error).cause as Error).message).to.include(
       'FinalitySignatureWrapper is nil'
     );
+  });
+
+  it('TransactionAccepted: reads a deploy whose argument bytes are not canonical', () => {
+    const deploy = nonCanonicalDeploysJson.nonAsciiStringFrom5x;
+
+    expect(() =>
+      raw(EventName.TransactionAcceptedEventType, {
+        TransactionAccepted: { Deploy: deploy }
+      }).parseAsTransactionAcceptedEvent()
+    ).to.not.throw();
+  });
+
+  it('TransactionAccepted: rejects that deploy with tampered argument bytes', () => {
+    const deploy = structuredClone(
+      nonCanonicalDeploysJson.nonAsciiStringFrom5x
+    ) as any;
+    const arg = deploy.session.StoredContractByName.args[0][1];
+    arg.bytes = arg.bytes.slice(0, -2) + '00';
+
+    expect(() =>
+      raw(EventName.TransactionAcceptedEventType, {
+        TransactionAccepted: { Deploy: deploy }
+      }).parseAsTransactionAcceptedEvent()
+    ).to.throw();
   });
 });

@@ -38,7 +38,9 @@ import {
   getBlockByHashJson,
   infoGetDeployJson,
   mainnetBlock500001TransfersBody,
-  stateGetAccountInfoJson
+  nonCanonicalDeploysJson,
+  stateGetAccountInfoJson,
+  testnetNonAsciiDeploysJson
 } from '../data';
 
 // Filler for any field typed `Hash` where only the round-trip matters.
@@ -2027,5 +2029,172 @@ describe('RpcClient — lossless transport through HttpHandler', () => {
     expect((thrown as Error).message).to.contain(
       'Error parsing InfoGetStatusResult response data'
     );
+  });
+});
+
+describe('RpcClient — deploys whose argument bytes are not canonical', () => {
+  const NON_CANONICAL = [
+    'nonAsciiStringFrom5x',
+    'trailingByteAfterU8',
+    'duplicateArgName',
+    'listCountExceedsBytes',
+    'optionTag2'
+  ] as const;
+  const ALL = ['canonical', ...NON_CANONICAL] as const;
+
+  const deployResult = (deploy: unknown) => ({
+    api_version: '2.0.0',
+    deploy,
+    execution_info: null
+  });
+  const txResult = (deploy: unknown) => ({
+    api_version: '2.0.0',
+    transaction: { Deploy: deploy },
+    execution_info: null
+  });
+  const flipLastByte = (hex: string) =>
+    hex.slice(0, -2) + (hex.endsWith('00') ? '01' : '00');
+  const sessionArgs = (deploy: any) => deploy.session.StoredContractByName.args;
+  const paymentArgs = (deploy: any) => deploy.payment.ModuleBytes.args;
+  const tampered = (deploy: unknown, change: (copy: any) => void) => {
+    const copy = structuredClone(deploy) as any;
+    change(copy);
+    return copy;
+  };
+  const getDeploy = (deploy: any) =>
+    new RpcClient(
+      createHandler({ [Method.GetDeploy]: deployResult(deploy) }).handler
+    ).getDeploy(deploy.hash);
+
+  it.each(ALL)('%s: the deploy getters return it', async name => {
+    const json = nonCanonicalDeploysJson[name];
+    const client = new RpcClient(
+      createHandler({ [Method.GetDeploy]: deployResult(json) }).handler
+    );
+
+    for (const result of [
+      await client.getDeploy(json.hash),
+      await client.getDeployFinalizedApproval(json.hash)
+    ]) {
+      expect(result.deploy.hash.toHex()).to.equal(json.hash);
+      expect(result.deploy.approvals).to.have.lengthOf(1);
+    }
+  });
+
+  it.each(ALL)('%s: the transaction getters return it', async name => {
+    const json = nonCanonicalDeploysJson[name];
+    const client = new RpcClient(
+      createHandler({ [Method.GetTransaction]: txResult(json) }).handler
+    );
+
+    for (const result of [
+      await client.getTransactionByDeployHash(json.hash),
+      await client.getTransactionFinalizedApprovalByDeployHash(json.hash)
+    ]) {
+      expect(result.transaction.hash.toHex()).to.equal(json.hash);
+    }
+  });
+
+  it('decodes the arguments of a canonical deploy', async () => {
+    const result = await getDeploy(nonCanonicalDeploysJson.canonical);
+
+    expect([
+      ...result.deploy.session.storedContractByName!.args.args.keys()
+    ]).to.deep.equal(['zz', 'note']);
+  });
+
+  it.each(ALL)('%s: rejects tampered argument bytes', async name => {
+    const json = tampered(nonCanonicalDeploysJson[name], copy => {
+      const arg = sessionArgs(copy)[0][1];
+      arg.bytes = flipLastByte(arg.bytes);
+    });
+
+    await expect(getDeploy(json)).rejects.toThrow(
+      /Invalid deploy hash or body hash/
+    );
+  });
+
+  it.each([
+    [
+      'entry point',
+      (copy: any) => {
+        copy.session.StoredContractByName.entry_point = 'other';
+      }
+    ],
+    [
+      'header',
+      (copy: any) => {
+        copy.header.chain_name = 'casper-test';
+      }
+    ],
+    [
+      'payment argument',
+      (copy: any) => {
+        const arg = paymentArgs(copy)[0][1];
+        arg.bytes = flipLastByte(arg.bytes);
+      }
+    ]
+  ])(
+    'rejects a tampered %s on a non-canonical deploy',
+    async (_name, change) => {
+      const json = tampered(
+        nonCanonicalDeploysJson.nonAsciiStringFrom5x,
+        change
+      );
+
+      await expect(getDeploy(json)).rejects.toThrow(
+        /Invalid deploy hash or body hash/
+      );
+    }
+  );
+
+  it('rejects a tampered approval on a non-canonical deploy', async () => {
+    const json = tampered(
+      nonCanonicalDeploysJson.nonAsciiStringFrom5x,
+      copy => {
+        const approval = copy.approvals[0];
+        approval.signature =
+          approval.signature.slice(0, -1) +
+          (approval.signature.endsWith('0') ? '1' : '0');
+      }
+    );
+
+    await expect(getDeploy(json)).rejects.toThrow(/Invalid approval signature/);
+  });
+
+  describe.each(['mint2023', 'rebalance2026'] as const)(
+    'testnet deploy %s',
+    name => {
+      const json = testnetNonAsciiDeploysJson[name];
+
+      it('is returned by getDeploy', async () => {
+        const result = await getDeploy(json);
+
+        expect(result.deploy.hash.toHex()).to.equal(json.hash);
+        expect(result.deploy.approvals).to.have.lengthOf(1);
+      });
+
+      it('is rejected with tampered argument bytes', async () => {
+        const changed = tampered(json, copy => {
+          const arg = copy.session.StoredContractByHash.args[0][1];
+          arg.bytes = flipLastByte(arg.bytes);
+        });
+
+        await expect(getDeploy(changed)).rejects.toThrow(
+          /Invalid deploy hash or body hash/
+        );
+      });
+    }
+  );
+
+  it('rejects argument bytes that are not hex', async () => {
+    const json = tampered(
+      nonCanonicalDeploysJson.nonAsciiStringFrom5x,
+      copy => {
+        sessionArgs(copy)[0][1].bytes = 'zz';
+      }
+    );
+
+    await expect(getDeploy(json)).rejects.toThrow();
   });
 });
