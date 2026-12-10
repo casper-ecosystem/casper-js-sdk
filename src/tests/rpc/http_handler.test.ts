@@ -557,10 +557,12 @@ describe('HttpHandler', () => {
     const ok = () =>
       new Response(JSON.stringify(mockRpcResponse), { status: 200 });
 
-    const answer = (...responses: Array<() => Response>) => {
+    const answer = (
+      ...responses: Array<(input?: unknown, init?: RequestInit) => Response>
+    ) => {
       let i = 0;
-      fetchStub.callsFake(async () =>
-        responses[Math.min(i++, responses.length - 1)]()
+      fetchStub.callsFake(async (input, init) =>
+        responses[Math.min(i++, responses.length - 1)](input, init)
       );
     };
 
@@ -679,6 +681,62 @@ describe('HttpHandler', () => {
             expect((err as HttpError).statusCode).to.equal(status);
             expect(fetchStub.callCount).to.equal(1);
           }
+        });
+
+        describe('cancels the body of a redirect it does not return', () => {
+          // Like a real fetch, an abort releases the body as a cancel does.
+          const openRedirect = (status: number, location?: string) => {
+            const state = { cancelled: false };
+            const respond = (input?: unknown, init?: RequestInit) => {
+              const signal =
+                init?.signal ??
+                (input instanceof Request ? input.signal : undefined);
+              signal?.addEventListener('abort', () => {
+                state.cancelled = true;
+              });
+              const body = new ReadableStream<Uint8Array>({
+                cancel() {
+                  state.cancelled = true;
+                }
+              });
+              return new Response(body, {
+                status,
+                headers: location ? { location } : {}
+              });
+            };
+            return { state, respond };
+          };
+
+          it('when it follows the redirect', async () => {
+            const hop = openRedirect(307, '/rpc2');
+            answer(hop.respond, ok);
+            await make().processCall(mockRequest);
+
+            expect(hop.state.cancelled).to.be.true;
+          });
+
+          it.each([
+            ['a 302', 302, '/rpc2'],
+            ['a 307 without Location', 307, undefined]
+          ])('when it rejects %s', async (_name, status, location) => {
+            const hop = openRedirect(status, location);
+            answer(hop.respond);
+            await rejection(make());
+
+            expect(hop.state.cancelled).to.be.true;
+          });
+
+          it('when it rejects too many redirects', async () => {
+            const hops = Array.from({ length: 6 }, () =>
+              openRedirect(307, '/loop')
+            );
+            answer(...hops.map(hop => hop.respond));
+            await rejection(make());
+
+            expect(hops.map(hop => hop.state.cancelled)).to.deep.equal(
+              hops.map(() => true)
+            );
+          });
         });
 
         it('rejects a 307 without Location', async () => {

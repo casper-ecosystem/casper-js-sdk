@@ -2162,6 +2162,26 @@ describe('RpcClient — deploys whose argument bytes are not canonical', () => {
     await expect(getDeploy(json)).rejects.toThrow(/Invalid approval signature/);
   });
 
+  it.each(ALL)(
+    '%s: rejects approvals that are not a list',
+    async name => {
+      const json = tampered(nonCanonicalDeploysJson[name], copy => {
+        copy.approvals = 'not-an-array';
+      });
+      const client = new RpcClient(
+        createHandler({
+          [Method.GetDeploy]: deployResult(json),
+          [Method.GetTransaction]: txResult(json)
+        }).handler
+      );
+
+      await expect(client.getDeploy(json.hash)).rejects.toThrow();
+      await expect(
+        client.getTransactionByDeployHash(json.hash)
+      ).rejects.toThrow();
+    }
+  );
+
   describe.each(['mint2023', 'rebalance2026'] as const)(
     'testnet deploy %s',
     name => {
