@@ -6,7 +6,10 @@
     "therefore recorded by booting the image and reading info_get_status, never",
     "derived from the tag string: scripts/check-node-version-drift.js compares",
     "live networks against these numbers, and a guess would misstate coverage.",
-    "Keep this list in step with the matrix in .github/workflows/scheduled-e2e.yml."
+    "Keep this list in step with the matrix in .github/workflows/scheduled-e2e.yml.",
+    "The workflows pin each image by digest and the tag is only a label: a new",
+    "tag needs its digest in scheduled-e2e.yml and, for the newest, in the",
+    "e2e-smoke job of ci-casper-client-sdk.yml, or CI keeps running the old image."
   ],
   "image": "makesoftware/casper-nctl",
   "tags": [
