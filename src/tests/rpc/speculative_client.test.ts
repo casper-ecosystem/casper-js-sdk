@@ -2,7 +2,7 @@ import { expect, vi } from 'vitest';
 
 import { SpeculativeClient } from '../../rpc/speculative_client';
 import { IHandler } from '../../rpc/client';
-import { RpcResponse } from '../../rpc/response';
+import { RpcResponse, SpeculativeExecResult } from '../../rpc/response';
 import { BlockIdentifier, Method, RpcRequest } from '../../rpc/request';
 import {
   KeyAlgorithm,
@@ -176,6 +176,20 @@ describe('SpeculativeClient — response parsing', () => {
     expect(result.executionResultV1?.success?.cost).to.equal(100000000);
   });
 
+  it('rejects a response whose envelope has a mistyped member', async () => {
+    const deploy = buildDeploy();
+    const { handler } = createHandler(request => ({
+      jsonrpc: 5,
+      id: request.id?.toJSON(),
+      result: { execution_result: v2ExecutionResult }
+    }));
+    const client = new SpeculativeClient(handler);
+
+    await expect(client.speculativeExec('1', deploy)).rejects.toThrow(
+      /Error parsing JSON, details/
+    );
+  });
+
   it('throws when the handler reports an RPC error', async () => {
     const deploy = buildDeploy();
     const { handler } = createHandler(request => ({
@@ -267,5 +281,137 @@ describe('SpeculativeClient — node responses', () => {
     expect(failure.cost).to.equal(100000000);
     expect(failure.effect.transforms).to.have.lengthOf(2);
     expect(failure.transfers).to.have.lengthOf(0);
+  });
+});
+
+describe('SpeculativeClient — envelope', () => {
+  it('generates a distinct request id per call when none is supplied', async () => {
+    const { handler, requests } = createHandler(request => ({
+      jsonrpc: '2.0',
+      id: request.id?.toJSON(),
+      result: { execution_result: v2ExecutionResult }
+    }));
+    const client = new SpeculativeClient(handler);
+
+    await client.speculativeExec('', buildDeploy());
+    await client.speculativeExec('', buildDeploy());
+
+    expect(requests[0].id?.toString()).not.to.equal(requests[1].id?.toString());
+  });
+
+  describe('response id', () => {
+    const mismatched = () =>
+      createHandler(() => ({
+        jsonrpc: '2.0',
+        id: 'other',
+        result: { execution_result: v2ExecutionResult }
+      })).handler;
+
+    it('accepts a response whose id differs from the request by default', async () => {
+      await expect(
+        new SpeculativeClient(mismatched()).speculativeExec('7', buildDeploy())
+      ).resolves.toBeDefined();
+    });
+
+    it('rejects a mismatched id with strictResponseId on the constructor', async () => {
+      await expect(
+        new SpeculativeClient(mismatched(), {
+          strictResponseId: true
+        }).speculativeExec('7', buildDeploy())
+      ).rejects.toThrow('RPC response id mismatch');
+    });
+
+    it('rejects a mismatched id with strictResponseId on the factory', async () => {
+      await expect(
+        SpeculativeClient.newSpeculativeClient(mismatched(), {
+          strictResponseId: true
+        }).speculativeExec('7', buildDeploy())
+      ).rejects.toThrow('RPC response id mismatch');
+    });
+  });
+});
+
+describe('SpeculativeExecResult.fromJSON — execution_result shapes', () => {
+  it('throws on an unknown execution_result', () => {
+    expect(() =>
+      SpeculativeExecResult.fromJSON({
+        result: { api_version: '2', execution_result: { foo: 1 } }
+      })
+    ).toThrow(/Unknown execution_result format/);
+  });
+
+  it('throws when execution_result is absent', () => {
+    expect(() =>
+      SpeculativeExecResult.fromJSON({ result: { api_version: '2' } })
+    ).toThrow(/Unknown execution_result format/);
+  });
+
+  it.each([
+    ['v2 success', specExecCep18TransferSuccessV200Json],
+    ['v2 failure', specExecTransferFailureV200Json],
+    ['v1 success', specExecTransferSuccessV158Json],
+    ['v1 failure', specExecTransferFailureV158Json]
+  ])('still parses the %s fixture', (_name, json) => {
+    const result = SpeculativeExecResult.fromJSON(json);
+
+    expect(result.isV1 || result.isV2).to.be.true;
+  });
+});
+
+describe('SpeculativeClient — execution_result members it cannot represent', () => {
+  const unsafeTransfer = {
+    Version2: {
+      amount: '1',
+      transaction_hash: { Version1: HASH_HEX },
+      from: {
+        AccountHash:
+          'account-hash-d9c89d3ef62f1c8c5f951d1e44f136f133b728ae7291ea5d4f36530b6f02a910'
+      },
+      gas: '0',
+      id: '9007199254740993',
+      source:
+        'uref-b27476d0aa1d55ce26512424b40b093e3057b4d79636f124a3a5e1a9f44733e8-007',
+      target:
+        'uref-654802c4a00cf5e05ecb5c57a7d7731b1f8fa50036c17b49a4b0a5e71dd35055-004',
+      to: 'account-hash-c54c0a2fd689a68dd4114d4852fefa414d24d04f531176729070ca83bd924bea'
+    }
+  };
+
+  const callWithV2 = (overrides: Record<string, unknown>) => {
+    const { handler } = createHandler(request => ({
+      jsonrpc: '2.0',
+      id: request.id?.toJSON(),
+      result: { execution_result: { ...v2ExecutionResult, ...overrides } }
+    }));
+    return new SpeculativeClient(handler).speculativeExec('1', buildDeploy());
+  };
+
+  it.each([
+    ['a limit above 2^53', { limit: '9007199254740993' }],
+    ['mistyped effects', { effects: 'x' }]
+  ])('rejects a v2 result with %s', async (_name, overrides) => {
+    await expect(callWithV2(overrides)).rejects.toThrow();
+  });
+
+  it('resolves a v2 result with a transfer id above 2^53', async () => {
+    await expect(
+      callWithV2({ transfers: [unsafeTransfer] })
+    ).resolves.toBeDefined();
+  });
+
+  it('rejects a v1 result with a cost above 2^53', async () => {
+    const { handler } = createHandler(request => ({
+      jsonrpc: '2.0',
+      id: request.id?.toJSON(),
+      result: {
+        execution_result: {
+          Success: { ...v1ExecutionResult.Success, cost: '9007199254740993' }
+        }
+      }
+    }));
+
+    await expect(
+      new SpeculativeClient(handler).speculativeExec('1', buildDeploy())
+    ).rejects.toThrow();
   });
 });
