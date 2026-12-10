@@ -20,9 +20,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `ExecutableDeployItem.fromJSON()`
 - `TransactionInvocationTarget.fromJSON()`
 - `PricingMode.fromJSON()`
+- `exactId` on `Transfer`, `TransferV1`, `TransferV2` and `WriteTransfer`: the transfer id as an exact decimal string
+- `strictResponseId` option on `RpcClient` and `SpeculativeClient` rejects a response with a mismatched `id`
+- `HttpHandler.setRedirectPolicy('platform')` lets the platform follow redirects and forward custom headers
+- `SseError` constructor accepts `{ cause }`
 
 ### Fixed
 
+- `DeployAcceptedEvent` and the `TransactionAccepted` deploy fallback accepted a Deploy that `Deploy.fromJSON()` rejects
+- A throwing `SseClient` event handler stopped delivery to other subscribers and made the stream replay the same event; it is now reported through `onError`
+- `SseClient` reconnected with the original `start_from` and at the interval the node's `retry:` field set; it now resumes after the last received event, wrapping at the u32 id limit, every 3 s
+- `SseClient.start()` leaked the previous stream when called twice and passed that stream's errors to the new `onError`, dropped `start_from` after a `#fragment` in the URL, and accepted a negative or fractional `eventId`
 - `Timestamp.fromJSON()` and the transfer and auction helpers' `timestamp` accepted formats other than `YYYY-MM-DDTHH:MM:SS[.fff]Z`
 - Deploy `payment` and `session` with more than one variant were accepted; parsing and `ExecutableDeployItem.bytes()` / `getArgs()` now throw
 - `ExecutableDeployItem.bytes()` serialized an item with no variant, or with missing `args`, instead of throwing
@@ -45,6 +53,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `InitiatorAddr.fromJSON()` accepted `{}` and lowercase keys
 - `CalltableSerialization.fromBytes()` accepted non-canonical layouts
 - `TransactionV1.fromJSON()` hid the underlying parse error
+- Deploy, transaction and block-transfer getters reject a response that does not validate or does not match the requested hash
+- These getters and `SpeculativeClient` reject a malformed response instead of returning a partial object
+- u64 values above 2^53 in RPC and SSE responses are no longer rounded; a `number` field holding one rejects the call, except a transfer `id`
+- Deploys with `List<List<U8>>` args holding `List<U8>` bytes failed validation
+- `InfoGetTransactionResult.fromJSON()` could not read a serialized `InfoGetTransactionResult`
+- JSON-RPC error bodies no longer make `HttpError.isNotFound()` true
+- An unknown speculative `execution_result` throws
+- With custom headers set, `HttpHandler` sends them only to the endpoint's origin; 301/302/303 redirects reject
+- Network errors no longer expose request headers, URL credentials or the query string
+- SSE parse errors name the payload that failed and carry its cause
 - `Args` JSON accepted non-string arg names
 - `deserializeArgs()` returned `undefined` on a duplicate or malformed arg name
 - `Args.fromBytes()` accepted duplicate arg names and trailing bytes
@@ -79,6 +97,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- RPC requests time out after 300 s and responses are capped at 64 MiB; change with `HttpHandler.setRequestTimeout()` (`0` turns it off) / `setMaxResponseSize()`
+- Each request has a unique JSON-RPC id; a response with a mismatched `jsonrpc` is rejected
 - `NativeTransferBuilder.id()` accepts `BigNumberish` and throws `RangeError` outside u64
 - `CasperNetwork.createTransferTransaction()` takes an optional `BigNumberish` `id`
 - `TransactionBuilder.payment()` throws `RangeError` for a negative, fractional or unsafe amount

@@ -1,0 +1,305 @@
+{
+ "canonical": {
+  "approvals": [
+   {
+    "signer": "01b062a3f145f568ba4c2c503d3147a7d25d52859a5c92ea23ddf5e6e0991ac8a9",
+    "signature": "01ee1c040676774723386fcc25f2125da1a3179f6231e4ca4c75e4d65bf23a940ee46a5e6e128e18169c86fd5ba221ce6b4dd6f0025f60edbcdfaff346e2d2e007"
+   }
+  ],
+  "hash": "6b722558c2c9402135c638994001ad472c67ce901b709c7571ad65e48b534afd",
+  "header": {
+   "account": "01b062a3f145f568ba4c2c503d3147a7d25d52859a5c92ea23ddf5e6e0991ac8a9",
+   "body_hash": "60d3595b6f8c22a11f6b45a60109082148e7c70766dabc291a5eb731980a0d75",
+   "chain_name": "casper",
+   "dependencies": [],
+   "gas_price": 1,
+   "timestamp": "2025-03-04T05:06:07.089Z",
+   "ttl": "30m"
+  },
+  "payment": {
+   "ModuleBytes": {
+    "module_bytes": "",
+    "args": [
+     [
+      "amount",
+      {
+       "bytes": "04005ed0b2",
+       "cl_type": "U512"
+      }
+     ]
+    ]
+   }
+  },
+  "session": {
+   "StoredContractByName": {
+    "name": "c",
+    "entry_point": "ep",
+    "args": [
+     [
+      "zz",
+      {
+       "bytes": "01",
+       "cl_type": "U8"
+      }
+     ],
+     [
+      "note",
+      {
+       "bytes": "0500000068656c6c6f",
+       "cl_type": "String"
+      }
+     ]
+    ]
+   }
+  }
+ },
+ "nonAsciiStringFrom5x": {
+  "approvals": [
+   {
+    "signer": "01b062a3f145f568ba4c2c503d3147a7d25d52859a5c92ea23ddf5e6e0991ac8a9",
+    "signature": "011c43542c6d6ae7fca0fc430bd1c2eef900cbbb35b61eb2722fbf5d315e7f08fca079285e9f555db80a93897920364bfbe74b59319c3f42c3fc7bd4bf5efe5f0b"
+   }
+  ],
+  "hash": "d4c4348bd559c0e48ed6b25e175ba4edca37c5fae870242edf443c1a1acc083a",
+  "header": {
+   "account": "01b062a3f145f568ba4c2c503d3147a7d25d52859a5c92ea23ddf5e6e0991ac8a9",
+   "body_hash": "ee09aa5974684dd9d437eaa1cdf5b8a9ad367c168264376ceaf5c1c93add3984",
+   "chain_name": "casper",
+   "dependencies": [],
+   "gas_price": 1,
+   "timestamp": "2025-03-04T05:06:07.089Z",
+   "ttl": "30m"
+  },
+  "payment": {
+   "ModuleBytes": {
+    "module_bytes": "",
+    "args": [
+     [
+      "amount",
+      {
+       "bytes": "04005ed0b2",
+       "cl_type": "U512"
+      }
+     ]
+    ]
+   }
+  },
+  "session": {
+   "StoredContractByName": {
+    "name": "c",
+    "entry_point": "ep",
+    "args": [
+     [
+      "note",
+      {
+       "bytes": "08000000d0bfd180d0b8d0b2d0b5d18220e29c93",
+       "cl_type": "String"
+      }
+     ]
+    ]
+   }
+  }
+ },
+ "trailingByteAfterU8": {
+  "approvals": [
+   {
+    "signer": "01b062a3f145f568ba4c2c503d3147a7d25d52859a5c92ea23ddf5e6e0991ac8a9",
+    "signature": "01eae65259c1bdda4a2acc8c37210ebd94e1dbf405edb16442ef9f443b8d9d58c81635cb873b900c14ac1f2450e09d4397e4c4243838da1ad6d3db316d1326aa09"
+   }
+  ],
+  "hash": "7bbc0de0220dfe8460809b5dd7bb9736edce47258845af312941c0c2169d86e2",
+  "header": {
+   "account": "01b062a3f145f568ba4c2c503d3147a7d25d52859a5c92ea23ddf5e6e0991ac8a9",
+   "body_hash": "8dcc3aebb0460878ee491d410eb186e795961c176d2c29b14f648d489726dd60",
+   "chain_name": "casper",
+   "dependencies": [],
+   "gas_price": 1,
+   "timestamp": "2025-03-04T05:06:07.089Z",
+   "ttl": "30m"
+  },
+  "payment": {
+   "ModuleBytes": {
+    "module_bytes": "",
+    "args": [
+     [
+      "amount",
+      {
+       "bytes": "04005ed0b2",
+       "cl_type": "U512"
+      }
+     ]
+    ]
+   }
+  },
+  "session": {
+   "StoredContractByName": {
+    "name": "c",
+    "entry_point": "ep",
+    "args": [
+     [
+      "zz",
+      {
+       "bytes": "0102",
+       "cl_type": "U8",
+       "parsed": null
+      }
+     ]
+    ]
+   }
+  }
+ },
+ "duplicateArgName": {
+  "approvals": [
+   {
+    "signer": "01b062a3f145f568ba4c2c503d3147a7d25d52859a5c92ea23ddf5e6e0991ac8a9",
+    "signature": "01246d39ae5e918552accf7999e35e04ef730cac780b9330b01933559a69b55cdb204750db7cfbf8b50f7f815c7a691e7eab350f8cc77d8f11c06f1255eeda1204"
+   }
+  ],
+  "hash": "cdcc47a93bb6b24a9779eb1d002991e94ea78b70248cf3389700894b2239dae1",
+  "header": {
+   "account": "01b062a3f145f568ba4c2c503d3147a7d25d52859a5c92ea23ddf5e6e0991ac8a9",
+   "body_hash": "0fb3a1df857ae453a928a4f6b2a9971a29f169f3c8d7c071e4eebb192e6c18e3",
+   "chain_name": "casper",
+   "dependencies": [],
+   "gas_price": 1,
+   "timestamp": "2025-03-04T05:06:07.089Z",
+   "ttl": "30m"
+  },
+  "payment": {
+   "ModuleBytes": {
+    "module_bytes": "",
+    "args": [
+     [
+      "amount",
+      {
+       "bytes": "04005ed0b2",
+       "cl_type": "U512"
+      }
+     ]
+    ]
+   }
+  },
+  "session": {
+   "StoredContractByName": {
+    "name": "c",
+    "entry_point": "ep",
+    "args": [
+     [
+      "a",
+      {
+       "bytes": "01",
+       "cl_type": "U8"
+      }
+     ],
+     [
+      "a",
+      {
+       "bytes": "02",
+       "cl_type": "U8"
+      }
+     ]
+    ]
+   }
+  }
+ },
+ "listCountExceedsBytes": {
+  "approvals": [
+   {
+    "signer": "01b062a3f145f568ba4c2c503d3147a7d25d52859a5c92ea23ddf5e6e0991ac8a9",
+    "signature": "01162ada112aa1d975c00b461ce3c15e5fce6905129eeda7a1f4add5149cee83c7d2c0e9d86d8c9df12ca16b0c5afe4e395b414848ed43d377f3ae5d167a8bae03"
+   }
+  ],
+  "hash": "00c2032b1cc7122158c1ca45a40d995d894f2cd3cbfbd180444c0ab998e60ac7",
+  "header": {
+   "account": "01b062a3f145f568ba4c2c503d3147a7d25d52859a5c92ea23ddf5e6e0991ac8a9",
+   "body_hash": "a56a5addc9aede264636a5ee6257b7a048aaeed5600582c937ad0ca6e9cf7489",
+   "chain_name": "casper",
+   "dependencies": [],
+   "gas_price": 1,
+   "timestamp": "2025-03-04T05:06:07.089Z",
+   "ttl": "30m"
+  },
+  "payment": {
+   "ModuleBytes": {
+    "module_bytes": "",
+    "args": [
+     [
+      "amount",
+      {
+       "bytes": "04005ed0b2",
+       "cl_type": "U512"
+      }
+     ]
+    ]
+   }
+  },
+  "session": {
+   "StoredContractByName": {
+    "name": "c",
+    "entry_point": "ep",
+    "args": [
+     [
+      "zz",
+      {
+       "bytes": "0500000001000000",
+       "cl_type": {
+        "List": "U32"
+       },
+       "parsed": null
+      }
+     ]
+    ]
+   }
+  }
+ },
+ "optionTag2": {
+  "approvals": [
+   {
+    "signer": "01b062a3f145f568ba4c2c503d3147a7d25d52859a5c92ea23ddf5e6e0991ac8a9",
+    "signature": "018869589728a6f5f9110d8566dd1df344d0109403ac574c4c036d28e9d315ba2286b00e075f886923d0383a26f1b6708edfd898ae85679d6169f84ac4e4dc0c00"
+   }
+  ],
+  "hash": "0c1a0fbff071bbf68d8373ec870070385b7ebbc7b9f6bc592e4c4fe6da0f312a",
+  "header": {
+   "account": "01b062a3f145f568ba4c2c503d3147a7d25d52859a5c92ea23ddf5e6e0991ac8a9",
+   "body_hash": "16e380a4eeb413cc040456ee19411ada3b3c40ec8aa95fd9a087de9fceea4c6f",
+   "chain_name": "casper",
+   "dependencies": [],
+   "gas_price": 1,
+   "timestamp": "2025-03-04T05:06:07.089Z",
+   "ttl": "30m"
+  },
+  "payment": {
+   "ModuleBytes": {
+    "module_bytes": "",
+    "args": [
+     [
+      "amount",
+      {
+       "bytes": "04005ed0b2",
+       "cl_type": "U512"
+      }
+     ]
+    ]
+   }
+  },
+  "session": {
+   "StoredContractByName": {
+    "name": "c",
+    "entry_point": "ep",
+    "args": [
+     [
+      "zz",
+      {
+       "bytes": "0205",
+       "cl_type": {
+        "Option": "U8"
+       },
+       "parsed": null
+      }
+     ]
+    ]
+   }
+  }
+ }
+}

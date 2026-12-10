@@ -318,6 +318,11 @@ export interface IClient
     ClientInformational,
     ClientTransactional {}
 
+export interface RpcClientOptions {
+  /** Reject a response whose `id` differs from the request's. Off by default. */
+  strictResponseId?: boolean;
+}
+
 export interface IHandler {
   processCall(params: RpcRequest): Promise<RpcResponse>;
 }

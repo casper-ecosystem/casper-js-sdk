@@ -2343,8 +2343,11 @@ export class HttpHandler implements IHandler {
     processCall(params: RpcRequest): Promise<RpcResponse>;
     // (undocumented)
     setCustomHeaders(headers: Record<string, string>): void;
+    setMaxResponseSize(bytes: number): void;
+    setRedirectPolicy(policy: 'same-origin' | 'platform'): void;
     // (undocumented)
     setReferrer(url: string): void;
+    setRequestTimeout(ms: number): void;
 }
 
 // @public
@@ -3708,7 +3711,7 @@ export class RpcAddressableEntity {
 
 // @public (undocumented)
 export class RpcClient implements IClient {
-    constructor(handler: IHandler);
+    constructor(handler: IHandler, options?: RpcClientOptions);
     // (undocumented)
     getAccountInfo(blockIdentifier: ParamBlockIdentifier | null, accountIdentifier: AccountIdentifier): Promise<StateGetAccountInfo>;
     // (undocumented)
@@ -3848,6 +3851,11 @@ export class RpcClient implements IClient {
 }
 
 // @public (undocumented)
+export interface RpcClientOptions {
+    strictResponseId?: boolean;
+}
+
+// @public (undocumented)
 export class RpcError extends Error {
     constructor(code?: number, message?: string, data?: any);
     // (undocumented)
@@ -3932,8 +3940,8 @@ export const sleep: (ms: number) => Promise<void>;
 
 // @public
 export class SpeculativeClient {
-    constructor(handler: IHandler);
-    static newSpeculativeClient(handler: IHandler): SpeculativeClient;
+    constructor(handler: IHandler, options?: RpcClientOptions);
+    static newSpeculativeClient(handler: IHandler, options?: RpcClientOptions): SpeculativeClient;
     speculativeExec(reqID: string, deploy: Deploy, identifier?: BlockIdentifier): Promise<SpeculativeExecResult>;
 }
 
@@ -3987,7 +3995,10 @@ export class SseClient {
 
 // @public
 export class SseError extends Error {
-    constructor(message?: string, code?: number);
+    constructor(message?: string, code?: number, options?: {
+        cause?: unknown;
+    });
+    readonly cause?: unknown;
     readonly code?: number;
     static isSseError(error: unknown): error is SseError;
 }
@@ -4532,6 +4543,7 @@ export class TransactionWrapper {
 // @public
 export class Transfer {
     amount: CLValueUInt512;
+    exactId?: string;
     from: InitiatorAddr;
     static fromJSON(data: any): Transfer;
     gas: number;
@@ -4565,6 +4577,7 @@ export class TransferHash extends Hash {
 export class TransferV1 {
     amount: CLValueUInt512;
     deployHash: Hash;
+    exactId?: string;
     from: AccountHash;
     gas: number;
     id?: number;
@@ -4576,6 +4589,7 @@ export class TransferV1 {
 // @public
 export class TransferV2 {
     amount: CLValueUInt512;
+    exactId?: string;
     from: InitiatorAddr;
     gas: number;
     id?: number;

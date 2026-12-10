@@ -55,6 +55,104 @@ describe('Transfer', () => {
     });
   });
 
+  describe('id', () => {
+    const LARGE = '1643249708140839113';
+    const v2 = (id: unknown) => ({
+      Version2: {
+        amount: '1',
+        transaction_hash: { Version1: deployHash },
+        from: { AccountHash: fromAccountHash },
+        gas: '0',
+        id,
+        source: sourceUref,
+        target: targetUref,
+        to: toAccountHash
+      }
+    });
+    const bareV1 = (id: unknown) => ({
+      amount: '1',
+      deploy_hash: deployHash,
+      from: fromAccountHash,
+      gas: '0',
+      id,
+      source: sourceUref,
+      target: targetUref,
+      to: toAccountHash
+    });
+    const wrappedV1 = (id: unknown) => ({ Version1: bareV1(id) });
+    const shapes = [
+      ['Version2', v2],
+      ['Version1', wrappedV1],
+      ['bare V1', bareV1]
+    ] as const;
+
+    it.each(shapes)('%s: reads an id above 2^53', (_name, make) => {
+      const transfer = Transfer.fromJSON(make(LARGE));
+
+      expect(transfer.id).to.equal(Number(LARGE));
+      expect(transfer.exactId).to.equal(LARGE);
+    });
+
+    it.each(shapes)('%s: gives a safe id in both members', (_name, make) => {
+      const transfer = Transfer.fromJSON(make(42));
+
+      expect(transfer.id).to.equal(42);
+      expect(transfer.exactId).to.equal('42');
+    });
+
+    it.each(shapes)('%s: leaves both unset for a null id', (_name, make) => {
+      const transfer = Transfer.fromJSON(make(null));
+
+      expect(transfer.id ?? undefined).to.equal(undefined);
+      expect(Object.keys(transfer)).to.not.include('exactId');
+    });
+
+    it.each(shapes)(
+      '%s: leaves both unset when the id key is absent',
+      (_name, make) => {
+        const json = JSON.parse(JSON.stringify(make(1)), (key, value) =>
+          key === 'id' ? undefined : value
+        );
+        expect(JSON.stringify(json)).to.not.include('"id"');
+
+        const transfer = Transfer.fromJSON(json);
+
+        expect(transfer.id ?? undefined).to.equal(undefined);
+        expect(Object.keys(transfer)).to.not.include('exactId');
+      }
+    );
+
+    it('does not claim an exact id for a number that was already rounded', () => {
+      const transfer = Transfer.fromJSON(bareV1(Number(LARGE)));
+
+      expect(transfer.id).to.equal(Number(LARGE));
+      expect(Object.keys(transfer)).to.not.include('exactId');
+    });
+
+    it('carries the exact id on the original V1 transfer', () => {
+      expect(
+        Transfer.fromJSON(bareV1(LARGE)).getTransferV1()?.exactId
+      ).to.equal(LARGE);
+    });
+
+    it.each(['abc', '-1', '1.5', '', 1.5, -1, true, {}])(
+      'rejects the id %j',
+      id => {
+        expect(() => Transfer.fromJSON(bareV1(id))).to.throw(/TransferV1\.id/);
+      }
+    );
+
+    it('writes the id as a number and no exactId', () => {
+      const v1 = Transfer.fromJSON(bareV1(7)).getTransferV1()!;
+      const written = new TypedJSON(v1.constructor as any).toPlainJson(
+        v1
+      ) as any;
+
+      expect(written.id).to.equal(7);
+      expect(written).to.not.have.property('exactId');
+    });
+  });
+
   describe('V2 wire format', () => {
     const transferV2Json = {
       Version2: {

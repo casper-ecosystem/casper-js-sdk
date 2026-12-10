@@ -3,6 +3,7 @@ import { Args } from './Args';
 import { Conversions } from './Conversions';
 import { CLValueUInt512 } from './clvalue';
 import { IDisabledVersion } from './ContractPackage';
+import { isLenientRead } from './lenientRead';
 
 /**
  * Serializes a `Uint8Array` into a hexadecimal string.
@@ -177,6 +178,8 @@ export const dehumanizerTTL = (ttl: string): number => {
  * @throws Error if the input format is invalid.
  */
 export const deserializeArgs = (arr: any): Args | undefined => {
+  if (isLenientRead()) return deserializeArgsOrUndefined(arr);
+
   const raSerializer = new TypedJSON(Args, {
     errorHandler: error => {
       throw error;
@@ -194,6 +197,20 @@ export const deserializeArgs = (arr: any): Args | undefined => {
   }
 
   throw new Error('Invalid argument format for deserialization.');
+};
+
+const deserializeArgsOrUndefined = (arr: any): Args | undefined => {
+  try {
+    const list = Array.isArray(arr) ? arr : arr?.Named;
+    if (!Array.isArray(list)) return undefined;
+    return new TypedJSON(Args, {
+      errorHandler: error => {
+        throw error;
+      }
+    }).parse({ args: list });
+  } catch {
+    return undefined;
+  }
 };
 
 /**
