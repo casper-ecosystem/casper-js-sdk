@@ -46,7 +46,9 @@ cs0BmUY0rz+KBwlNMWYL9fR/hoFl8Q==
       KeyAlgorithm.SECP256K1
     );
 
-    expect(privateKeyInPem.publicKey.toHex()).to.equal('02037bca9a29bdcac4bd955e9930ad494d0401cf43041e537ba764b57c09d30ba766');
+    expect(privateKeyInPem.publicKey.toHex()).to.equal(
+      '02037bca9a29bdcac4bd955e9930ad494d0401cf43041e537ba764b57c09d30ba766'
+    );
   });
 
   it('should generate PEM file for Ed25519 correctly', () => {
@@ -109,4 +111,51 @@ cs0BmUY0rz+KBwlNMWYL9fR/hoFl8Q==
         .true;
     }
   );
+
+  describe('fromPem line whitespace', () => {
+    const original = PrivateKey.generate(KeyAlgorithm.ED25519);
+    const pem = original.toPem();
+    const lines = pem.trim().split(/\r?\n/);
+    const header = lines[0];
+    const footer = lines[lines.length - 1];
+    const body = lines.slice(1, -1).join('');
+    const wrapped = body.match(/.{1,32}/g) as string[];
+    const load = (text: string) =>
+      PrivateKey.fromPem(text, KeyAlgorithm.ED25519).toBytes();
+    const build = (bodyLines: string[], eol = '\n') =>
+      [header, ...bodyLines, footer].join(eol) + eol;
+
+    it('loads the PEM written by toPem()', () => {
+      expect(load(pem)).to.deep.equal(original.toBytes());
+    });
+
+    it('loads CRLF line endings', () => {
+      expect(load(build(wrapped, '\r\n'))).to.deep.equal(original.toBytes());
+    });
+
+    it('loads trailing spaces on a middle body line', () => {
+      const text = build([wrapped[0] + '  ', ...wrapped.slice(1)]);
+      expect(load(text)).to.deep.equal(original.toBytes());
+    });
+
+    it('loads an indented PEM', () => {
+      const indented = [header, ...wrapped, footer]
+        .map(l => '    ' + l)
+        .join('\n');
+      expect(load(indented)).to.deep.equal(original.toBytes());
+    });
+
+    it('loads a tab after a body line', () => {
+      const text = build([wrapped[0] + '\t', ...wrapped.slice(1)]);
+      expect(load(text)).to.deep.equal(original.toBytes());
+    });
+
+    it('rejects a space inside a body line', () => {
+      const text = build([
+        wrapped[0].slice(0, 10) + ' ' + wrapped[0].slice(10),
+        ...wrapped.slice(1)
+      ]);
+      expect(() => load(text)).to.throw('Invalid base64 string');
+    });
+  });
 });

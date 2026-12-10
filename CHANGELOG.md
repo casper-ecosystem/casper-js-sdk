@@ -58,11 +58,43 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - With custom headers set, `HttpHandler` sends them only to the endpoint's origin; 301/302/303 redirects reject
 - Network errors no longer expose request headers, URL credentials or the query string
 - SSE parse errors name the payload that failed and carry its cause
+- `makeCsprTransferTransaction()` dropped memo `"0"` and non-numeric memos, and rewrote `"1e3"`
+- `NativeTransferBuilder`, `CasperNetwork.createTransferTransaction()` and `TransferDeployItem.newTransfer()` dropped transfer id `0`
+- `NativeTransferBuilder.buildFor1_5()` used the `target()` key after `targetAccountHash()`
+- Helpers' Deploy fallback ignored `gasPrice`, and `paymentAmount` for CSPR transfers
+- Helpers parsed `paymentAmount` with `Number()` on Casper 2.x
+- `makeNftTransferDeploy()` called `transfer` instead of `transfer_from` for CEP-95
+- `getRuntimeArgsForCep78Transfer()` accepted both `tokenId` and `tokenHash`, and ignored an out-of-range `tokenId`
+- `makeAuctionManagerDeploy()` built `redelegate` without `new_validator`, and added it to `delegate`/`undelegate`
+- Auction builders' `buildFor1_5()` used the Mainnet auction contract for an unknown chain
+- `CasperNetwork` and the helpers treated any API version other than `2.x` as Casper 1.5
+- `CasperNetwork.queryLatestBalance()` on Casper 1.x returned `undefined` for a non-URef identifier
+- A payment amount of `Number.MAX_SAFE_INTEGER` failed to build on Casper 2.x
+- Builders' `buildFor1_5()` replaced payment `0`, gas price tolerance `0` and a missing payment with defaults
+- `Conversions.decodeBase16()`, `HexBytes.fromHex()` and `Hash.fromHex()` accepted malformed hex
+- `Conversions.decodeBase64()` accepted malformed base64
+- `Conversions.motesToCSPR()` took quadratic time on long runs of zeros
+- `Conversions.csprToMotes()` dropped precision below one mote and did not validate number input
+- `Duration` TTL strings did not round-trip and did not parse the node's `days`, `months`, `years` and unseparated forms
+- TTL strings with fractional seconds, as 5.x wrote them, parse again
+- `Duration.parseDurationString()` read `ms` as minutes and misread fractional values
+- `Duration.toDurationString()` wrapped at 24 hours
+- V1 `ContractPackage.disabledVersions` swapped protocol and contract version
 
 ### Changed
 
+- `NativeTransferBuilder.id()` accepts `BigNumberish` and throws `RangeError` outside u64
+- `CasperNetwork.createTransferTransaction()` takes an optional `BigNumberish` `id`
+- `TransactionBuilder.payment()` throws `RangeError` for a negative, fractional or unsafe amount
+- `CasperNetwork` and `CasperNetwork.create()` throw `RangeError` for an `apiVersion` of `0`, `NaN` or a non-integer
+- `AuctionManagerContractHashMap[CasperNetworkName.DevNet]` is empty
+- The `make*Deploy()` and `make*Transaction()` helpers throw for a `gasPrice` outside 1–255
 - RPC requests time out after 300 s and responses are capped at 64 MiB; change with `HttpHandler.setRequestTimeout()` (`0` turns it off) / `setMaxResponseSize()`
 - Each request has a unique JSON-RPC id; a response with a mismatched `jsonrpc` is rejected
+
+### Removed
+
+- `humanize-duration` dependency
 
 ### [5.3.1] - 2026-11-02
 
