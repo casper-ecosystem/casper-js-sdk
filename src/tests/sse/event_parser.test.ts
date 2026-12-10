@@ -474,3 +474,132 @@ describe('RawEvent — malformed payloads', () => {
     ).to.throw();
   });
 });
+
+describe('deploy validation', () => {
+  const validDeploy = () => structuredClone(infoGetDeployJson.deploy) as any;
+
+  const twoVariantDeploy = () => {
+    const deploy = validDeploy();
+    deploy.session.Transfer = { args: [] };
+    return deploy;
+  };
+
+  const tamperedDeploy = () => {
+    const deploy = validDeploy();
+    const amount = deploy.session.StoredContractByHash.args.find(
+      ([name]: [string]) => name === 'amount'
+    )[1];
+    amount.bytes = '0101';
+    amount.parsed = '1';
+    return deploy;
+  };
+
+  const deployAccepted = (deploy: unknown) =>
+    raw(EventName.DeployAcceptedEventType, { DeployAccepted: deploy });
+
+  const transactionAccepted = (deploy: unknown) =>
+    raw(EventName.TransactionAcceptedEventType, {
+      TransactionAccepted: { Deploy: deploy }
+    });
+
+  // The shape the TransactionWrapper path rejects, so only the
+  // DeployAcceptedEvent fallback can parse it.
+  const transactionAcceptedFallback = (deploy: unknown) =>
+    raw(EventName.TransactionAcceptedEventType, {
+      TransactionAccepted: { DeployAccepted: deploy }
+    });
+
+  it('DeployAccepted: a valid deploy yields the event', () => {
+    const event = deployAccepted(validDeploy()).parseAsDeployAcceptedEvent();
+
+    expect(event.deployAccepted.hash.toHex()).to.equal(
+      infoGetDeployJson.deploy.hash
+    );
+  });
+
+  it('DeployAccepted: a deploy with two session variants throws', () => {
+    expect(
+      thrownBy(() =>
+        deployAccepted(twoVariantDeploy()).parseAsDeployAcceptedEvent()
+      ).message
+    ).to.include('Error parsing event data');
+  });
+
+  it('TransactionAccepted: a deploy with two session variants throws through the fallback', () => {
+    expect(
+      thrownBy(() =>
+        transactionAcceptedFallback(
+          twoVariantDeploy()
+        ).parseAsTransactionAcceptedEvent()
+      ).message
+    ).to.include('Error deserializing TransactionAcceptedEvent');
+  });
+
+  it('DeployAccepted: a tampered amount throws', () => {
+    expect(
+      thrownBy(() =>
+        deployAccepted(tamperedDeploy()).parseAsDeployAcceptedEvent()
+      ).message
+    ).to.include('Error parsing event data');
+  });
+
+  describe('DeployAccepted: deploys whose argument bytes are not canonical', () => {
+    const accepted = (deploy: unknown) =>
+      raw(EventName.DeployAcceptedEventType, {
+        DeployAccepted: deploy
+      }).parseAsDeployAcceptedEvent();
+
+    it.each([
+      'canonical',
+      'nonAsciiStringFrom5x',
+      'trailingByteAfterU8',
+      'duplicateArgName',
+      'listCountExceedsBytes',
+      'optionTag2'
+    ] as const)('%s parses', name => {
+      const json = nonCanonicalDeploysJson[name];
+
+      expect(accepted(json).deployAccepted.hash.toHex()).to.equal(json.hash);
+    });
+
+    it('rejects tampered argument bytes', () => {
+      const deploy = structuredClone(
+        nonCanonicalDeploysJson.nonAsciiStringFrom5x
+      ) as any;
+      const arg = deploy.session.StoredContractByName.args[0][1];
+      arg.bytes = arg.bytes.slice(0, -2) + '00';
+
+      expect(() => accepted(deploy)).to.throw();
+    });
+  });
+
+  it('TransactionAccepted: a tampered amount throws through the fallback', () => {
+    expect(
+      thrownBy(() =>
+        transactionAcceptedFallback(
+          tamperedDeploy()
+        ).parseAsTransactionAcceptedEvent()
+      ).message
+    ).to.include('Error deserializing TransactionAcceptedEvent');
+  });
+
+  it('TransactionAccepted: a valid deploy yields a transaction through the fallback', () => {
+    const event =
+      transactionAcceptedFallback(
+        validDeploy()
+      ).parseAsTransactionAcceptedEvent();
+
+    expect(
+      event.transactionAcceptedPayload.transaction.hash.deploy?.toHex()
+    ).to.equal(infoGetDeployJson.deploy.hash);
+  });
+
+  it('TransactionAccepted: a valid deploy yields a transaction with the deploy hash', () => {
+    const event =
+      transactionAccepted(validDeploy()).parseAsTransactionAcceptedEvent();
+
+    expect(
+      event.transactionAcceptedPayload.transaction.hash.deploy?.toHex()
+    ).to.equal(infoGetDeployJson.deploy.hash);
+  });
+});
