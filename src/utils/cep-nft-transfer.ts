@@ -54,7 +54,7 @@ export interface IMakeNftTransferDeployParams {
  * @param params.ttl - The time-to-live (TTL) for the deploy in milliseconds. Defaults to the constant `DEFAULT_DEPLOY_TTL`.
  * @param params.tokenId - The ID of the token to transfer. Optional and used if the standard requires it.
  * @param params.tokenHash - The hash of the token to transfer. Optional and used if the standard requires it.
- * @param params.timestamp - (Optional) The timestamp in ISO 8601 format
+ * @param params.timestamp - (Optional) The timestamp as a UTC ISO 8601 string, `YYYY-MM-DDTHH:MM:SS[.fff]Z`; any other form throws
  *
  * @returns A deploy object representing the NFT transfer operation.
  *
@@ -123,8 +123,7 @@ export const makeNftTransferDeploy = ({
   return Deploy.makeDeploy(deployHeader, payment, session);
 };
 
-interface IMakeNftTransferTransactionParams
-  extends IMakeNftTransferDeployParams {
+interface IMakeNftTransferTransactionParams extends IMakeNftTransferDeployParams {
   casperNetworkApiVersion: string;
 }
 
@@ -226,7 +225,11 @@ export const getRuntimeArgsForNftTransfer = ({
       throw new Error('TokenId is required for CEP-95 transfer');
     }
 
-    args = getRuntimeArgsForCep95Transfer({ tokenId, recipientPublicKeyHex, senderPublicKeyHex });
+    args = getRuntimeArgsForCep95Transfer({
+      tokenId,
+      recipientPublicKeyHex,
+      senderPublicKeyHex
+    });
   }
 
   if (!args) {
@@ -262,9 +265,7 @@ export const getRuntimeArgsForCep78Transfer = ({
     ),
     source_key: CLValue.newCLKey(
       Key.createByType(
-        PublicKey.fromHex(senderPublicKeyHex)
-          .accountHash()
-          .toPrefixedString(),
+        PublicKey.fromHex(senderPublicKeyHex).accountHash().toPrefixedString(),
         KeyTypeID.Account
       )
     )
@@ -280,7 +281,9 @@ export const getRuntimeArgsForCep78Transfer = ({
       );
       runtimeArgs.insert('token_id', tokenIdValue);
     } catch {
-      throw new Error('Invalid "tokenId" value. It should be uint64. Consider to use "tokenHash" param')
+      throw new Error(
+        'Invalid "tokenId" value. It should be uint64. Consider to use "tokenHash" param'
+      );
     }
   }
 
@@ -314,16 +317,17 @@ export function getRuntimeArgsForCep47Transfer({
 export function getRuntimeArgsForCep95Transfer({
   tokenId,
   recipientPublicKeyHex,
-  senderPublicKeyHex,
+  senderPublicKeyHex
 }: Required<
-  Pick<IMakeNftTransferDeployParams, 'tokenId' | 'recipientPublicKeyHex' | 'senderPublicKeyHex'>
+  Pick<
+    IMakeNftTransferDeployParams,
+    'tokenId' | 'recipientPublicKeyHex' | 'senderPublicKeyHex'
+  >
 >) {
   return Args.fromMap({
     from: CLValue.newCLKey(
       Key.createByType(
-        PublicKey.fromHex(senderPublicKeyHex)
-          .accountHash()
-          .toPrefixedString(),
+        PublicKey.fromHex(senderPublicKeyHex).accountHash().toPrefixedString(),
         KeyTypeID.Account
       )
     ),
@@ -336,6 +340,6 @@ export function getRuntimeArgsForCep95Transfer({
       )
     ),
     token_id: CLValue.newCLUInt256(tokenId),
-    data: CLValue.newCLOption(null, CLTypeUInt8),
+    data: CLValue.newCLOption(null, CLTypeUInt8)
   });
 }

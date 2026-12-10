@@ -59,7 +59,7 @@ export interface IMakeAuctionManagerDeployParams {
  * @param params.ttl - (Optional) The time-to-live (TTL) for the `Deploy` in milliseconds.
  *                      Specifies how long the `Deploy` is valid before it expires.
  *                      Defaults 1800000 (30 minutes)
- * @param params.timestamp - (Optional) The timestamp in ISO 8601 format
+ * @param params.timestamp - (Optional) The timestamp as a UTC ISO 8601 string, `YYYY-MM-DDTHH:MM:SS[.fff]Z`; any other form throws
  * @param params.contractHash - The auction contract hash. Required for any chain other than
  *                              `'casper'`, `'casper-test'` and `'integration-test'`.
  * @param params.gasPrice - (Optional) Gas price, an integer from 1 to 255. Defaults to 1.
