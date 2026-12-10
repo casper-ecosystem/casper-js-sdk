@@ -15,6 +15,7 @@ import {
   humanizerTTL,
   Args,
   CLValue,
+  Key,
   Transaction
 } from '../../types';
 import { deploysWithFractionalTtlJson, nonCanonicalDeploysJson } from '../data';
@@ -363,6 +364,29 @@ describe('Deploy', () => {
     expect(() => Transaction.fromJSON(json)).to.throw(
       "The JSON can't be parsed as a Transaction."
     );
+  });
+
+  it('keeps nonzero BlockGlobal padding in a Key argument through a JSON round trip', () => {
+    const keyBytes = `1500${'00'.repeat(30)}01`;
+    const { result: key } = Key.fromBytes(
+      Uint8Array.from(Buffer.from(keyBytes, 'hex'))
+    );
+    const payment = ExecutableDeployItem.standardPayment('100000000');
+    payment.moduleBytes!.args.insert('key', CLValue.newCLKey(key));
+    const header = new DeployHeader('test-network');
+    header.account = PrivateKey.generate(KeyAlgorithm.ED25519).publicKey;
+    const json: any = Deploy.toJSON(
+      Deploy.makeDeploy(header, payment, payment)
+    );
+
+    const parsed = Deploy.fromJSON(json);
+    const written: any = Deploy.toJSON(parsed);
+
+    expect(parsed.hash.toHex()).toBe(json.hash);
+    const [, arg] = written.payment.ModuleBytes.args.find(
+      ([name]: [string]) => name === 'key'
+    );
+    expect(arg.bytes).toBe(keyBytes);
   });
 });
 

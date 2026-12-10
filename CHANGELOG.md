@@ -78,6 +78,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `CLValueMap.bytes()` wrote a wrong entry count for a map ending in an `Any` value
 - `URef` and `Key::Message` did not decode when followed by more data, as in `List<URef>`
 - `Key::ByteCode`, `Key::BlockGlobal` and `Key::EntryPoint` consumed the wrong number of bytes; `Key::BlockGlobal` omitted the node's 31 padding bytes
+- Decoded `Key::BlockGlobal` and `Key::RewardsHandling` re-encoded nonzero padding as zeros
 - `MessageAddr` did not encode its index as the node's `Option<u32>`, printed it in decimal and dropped index 0
 - Key strings with invalid hex, trailing characters, unanchored prefixes or a missing `)` were accepted
 - `BlockGlobalAddr.toPrefixedString()` printed a form `Key.newKey()` could not read back

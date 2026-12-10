@@ -188,11 +188,12 @@ describe('Key padded and half-built keys', () => {
     expect(bytes).to.have.lengthOf(0);
   });
 
-  it('RewardsHandling ignores the padding value and re-encodes zeros', () => {
+  it('RewardsHandling accepts nonzero padding and re-encodes the bytes it read', () => {
     const { result, bytes } = Key.fromBytes(fromHex(`19${zeros(31)}01`));
 
+    expect(result.type).to.equal(KeyTypeID.RewardsHandling);
     expect(bytes).to.have.lengthOf(0);
-    expect(hex(result.bytes())).to.equal(`19${zeros(32)}`);
+    expect(hex(result.bytes())).to.equal(`19${zeros(31)}01`);
   });
 
   it('bytes() throws when the payload for the type is missing', () => {

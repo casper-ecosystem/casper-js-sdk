@@ -151,11 +151,20 @@ describe('BlockGlobal in Key', () => {
     );
   });
 
-  it('ignores the padding value and re-encodes zeros', () => {
+  it('accepts nonzero padding and re-encodes the bytes it read', () => {
     const { result, bytes } = Key.fromBytes(fromHex(`1500${zeros(30)}01`));
 
+    expect(result.blockGlobal?.blockTime).to.deep.equal({});
     expect(bytes).to.have.lengthOf(0);
-    expect(hex(result.bytes())).to.equal(`1500${zeros(31)}`);
+    expect(hex(result.bytes())).to.equal(`1500${zeros(30)}01`);
+  });
+
+  it('keeps nonzero padding through a CLValue JSON round trip', () => {
+    const input = { cl_type: 'Key', bytes: `1500${zeros(30)}01` };
+
+    const parsed = CLValueParser.fromJSON(input);
+
+    expect(CLValueParser.toJSON(parsed).bytes).to.equal(input.bytes);
   });
 
   it('rejects the unpadded 5.x bytes', () => {

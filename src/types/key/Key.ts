@@ -134,6 +134,9 @@ export const KEY_DEFAULT_BYTE_LENGTH = 32;
 
 const BLOCK_GLOBAL_PADDING_LENGTH = 31;
 
+const nonZeroCopy = (bytes: Uint8Array): Uint8Array | undefined =>
+  bytes.some(b => b !== 0) ? bytes.slice() : undefined;
+
 /**
  * Represents a Key that can identify different types of entities in the system.
  */
@@ -270,6 +273,9 @@ export class Key {
   })
   blockGlobal?: BlockGlobalAddr;
 
+  /** Nonzero padding read by `fromBytes`; `bytes()` writes it back so hashed bytes survive. */
+  private padding?: Uint8Array;
+
   @jsonMember({
     name: 'BalanceHold',
     constructor: BalanceHoldAddr
@@ -367,7 +373,7 @@ export class Key {
           this.blockGlobal &&
             concat([
               this.blockGlobal.toBytes(),
-              new Uint8Array(BLOCK_GLOBAL_PADDING_LENGTH)
+              this.padding ?? new Uint8Array(BLOCK_GLOBAL_PADDING_LENGTH)
             ]),
           typeBytes,
           this.type
@@ -387,7 +393,11 @@ export class Key {
       case KeyTypeID.State:
         return Key.concatBytes(this.state?.toBytes(), typeBytes, this.type);
       case KeyTypeID.RewardsHandling:
-        return Key.concatBytes(Key.paddingBytes(), typeBytes, this.type);
+        return Key.concatBytes(
+          this.padding ?? Key.paddingBytes(),
+          typeBytes,
+          this.type
+        );
       default:
         throw new Error(`Key.bytes: unknown key type ${this.type}`);
     }
@@ -672,6 +682,9 @@ export class Key {
           );
         }
         result.blockGlobal = blockGlobal;
+        result.padding = nonZeroCopy(
+          blockGlobalBytes.subarray(0, BLOCK_GLOBAL_PADDING_LENGTH)
+        );
         return {
           result,
           bytes: blockGlobalBytes.subarray(BLOCK_GLOBAL_PADDING_LENGTH)
@@ -699,6 +712,9 @@ export class Key {
         if (contentBytes.length < KEY_DEFAULT_BYTE_LENGTH) {
           throw new Error('Early end of stream when deserializing data.');
         }
+        result.padding = nonZeroCopy(
+          contentBytes.subarray(0, KEY_DEFAULT_BYTE_LENGTH)
+        );
         return {
           result,
           bytes: contentBytes.subarray(KEY_DEFAULT_BYTE_LENGTH)
