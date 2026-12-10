@@ -27,9 +27,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `Transfer.toJSON()`
 - `Package.userGroups` and `Package.disabledVersionKeys`
 - `TransformKind.parseAsWriteNamedKeyValue()`
+- `SseError` constructor accepts `{ cause }`
 
 ### Fixed
 
+- `DeployAcceptedEvent` and the `TransactionAccepted` deploy fallback accepted a Deploy that `Deploy.fromJSON()` rejects
+- A throwing `SseClient` event handler stopped delivery to other subscribers and made the stream replay the same event; it is now reported through `onError`
+- `SseClient` reconnected with the original `start_from` and at the interval the node's `retry:` field set; it now resumes after the last received event, wrapping at the u32 id limit, every 3 s
+- `SseClient.start()` leaked the previous stream when called twice and passed that stream's errors to the new `onError`, dropped `start_from` after a `#fragment` in the URL, and accepted a negative or fractional `eventId`
 - `Timestamp.fromJSON()` and the transfer and auction helpers' `timestamp` accepted formats other than `YYYY-MM-DDTHH:MM:SS[.fff]Z`
 - Deploy `payment` and `session` with more than one variant were accepted; parsing and `ExecutableDeployItem.bytes()` / `getArgs()` now throw
 - `ExecutableDeployItem.bytes()` serialized an item with no variant, or with missing `args`, instead of throwing
@@ -99,6 +104,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `DelegationKind` with a purse did not parse back after serialization
 - `Hash` shared its byte array with the caller
 - `URef` accepted access-right names and, in `setAccess()`, out-of-range values
+- `Args` JSON accepted non-string arg names
+- `deserializeArgs()` returned `undefined` on a duplicate or malformed arg name
+- `Args.fromBytes()` accepted duplicate arg names and trailing bytes
+- `NamedArg.fromBytes()` accepted invalid UTF-8 in arg names and dropped a leading BOM
+- `Args.fromNamedArgs()` dropped an arg named `__proto__` and reordered integer-like names
+- `CLValueString` decoding accepted invalid UTF-8
+- `CLValueString.bytes()` wrote the UTF-16 length instead of the UTF-8 byte length
+- `CLValueString.fromBytes()` accepted a length prefix longer than the input
+- `TransactionEntryPoint.fromBytes()` failed to decode custom entry points
 - `makeCsprTransferTransaction()` dropped memo `"0"` and non-numeric memos, and rewrote `"1e3"`
 - `NativeTransferBuilder`, `CasperNetwork.createTransferTransaction()` and `TransferDeployItem.newTransfer()` dropped transfer id `0`
 - `NativeTransferBuilder.buildFor1_5()` used the `target()` key after `targetAccountHash()`
@@ -139,6 +153,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `CasperNetwork` and `CasperNetwork.create()` throw `RangeError` for an `apiVersion` of `0`, `NaN` or a non-integer
 - `AuctionManagerContractHashMap[CasperNetworkName.DevNet]` is empty
 - The `make*Deploy()` and `make*Transaction()` helpers throw for a `gasPrice` outside 1–255
+- RPC and SSE results with unparseable deploy args fail to parse instead of returning `args: undefined`
+- RPC response parse errors include the underlying reason
 
 ### Deprecated
 

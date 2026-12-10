@@ -228,3 +228,28 @@ describe('decoded big uint bytes() isolation', () => {
     });
   }
 });
+
+describe('big uint from a Buffer', () => {
+  for (const [name, Ctor, fromBytes] of [
+    ['U128', CLValueUInt128, (b: Uint8Array) => CLValueUInt128.fromBytes(b)],
+    ['U256', CLValueUInt256, (b: Uint8Array) => CLValueUInt256.fromBytes(b)],
+    ['U512', CLValueUInt512, (b: Uint8Array) => CLValueUInt512.fromBytes(b)]
+  ] as const) {
+    it(`keeps a ${name} built from a Buffer consistent and leaves the Buffer intact`, () => {
+      const input = Buffer.from([2, 5, 0]);
+      const v = new Ctor(5, input);
+      expect(Buffer.from(v.bytes()).toString('hex')).to.eq('020500');
+      expect(input.toString('hex')).to.eq('020500');
+    });
+
+    it(`keeps the bytes of a ${name} decoded from a Buffer and leaves the Buffer intact`, () => {
+      const input = Buffer.from([2, 5, 0, 7]);
+      const { result, bytes } = fromBytes(input);
+      expect(result.toString()).to.eq('5');
+      expect(Buffer.from(result.bytes()).toString('hex')).to.eq('020500');
+      expect(Array.from(bytes)).to.deep.eq([7]);
+      input[1] = 9;
+      expect(Buffer.from(result.bytes()).toString('hex')).to.eq('020500');
+    });
+  }
+});

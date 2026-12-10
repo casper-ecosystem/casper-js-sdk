@@ -4007,7 +4007,10 @@ export class SseClient {
 
 // @public
 export class SseError extends Error {
-    constructor(message?: string, code?: number);
+    constructor(message?: string, code?: number, options?: {
+        cause?: unknown;
+    });
+    readonly cause?: unknown;
     readonly code?: number;
     static isSseError(error: unknown): error is SseError;
 }

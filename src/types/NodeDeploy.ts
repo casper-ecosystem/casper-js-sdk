@@ -67,9 +67,19 @@ export function readNodeDeploy(json: unknown): Deploy {
     strictError = error;
   }
 
-  const deploy = readLeniently(() =>
-    new TypedJSON(Deploy, { errorHandler: () => undefined }).parse(json)
-  );
+  // Only argument decoding is lenient (readLeniently); any other malformed member still throws.
+  let deploy: Deploy | undefined;
+  try {
+    deploy = readLeniently(() =>
+      new TypedJSON(Deploy, {
+        errorHandler: error => {
+          throw error;
+        }
+      }).parse(json)
+    );
+  } catch {
+    throw strictError;
+  }
   if (!deploy) throw strictError;
 
   let bodyHash: Hash;

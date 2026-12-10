@@ -57,4 +57,4 @@ All `parseAs*` methods return `Result<T, string>` from `ts-results`. Always chec
 
 - Only one handler per event type. Calling `subscribe` twice for the same event returns `Err`.
 - Call `start()` after all `subscribe()` calls to avoid missing early events.
-- EventSource reconnects automatically on connection loss.
+- After a transport error, `SseClient` reconnects every 3 seconds and resumes after the last received event. HTTP errors (e.g. 401, 503) are reported through `onError` and not retried: call `start()` again.

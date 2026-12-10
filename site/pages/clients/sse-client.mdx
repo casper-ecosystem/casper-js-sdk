@@ -60,12 +60,14 @@ Removes the handler for the given event type.
 ### start
 
 ```ts
-sseClient.start(eventId?: number): void
+sseClient.start(eventId?: number, onError?: (error: SseError) => void): void
 ```
 
-Opens the EventSource connection and begins streaming. Call after all `subscribe()` calls.
+Opens the EventSource connection and begins streaming. Call after all `subscribe()` calls. Calling it again replaces the open stream.
 
 Pass `eventId` to resume the stream from a specific event ID.
+
+After a transport error the client reconnects every 3 seconds, resuming after the last event it received. HTTP errors are not retried: call `start()` again. `onError` receives stream failures (`code` holds the HTTP status) and errors thrown by event handlers (`cause` holds the thrown value); without it they are logged.
 
 ### stop
 
@@ -73,7 +75,7 @@ Pass `eventId` to resume the stream from a specific event ID.
 sseClient.stop(): void
 ```
 
-Closes the EventSource connection and stops streaming.
+Closes the EventSource connection, stops streaming and cancels any pending reconnect.
 
 ## Available Events
 

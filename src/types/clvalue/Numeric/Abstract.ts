@@ -4,7 +4,9 @@ const encodesValue = (bytes: Uint8Array, value: BigNumber): boolean => {
   const n = bytes[0];
   return (
     bytes.length === n + 1 &&
-    BigNumber.from(n === 0 ? [0] : bytes.slice(1).reverse()).eq(value)
+    BigNumber.from(
+      n === 0 ? [0] : Uint8Array.from(bytes.subarray(1)).reverse()
+    ).eq(value)
   );
 };
 
@@ -28,7 +30,8 @@ export abstract class CLValueNumeric {
       originalBytes !== undefined &&
       encodesValue(originalBytes, this.value)
     ) {
-      this.originalBytes = originalBytes.slice();
+      // `Uint8Array.from`, not `slice`: a Buffer's `slice` is a view of the caller's bytes.
+      this.originalBytes = Uint8Array.from(originalBytes);
     }
   }
 

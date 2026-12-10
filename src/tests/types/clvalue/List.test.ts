@@ -6,6 +6,7 @@ import {
   CLTypeBool,
   CLTypeList,
   CLTypeAny,
+  CLTypeParser,
   CLValueParser,
   Conversions,
   CLTypeUInt32,
@@ -380,4 +381,23 @@ describe('CLValueList with URef elements', () => {
     expect(value.list!.elements).to.have.length(2);
     expect(CLValueParser.toJSON(value)!.bytes).to.eq(json.bytes);
   });
+});
+
+describe('CLValueList decoding time over a wide element type', () => {
+  it('does not re-walk the element type for every nested list', () => {
+    const tree = (d: number): any =>
+      d === 0 ? 'U8' : { Tuple3: [tree(d - 1), tree(d - 1), tree(d - 1)] };
+    const type = CLTypeParser.fromInterface({
+      List: { List: { Option: tree(8) } }
+    });
+    const n = 4000;
+    const bytes = new Uint8Array(4 + n * 5);
+    new DataView(bytes.buffer).setUint32(0, n, true);
+    for (let i = 0; i < n; i++) bytes[4 + i * 5] = 1;
+
+    const start = performance.now();
+    const { result } = CLValueParser.fromBytesByType(bytes, type);
+    expect(performance.now() - start).to.be.lessThan(1500);
+    expect(result.list!.size()).to.equal(n);
+  }, 60000);
 });
