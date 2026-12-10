@@ -48,7 +48,8 @@ export class PaymentLimitedMode {
     calltableSerializer.addField(0, CLValue.newCLUint8(0).bytes());
     calltableSerializer.addField(
       1,
-      CLValue.newCLUint64(this.paymentAmount).bytes()
+      // A string, because ethers rejects the number Number.MAX_SAFE_INTEGER.
+      CLValue.newCLUint64(String(this.paymentAmount)).bytes()
     );
     calltableSerializer.addField(
       2,

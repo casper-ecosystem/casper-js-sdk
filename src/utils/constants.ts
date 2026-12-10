@@ -10,8 +10,8 @@ export const AuctionManagerContractHashMap: Record<
     '93d923e336b20a4c4ca14d592b60e5bd3fe330775618290104f9beb326db7ae2',
   [CasperNetworkName.Integration]:
     'e22d38bcf3454a93face78a353feaccbf1d637d1ef9ef2e061a655728ff59bbe',
-  [CasperNetworkName.DevNet]:
-    '93d923e336b20a4c4ca14d592b60e5bd3fe330775618290104f9beb326db7ae2'
+  // No auction contract hash is known for DevNet; callers pass contractHash.
+  [CasperNetworkName.DevNet]: ''
 };
 
 export const DEFAULT_MINIMUM_DELEGATION_AMOUNT =

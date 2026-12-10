@@ -11,6 +11,12 @@ import {
   TransferDeployItem
 } from '../types';
 import { CasperNetworkName } from '../@types';
+import {
+  isCasper2OrLater,
+  parseGasPrice,
+  parsePaymentAmount,
+  parseTransferId
+} from './params';
 
 export interface IMakeCsprTransferDeployParams {
   senderPublicKeyHex: string;
@@ -37,9 +43,9 @@ export interface IMakeCsprTransferDeployParams {
  *                                For example, to transfer 2.5 CSPR, provide the value `2500000000` (2.5 * 10^9 motes).
  * @param params.chainName - (Optional) The name of the Casper network chain.
  *                           Defaults to `'CasperNetworkName.Mainnet'` if not specified.
- * @param params.memo - (Optional) Tag/Memo (Comment/Note/Remark)
- *                      Most exchanges require a Tag/Memo for CSPR deposits to be credited correctly.
- *                      Make sure to provide the Tag/Memo if required.
+ * @param params.memo - (Optional) Transfer ID (exchange Tag/Memo) as a decimal u64 string,
+ *                      `'0'` to `'18446744073709551615'`; `''` means none, anything else throws.
+ *                      Most exchanges require it for CSPR deposits to be credited correctly.
  * @param params.ttl - (Optional) The time-to-live (TTL) for the `Deploy` in milliseconds.
  *                      Specifies how long the `Deploy` is valid before it expires.
  *                      Defaults 1800000 (30 minutes)
@@ -71,6 +77,10 @@ export const makeCsprTransferDeploy = ({
   gasPrice = 1,
   paymentAmount = '100000000'
 }: IMakeCsprTransferDeployParams) => {
+  const transferId = parseTransferId(memo);
+  parsePaymentAmount(paymentAmount);
+  parseGasPrice(gasPrice);
+
   const recipientKey = PublicKey.newPublicKey(recipientPublicKeyHex);
   const senderKey = PublicKey.newPublicKey(senderPublicKeyHex);
 
@@ -79,7 +89,7 @@ export const makeCsprTransferDeploy = ({
     transferAmount,
     recipientKey,
     undefined,
-    memo
+    transferId
   );
 
   const payment = ExecutableDeployItem.standardPayment(paymentAmount);
@@ -113,21 +123,23 @@ export const makeCsprTransferTransaction = ({
   gasPrice = 1,
   paymentAmount = '100000000'
 }: IMakeCsprTransferTransactionParams): Transaction => {
-  if (casperNetworkApiVersion.startsWith('2')) {
+  if (isCasper2OrLater(casperNetworkApiVersion)) {
+    const transferId = parseTransferId(memo);
+
     let txBuilder = new NativeTransferBuilder()
       .from(PublicKey.fromHex(senderPublicKeyHex))
       .target(PublicKey.fromHex(recipientPublicKeyHex))
       .amount(transferAmount)
       .chainName(chainName)
-      .payment(Number(paymentAmount), gasPrice)
+      .payment(parsePaymentAmount(paymentAmount), parseGasPrice(gasPrice))
       .ttl(ttl);
 
     if (timestamp) {
       txBuilder = txBuilder.timestamp(Timestamp.fromJSON(timestamp));
     }
 
-    if (memo) {
-      txBuilder = txBuilder.id(Number(memo));
+    if (transferId !== undefined) {
+      txBuilder = txBuilder.id(transferId);
     }
 
     return txBuilder.build();
@@ -140,7 +152,9 @@ export const makeCsprTransferTransaction = ({
         chainName,
         memo,
         ttl,
-        timestamp
+        timestamp,
+        gasPrice,
+        paymentAmount
       })
     );
   }

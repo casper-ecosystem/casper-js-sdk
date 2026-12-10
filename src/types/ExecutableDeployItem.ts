@@ -346,9 +346,9 @@ export class TransferDeployItem {
    * @param amount The amount to transfer.
    * @param target The target address (either a URef or a PublicKey).
    * @param sourcePurse The source purse (optional).
-   * @param id The transfer ID.
+   * @param id The transfer ID; `undefined`, `null` or `''` means no ID.
    * @returns A new `TransferDeployItem` instance.
-   * @throws Error if the target is not specified or the transfer ID is missing.
+   * @throws Error if the target is not specified.
    */
   public static newTransfer(
     amount: BigNumber | string,
@@ -375,7 +375,9 @@ export class TransferDeployItem {
 
     runtimeArgs.insert(
       'id',
-      id ? CLValue.newCLOption(CLValue.newCLUint64(id)) : defaultClValue
+      id === undefined || id === null || id === ''
+        ? defaultClValue
+        : CLValue.newCLOption(CLValue.newCLUint64(id))
     );
 
     return new TransferDeployItem(runtimeArgs);
