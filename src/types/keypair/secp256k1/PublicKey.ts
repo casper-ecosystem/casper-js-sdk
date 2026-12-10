@@ -48,11 +48,15 @@ export class PublicKey {
    * @returns `true` if the signature is valid, or `false` otherwise.
    */
   verifySignature(message: Uint8Array, signature: Uint8Array): boolean {
-    if (signature.length !== 64) return false;
+    // Parsed as compact up front: noble's verify tries DER first on raw bytes.
+    let compact: secp256k1.Signature;
+    try {
+      compact = secp256k1.Signature.fromCompact(signature);
+    } catch {
+      return false;
+    }
 
-    const hash = sha256(message);
-
-    return secp256k1.verify(signature, hash, this.key);
+    return secp256k1.verify(compact, sha256(message), this.key);
   }
 
   /**

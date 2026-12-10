@@ -1,4 +1,5 @@
 import * as secp256k1 from '@noble/secp256k1';
+import { sha256 } from '@noble/hashes/sha2';
 import { expect } from 'vitest';
 
 import {
@@ -264,6 +265,37 @@ describe('PublicKey', () => {
       } finally {
         spy.mockRestore();
       }
+    });
+
+    it('rejects a 64-byte DER secp256k1 body that is valid as DER', () => {
+      // Two 29-byte integers make the DER exactly 64 bytes; the key is solved
+      // from (r, s) so the signature verifies when read as DER.
+      const { n } = secp256k1.CURVE;
+      const { mod, invert } = secp256k1.utils;
+      const hash = BigInt(
+        '0x' + Buffer.from(sha256(msg)).toString('hex')
+      ) % n;
+      const s = BigInt('0x' + '11'.repeat(29));
+      let r = BigInt('0x' + '22'.repeat(29));
+      let R: secp256k1.Point | undefined;
+      while (!R) {
+        try {
+          R = secp256k1.Point.fromHex('02' + r.toString(16).padStart(64, '0'));
+        } catch {
+          r += BigInt(1);
+        }
+      }
+      const P = R.multiply(s)
+        .subtract(secp256k1.Point.BASE.multiply(hash))
+        .multiply(mod(invert(r, n), n));
+      const der = new secp256k1.Signature(r, s).toDERRawBytes();
+      expect(der.length).toBe(64);
+      expect(secp256k1.verify(der, sha256(msg), P)).toBe(true);
+
+      const key = PublicKey.fromHex('02' + P.toHex(true));
+      expect(() =>
+        key.verifySignature(msg, Buffer.concat([Uint8Array.of(0x02), der]))
+      ).toThrow('invalid signature');
     });
 
     it.each(algs)(
