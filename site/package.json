@@ -15,7 +15,7 @@
   "devDependencies": {
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "vocs": "^1.4.1"
+    "vocs": "^2.14.1"
   },
   "overrides": {
     "@types/d3-dispatch": "3.0.6",
