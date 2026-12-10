@@ -134,8 +134,9 @@ export const KEY_DEFAULT_BYTE_LENGTH = 32;
 
 const BLOCK_GLOBAL_PADDING_LENGTH = 31;
 
+/** `Uint8Array.from`, not `slice`, which returns a view on a Node Buffer. */
 const nonZeroCopy = (bytes: Uint8Array): Uint8Array | undefined =>
-  bytes.some(b => b !== 0) ? bytes.slice() : undefined;
+  bytes.some(b => b !== 0) ? Uint8Array.from(bytes) : undefined;
 
 /**
  * Represents a Key that can identify different types of entities in the system.
@@ -394,7 +395,7 @@ export class Key {
         return Key.concatBytes(this.state?.toBytes(), typeBytes, this.type);
       case KeyTypeID.RewardsHandling:
         return Key.concatBytes(
-          this.padding ?? Key.paddingBytes(),
+          this.padding ? Uint8Array.from(this.padding) : Key.paddingBytes(),
           typeBytes,
           this.type
         );

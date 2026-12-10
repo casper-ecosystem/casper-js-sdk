@@ -196,6 +196,26 @@ describe('Key padded and half-built keys', () => {
     expect(hex(result.bytes())).to.equal(`19${zeros(31)}01`);
   });
 
+  [`15${zeros(31)}01`, `19${zeros(31)}01`].forEach(input => {
+    it(`keeps the padding of ${input.slice(0, 2)} when the source Buffer is reused`, () => {
+      const source = Buffer.from(input, 'hex');
+      const { result } = Key.fromBytes(source);
+
+      source.fill(0);
+
+      expect(hex(result.bytes())).to.equal(input);
+    });
+  });
+
+  it('RewardsHandling bytes(false) returns a copy of the padding', () => {
+    const input = `19${zeros(31)}01`;
+    const { result } = Key.fromBytes(fromHex(input));
+
+    result.bytes(false).fill(0);
+
+    expect(hex(result.bytes())).to.equal(input);
+  });
+
   it('bytes() throws when the payload for the type is missing', () => {
     const key = new Key();
     key.type = KeyTypeID.Hash;
