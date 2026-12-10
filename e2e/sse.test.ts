@@ -110,8 +110,8 @@ describe('SSE', () => {
     client.stop();
     const countAfterStop = seen.length;
 
-    // `stop()` closes the EventSource, which per the WhatWG contract can never
-    // reconnect, and `SseClient` has no reconnect logic of its own.
+    // `stop()` closes the stream and cancels any pending reconnect; the wait
+    // outlasts the 3 s reconnect delay.
     await new Promise(resolve => setTimeout(resolve, 6_000));
     expect(seen.length).toBe(countAfterStop);
 

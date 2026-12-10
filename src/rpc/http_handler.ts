@@ -81,6 +81,8 @@ interface Hop {
   statusText: string;
   location?: string | null;
   opaque: boolean;
+  /** Releases the response body when the hop is not returned. */
+  discard(): Promise<void>;
 }
 
 class RedirectError extends Error {}
@@ -193,11 +195,15 @@ export class HttpHandler implements IHandler {
     try {
       const response = await this.followRedirects(
         async (url, headers, manual) => {
+          // Aborting is what releases a discarded hop: cancelling axios's wrapped
+          // stream waits on a read of the source that may never settle.
+          const hop = new AbortController();
           const config: AxiosRequestConfig = {
             method: 'POST',
             url,
             headers: { 'Content-Type': 'application/json', ...headers },
             data: body,
+            signal: hop.signal,
             timeout:
               this.requestTimeout === 0
                 ? 0
@@ -217,6 +223,7 @@ export class HttpHandler implements IHandler {
             location: res.headers?.['location'] as string | undefined,
             opaque: res.status === 0,
             body: typeof data === 'string' ? null : data,
+            discard: async () => hop.abort(),
             // A null stream is a response without a body.
             text: typeof data === 'string' ? data : '',
             contentLength: res.headers?.['content-length'] as string | undefined
@@ -291,6 +298,9 @@ export class HttpHandler implements IHandler {
               statusText: res.statusText,
               location: res.headers.get('location'),
               opaque: res.type === 'opaqueredirect',
+              discard: async () => {
+                await res.body?.cancel().catch(() => undefined);
+              },
               response: res
             };
           }
@@ -353,13 +363,16 @@ export class HttpHandler implements IHandler {
         true
       );
 
+      if (!result.opaque && (result.status < 300 || result.status >= 400)) {
+        return result;
+      }
+      await result.discard();
+
       if (result.opaque) {
         throw new RedirectError(
           `${ErrProcessHttpRequest.message}, details: redirect target is hidden by the platform; setRedirectPolicy('platform') lets the platform follow it`
         );
       }
-      if (result.status < 300 || result.status >= 400) return result;
-
       if (result.status !== 307 && result.status !== 308) {
         throw new HttpError(result.status, new Error(result.statusText));
       }

@@ -1,8 +1,6 @@
-import { concat } from '@ethersproject/bytes';
-
 import { IResultWithBytes } from './CLValue';
 import { CLValueUInt32 } from './Numeric';
-import { fromBytesString } from '../ByteConverters';
+import { fromBytesString, toBytesString } from '../ByteConverters';
 
 /**
  * Represents a string value in the Casper type system.
@@ -20,25 +18,11 @@ export class CLValueString {
 
   /**
    * Converts the string value to its byte representation.
-   * The result is a Uint8Array containing the length of the string (as a 4-byte prefix) followed by the string's bytes.
+   * The result is a Uint8Array containing the UTF-8 byte length of the string (as a 4-byte little-endian prefix) followed by the UTF-8 bytes.
    * @returns A Uint8Array representing the bytes of the string.
    */
   public bytes(): Uint8Array {
-    const sizeBytes = this.sizeToBytes(this.value.length);
-    const valueBytes = new TextEncoder().encode(this.value);
-    return concat([sizeBytes, valueBytes]);
-  }
-
-  /**
-   * Converts a size number to its 4-byte Uint8Array representation in little-endian format.
-   * @param size - The size to convert.
-   * @returns A Uint8Array representing the size.
-   */
-  private sizeToBytes(size: number): Uint8Array {
-    const buffer = new ArrayBuffer(4);
-    const view = new DataView(buffer);
-    view.setUint32(0, size, true);
-    return new Uint8Array(buffer);
+    return toBytesString(this.value);
   }
 
   /**
@@ -65,13 +49,17 @@ export class CLValueString {
    * @returns An object containing the new CLValueString instance and any remaining bytes.
    */
   public static fromBytes(source: Uint8Array): IResultWithBytes<CLValueString> {
-    const uint32Value = CLValueUInt32.fromBytes(source);
-    const size = uint32Value?.result?.toNumber();
-    const value = fromBytesString(uint32Value?.bytes?.subarray(0, size));
+    const { result: u32, bytes: rest } = CLValueUInt32.fromBytes(source);
+    const size = u32.toNumber();
+    if (size > rest.length) {
+      throw new Error(
+        `CLValueString.fromBytes: string length ${size} exceeds input`
+      );
+    }
 
     return {
-      result: new CLValueString(value),
-      bytes: uint32Value?.bytes?.subarray(size)
+      result: new CLValueString(fromBytesString(rest.subarray(0, size))),
+      bytes: rest.subarray(size)
     };
   }
 }

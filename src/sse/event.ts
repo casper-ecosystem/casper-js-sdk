@@ -318,7 +318,16 @@ export class DeployProcessedEvent {
 
 @jsonObject
 export class DeployAcceptedEvent {
-  @jsonMember({ name: 'DeployAccepted', constructor: Deploy })
+  @jsonMember({
+    name: 'DeployAccepted',
+    constructor: Deploy,
+    deserializer: json =>
+      json
+        ? new TypedJSON(TransactionWrapper, { errorHandler: rethrow }).parse({
+            Deploy: json
+          })?.deploy
+        : undefined
+  })
   deployAccepted: Deploy;
 }
 
