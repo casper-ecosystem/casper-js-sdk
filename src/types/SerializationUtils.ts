@@ -1,5 +1,4 @@
 import { TypedJSON } from 'typedjson';
-import humanizeDuration from 'humanize-duration';
 import { Args } from './Args';
 import { Conversions } from './Conversions';
 import { CLValueUInt512 } from './clvalue';
@@ -61,68 +60,113 @@ export const undefinedSafeByteArrayJsonDeserializer: (
   return Conversions.decodeBase16(str);
 };
 
-/**
- * A humanizer configuration for time durations in short English format (days, hours, minutes, seconds, milliseconds).
- */
-const shortEnglishHumanizer = humanizeDuration.humanizer({
-  spacer: '',
-  serialComma: false,
-  conjunction: ' ',
-  delimiter: ' ',
-  language: 'shortEn',
-  languages: {
-    // Mapping of duration units to shorter names
-    shortEn: {
-      d: () => 'day',
-      h: () => 'h',
-      m: () => 'm',
-      s: () => 's',
-      ms: () => 'ms'
-    }
-  }
-});
+const MS_PER_YEAR = 31_557_600_000;
+const MS_PER_MONTH = 2_630_016_000;
+const MS_PER_DAY = 86_400_000;
 
 /**
- * Returns a human-readable time duration for a given time-to-live (TTL) in milliseconds.
+ * Formats a time-to-live in milliseconds the way the node does (Rust `humantime`),
+ * e.g. `"1month 13h 26m 24s"`, `"2days"`, `"1s 1ms"`.
  *
- * @param ttl The TTL in milliseconds.
- * @returns A human-readable string representation of the TTL, such as "1d 2h 3m 4s".
+ * @param ttl The TTL in milliseconds, a non-negative safe integer.
+ * @returns The human-readable TTL, `"0s"` for zero.
+ * @throws Error if `ttl` is not a non-negative safe integer.
  */
-export const humanizerTTL = (ttl: number) => {
-  return shortEnglishHumanizer(ttl);
+export const humanizerTTL = (ttl: number): string => {
+  if (!Number.isSafeInteger(ttl) || ttl < 0) {
+    throw new Error(`Invalid TTL: ${ttl}`);
+  }
+  if (ttl === 0) {
+    return '0s';
+  }
+  const parts: string[] = [];
+  let rest = ttl;
+  const take = (ms: number, unit: string, plural: boolean) => {
+    const n = Math.floor(rest / ms);
+    rest -= n * ms;
+    if (n > 0) {
+      parts.push(`${n}${unit}${plural && n > 1 ? 's' : ''}`);
+    }
+  };
+  take(MS_PER_YEAR, 'year', true);
+  take(MS_PER_MONTH, 'month', true);
+  take(MS_PER_DAY, 'day', true);
+  take(3_600_000, 'h', false);
+  take(60_000, 'm', false);
+  take(1000, 's', false);
+  take(1, 'ms', false);
+  return parts.join(' ');
 };
 
+const UNIT_MS: Record<string, number> = Object.create(null);
+const defineUnit = (ms: number, names: string[]) =>
+  names.forEach(n => (UNIT_MS[n] = ms));
+defineUnit(1, ['millis', 'msec', 'ms']);
+defineUnit(1000, ['seconds', 'second', 'secs', 'sec', 's']);
+defineUnit(60_000, ['minutes', 'minute', 'min', 'mins', 'm']);
+defineUnit(3_600_000, ['hours', 'hour', 'hr', 'hrs', 'h']);
+defineUnit(MS_PER_DAY, ['days', 'day', 'd']);
+defineUnit(604_800_000, ['weeks', 'week', 'w']);
+defineUnit(MS_PER_MONTH, ['months', 'month', 'M']);
+defineUnit(MS_PER_YEAR, ['years', 'year', 'y']);
+
 /**
- * Converts a human-readable time duration (e.g., "1d 2h 3m 4s") back to a time-to-live (TTL) in milliseconds.
+ * Parses a node-format (Rust `humantime`) duration such as `"1h 30m"` or `"2days"` into
+ * milliseconds. Units are case-sensitive; a fraction is accepted
+ * only if it resolves to a whole number of milliseconds.
  *
- * @param ttl The human-readable string representing the time duration.
+ * @param ttl The human-readable duration.
  * @returns The TTL in milliseconds.
- * @throws Error if an unsupported TTL unit is encountered.
+ * @throws Error if the string is not a valid duration or exceeds the safe integer range.
  */
 export const dehumanizerTTL = (ttl: string): number => {
-  const dehumanizeUnit = (s: string): number => {
-    if (s.includes('ms')) {
-      return Number(s.replace('ms', ''));
-    }
-    if (s.includes('s') && !s.includes('m')) {
-      return Number(s.replace('s', '')) * 1000;
-    }
-    if (s.includes('m') && !s.includes('s')) {
-      return Number(s.replace('m', '')) * 60 * 1000;
-    }
-    if (s.includes('h')) {
-      return Number(s.replace('h', '')) * 60 * 60 * 1000;
-    }
-    if (s.includes('day')) {
-      return Number(s.replace('day', '')) * 24 * 60 * 60 * 1000;
-    }
-    throw Error('Unsupported TTL unit');
+  const fail = () => new Error(`Invalid TTL: ${JSON.stringify(ttl)}`);
+  const source = ttl.trimEnd();
+  if (source.trim() === '') {
+    throw fail();
+  }
+  const isSpace = (c: string) => /\s/.test(c);
+  const isDigit = (c: string) => c >= '0' && c <= '9';
+  const isLetter = (c: string) =>
+    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+  let pos = 0;
+  let total = 0;
+  const skipSpace = () => {
+    while (pos < source.length && isSpace(source[pos])) pos++;
   };
-
-  return ttl
-    .split(' ')
-    .map(dehumanizeUnit)
-    .reduce((acc, val) => acc + val);
+  skipSpace();
+  while (pos < source.length) {
+    // Like humantime, whitespace between digits joins them: "1 000ms" is 1000 ms.
+    let digits = '';
+    while (pos < source.length && isDigit(source[pos])) {
+      digits += source[pos++];
+      skipSpace();
+    }
+    if (digits === '') throw fail();
+    const value = Number(digits);
+    let fraction = '';
+    if (source[pos] === '.') {
+      if (!isDigit(source[pos - 1])) throw fail();
+      pos++;
+      while (pos < source.length && isDigit(source[pos]))
+        fraction += source[pos++];
+      if (fraction === '' || fraction.length > 9) throw fail();
+      skipSpace();
+    }
+    const unitStart = pos;
+    while (pos < source.length && isLetter(source[pos])) pos++;
+    const ms = UNIT_MS[source.slice(unitStart, pos)];
+    if (pos === unitStart || ms === undefined) throw fail();
+    // Integer arithmetic keeps "1.001s" exact; a sub-millisecond remainder is rejected.
+    // BigInt: a 9-digit fraction times a year or month exceeds 2^53.
+    const scale = BigInt('1' + '0'.repeat(fraction.length));
+    const scaled = BigInt(fraction || '0') * BigInt(ms);
+    if (scaled % scale !== BigInt(0)) throw fail();
+    total += value * ms + Number(scaled / scale);
+    if (!Number.isSafeInteger(total)) throw fail();
+    skipSpace();
+  }
+  return total;
 };
 
 /**
@@ -233,8 +277,8 @@ export const deserializeDisabledVersions = (
   // V1 Compatible
   return (disabledVersions as IDisabledVersion[]).map(
     ({ protocol_version_major, contract_version }) => [
-      contract_version,
-      protocol_version_major
+      protocol_version_major,
+      contract_version
     ]
   );
 };

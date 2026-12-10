@@ -1,6 +1,25 @@
 import { jsonObject, jsonMember } from 'typedjson';
 import { dehumanizerTTL, humanizerTTL } from './SerializationUtils';
 
+const UTC_ISO_TIMESTAMP =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d{1,3})?Z$/;
+
+/** Accepts only `YYYY-MM-DDTHH:MM:SS[.fff]Z` with real calendar components. */
+function isUtcIsoTimestamp(value: unknown): value is string {
+  const m = typeof value === 'string' ? UTC_ISO_TIMESTAMP.exec(value) : null;
+  if (!m) return false;
+  const [year, month, day, hour, minute, second] = m.slice(1, 7).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day &&
+    date.getUTCHours() === hour &&
+    date.getUTCMinutes() === minute &&
+    date.getUTCSeconds() === second
+  );
+}
+
 /**
  * Represents a timestamp as a specific point in time (Date).
  */
@@ -40,12 +59,16 @@ export class Timestamp {
   }
 
   /**
-   * Creates a `Timestamp` instance from a JSON string.
+   * Creates a `Timestamp` from the node's JSON form, `YYYY-MM-DDTHH:MM:SS[.fff]Z`.
    *
-   * @param data The JSON string representing the timestamp in ISO 8601 format.
-   * @returns A `Timestamp` object.
+   * @throws Error if `data` is not in that form or names a date that does not exist.
    */
   static fromJSON(data: string): Timestamp {
+    if (!isUtcIsoTimestamp(data)) {
+      throw new Error(
+        'Timestamp must be a UTC ISO 8601 string (YYYY-MM-DDTHH:MM:SS[.fff]Z)'
+      );
+    }
     return new Timestamp(new Date(data));
   }
 
@@ -106,7 +129,11 @@ export class Duration {
    * @returns A string representing the duration in `hh:mm:ss` format.
    */
   toDurationString(): string {
-    return new Date(this.duration).toISOString().substring(11, 19);
+    const totalSeconds = Math.floor(this.duration / 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor(totalSeconds / 60) % 60;
+    return `${pad(hours)}:${pad(minutes)}:${pad(totalSeconds % 60)}`;
   }
 
   /**
@@ -119,16 +146,33 @@ export class Duration {
   static parseDurationString(durationStr: string): number {
     // The unit is optional so every digit run is consumed whole and never
     // rescanned; requiring it makes the match quadratic on unit-less input.
-    const parts = (durationStr.match(/\d+[smhd]?/g) ?? []).filter(part =>
-      /[smhd]$/.test(part)
-    );
-    if (!parts.length) throw new Error('Invalid duration format');
+    const parts: string[] = [];
+    const runs = /\d+(?:\.\d+)?(?:ms|[smhd])?/g;
+    let m: RegExpExecArray | null;
+    while ((m = runs.exec(durationStr)) !== null) {
+      if (!/(?:ms|[smhd])$/.test(m[0])) continue;
+      // A dot right before the match with no digit before it is a fraction
+      // with no integer part (".5h"), which the match alone cannot see.
+      const i = m.index;
+      const bareFraction =
+        durationStr[i - 1] === '.' && !/\d/.test(durationStr[i - 2] ?? '');
+      if (m[0].includes('.') || bareFraction) {
+        throw new Error('Invalid duration format');
+      }
+      parts.push(m[0]);
+    }
+    if (!parts.length) {
+      throw new Error('Invalid duration format');
+    }
 
     let totalMs = 0;
     for (const part of parts) {
-      const value = parseInt(part.slice(0, -1));
-      const unit = part.slice(-1);
+      const unit = part.endsWith('ms') ? 'ms' : part.slice(-1);
+      const value = parseInt(part.slice(0, -unit.length), 10);
       switch (unit) {
+        case 'ms':
+          totalMs += value;
+          break;
         case 's':
           totalMs += value * 1000;
           break;
@@ -142,8 +186,7 @@ export class Duration {
           totalMs += value * 86400000;
           break;
         default:
-          // Unreachable: the regex above only ever yields s/m/h/d. An
-          // unrecognized unit contributes nothing.
+          // Unreachable: the regex above only ever yields ms/s/m/h/d.
           break;
       }
     }

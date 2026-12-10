@@ -22,9 +22,10 @@ const NETWORKS = {
   testnet: 'https://node.testnet.casper.network/rpc'
 };
 
-/** `2.1.1-4bb15d5e0` -> `[2, 1, 1]`. Build metadata after the dash is dropped. */
+/** `2.1.1-4bb15d5e0` -> `[2, 1, 1]`; null for anything but `X.Y.Z` or `X.Y.Z-<build id>`. */
 function parseVersion(raw) {
-  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(String(raw).trim());
+  if (typeof raw !== 'string') return null;
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.]+)?$/.exec(raw);
   if (!match) return null;
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
@@ -94,7 +95,9 @@ async function main() {
       const buildVersion = await fetchBuildVersion(url);
       const version = parseVersion(buildVersion);
       if (!version)
-        throw new Error(`unparseable build_version ${buildVersion}`);
+        throw new Error(
+          `unparseable build_version ${JSON.stringify(buildVersion)}`
+        );
       live.push({ name, buildVersion, version });
     } catch (error) {
       console.error(`${name}: ${error.message}`);
@@ -133,17 +136,22 @@ async function main() {
       )}, past the newest node image the e2e matrix is pinned to ` +
       `(\`${highest.tag}\`, build ${formatVersion(highest.version)}).\n\n` +
       `Pick up a newer \`makesoftware/casper-nctl\` tag in ` +
-      `\`e2e/supported-tags.json\` and in the \`scheduled-e2e\` matrix, boot it ` +
+      `\`e2e/supported-tags.json\` and in the \`scheduled-e2e\` matrix, pin its ` +
+      `digest in \`scheduled-e2e.yml\` and \`ci-casper-client-sdk.yml\`, boot it ` +
       `once to record the \`build_version\` it actually reports, and re-run the ` +
       `full e2e matrix against it.\n\n${table}`
   );
   return 1;
 }
 
-main().then(
-  code => process.exit(code),
-  error => {
-    console.error(error);
-    process.exit(2);
-  }
-);
+module.exports = { parseVersion, main };
+
+if (require.main === module) {
+  main().then(
+    code => process.exit(code),
+    error => {
+      console.error(error);
+      process.exit(2);
+    }
+  );
+}

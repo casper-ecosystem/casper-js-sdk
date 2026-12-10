@@ -133,7 +133,7 @@ export class NamedArg {
    * @returns A `NamedArg` instance.
    */
   public static fromBytes(bytes: Uint8Array): NamedArg {
-    return readNamedArg(bytes.slice()).arg;
+    return readNamedArg(Uint8Array.from(bytes)).arg;
   }
 }
 
@@ -252,8 +252,9 @@ export class Args {
       bytes.byteOffset,
       bytes.byteLength
     ).getUint32(0, true);
-    // Copied so values that keep views (ByteArray, Hash) do not alias the caller's buffer.
-    let rest: Uint8Array = bytes.slice(4);
+    // Copied so values that keep views (ByteArray, Hash) do not alias the caller's buffer;
+    // not `slice`, which returns a view on a Node Buffer.
+    let rest: Uint8Array = Uint8Array.from(bytes.subarray(4));
 
     const args = new Map<string, CLValue>();
 

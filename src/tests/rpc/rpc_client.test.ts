@@ -39,6 +39,7 @@ import {
   transactionWithListU8,
   getTransactionBidAddr
 } from '../data';
+import { expectTimestampRejected, ZLESS_TIMESTAMP } from '../timestamp';
 
 describe('RPC Client', () => {
   it('should be able to parse getTransactionByTransactionHash response', () => {
@@ -95,6 +96,20 @@ describe('RPC Client', () => {
       JSON.stringify(
         getBlockByHashJson.result.block_with_signatures.block.Version2.body
       )
+    );
+  });
+
+  it.each([
+    [
+      'last_added_block_info.timestamp',
+      (r: any) => (r.last_added_block_info.timestamp = ZLESS_TIMESTAMP)
+    ],
+    ['last_progress', (r: any) => (r.last_progress = ZLESS_TIMESTAMP)]
+  ])('rejects a Z-less getStatus %s', (_, corrupt) => {
+    const result = structuredClone(getStatusJson.result);
+    corrupt(result);
+    expectTimestampRejected(() =>
+      new TypedJSON(InfoGetStatusResult).parse(result)
     );
   });
 

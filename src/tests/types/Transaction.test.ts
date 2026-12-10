@@ -416,3 +416,16 @@ describe('TransactionV1.fromJSON single-variant unions', () => {
     expect(() => TransactionV1.fromJSON(j)).toThrow(PARSE_REJECTED);
   });
 });
+
+describe('TransactionV1.fromJSON timestamp', () => {
+  it.each([['1'], ['2026-02-30T00:00:00.000Z'], ['2026-01-01T00:00:00.000']])(
+    'rejects payload timestamp %j',
+    value => {
+      const j = v1();
+      j.transaction.Version1.payload.timestamp = value;
+      expect(() => TransactionV1.fromJSON(j)).toThrow(
+        /Timestamp must be a UTC ISO 8601 string/
+      );
+    }
+  );
+});
