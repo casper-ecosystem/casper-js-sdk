@@ -7,7 +7,7 @@
   "license": "Apache 2.0",
   "scripts": {
     "dev": "NODE_OPTIONS=--unhandled-rejections=none vocs dev",
-    "build": "vocs build && node scripts/export-pages.mjs",
+    "build": "vite build --app && node scripts/export-pages.mjs && node scripts/check-pages.mjs",
     "preview": "vocs preview"
   },
   "engines": {

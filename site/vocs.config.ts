@@ -1,6 +1,8 @@
 import { defineConfig } from 'vocs/config';
 import { version } from '../package.json' with { type: 'json' };
 
+import { basePath } from './base-path.mjs';
+
 export default defineConfig({
   title: 'Casper JS SDK',
   description: 'TypeScript/JavaScript SDK for the Casper Network',
@@ -8,7 +10,7 @@ export default defineConfig({
   srcDir: '.',
   // GitHub Pages serves static files only.
   renderStrategy: 'full-static',
-  basePath: '/casper-js-sdk',
+  basePath,
   logoUrl:
     'https://cdn.prod.website-files.com/668fef77d8ac075ed5e3f57a/66900f439d0597692b64fcf2_Casper_Wordmark_Red_RGB.png',
   iconUrl:
