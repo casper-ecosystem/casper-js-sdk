@@ -277,3 +277,54 @@ describe('CLValueMap.fromBytes running out of input', () => {
     expect(CLValueParser.toJSON(v).bytes).to.equal(hex);
   });
 });
+
+describe('CLValueMap with a repeated key, after a nested edit', () => {
+  it('serializes an edit made to a nested value', () => {
+    const value = CLValueParser.fromJSON({
+      cl_type: { Map: { key: 'U8', value: { List: 'U8' } } },
+      bytes: '02000000' + '01' + '010000000a' + '01' + '0100000014'
+    });
+    value.map!.get('1')!.list!.append(CLValue.newCLUint8(30));
+
+    const decoded = CLValueParser.fromJSON(CLValueParser.toJSON(value));
+    expect(decoded.map!.get('1')!.list!.size()).to.equal(2);
+  });
+});
+
+describe('CLValueMap key identity', () => {
+  it('rejects an alternate encoding of an existing big uint key in append()', () => {
+    const value = CLValueParser.fromJSON({
+      cl_type: { Map: { key: 'U128', value: 'U8' } },
+      bytes: '01000000' + '0101' + '0a'
+    });
+    const sameKey = CLValueParser.fromJSON({
+      cl_type: 'U128',
+      bytes: '020100'
+    });
+    expect(value.map!.append(sameKey, CLValue.newCLUint8(20))).to.be.instanceOf(
+      Error
+    );
+    expect(value.map!.length()).to.equal(1);
+  });
+
+  it('decodes two encodings of one big uint key as one entry and re-encodes the input', () => {
+    const hex = '02000000' + '0101' + '0a' + '020100' + '14';
+    const value = CLValueParser.fromJSON({
+      cl_type: { Map: { key: 'U128', value: 'U8' } },
+      bytes: hex
+    });
+    expect(value.map!.length()).to.equal(1);
+    expect(value.map!.get('1')!.ui8!.toNumber()).to.equal(20);
+    expect(CLValueParser.toJSON(value).bytes).to.equal(hex);
+  });
+
+  it('treats a composite key holding an alternate big uint encoding as the same key', () => {
+    const hex = '02000000' + '01' + '0101' + '0a' + '01' + '020100' + '14';
+    const value = CLValueParser.fromJSON({
+      cl_type: { Map: { key: { Option: 'U256' }, value: 'U8' } },
+      bytes: hex
+    });
+    expect(value.map!.length()).to.equal(1);
+    expect(CLValueParser.toJSON(value).bytes).to.equal(hex);
+  });
+});

@@ -7,7 +7,12 @@ import { CLValueTuple2 } from './Tuple2';
 import { CLValueUInt32 } from './Numeric';
 import { CLValueParser } from './Parser';
 import { containsAny, holdsAnyValue, minEncodedSize } from './encodedSize';
-import { toBytesU32 } from '../ByteConverters';
+import {
+  toBytesU128,
+  toBytesU256,
+  toBytesU32,
+  toBytesU512
+} from '../ByteConverters';
 import { Conversions } from '../Conversions';
 import { toError } from '../../utils/errors';
 
@@ -20,6 +25,49 @@ function sameType(a: CLType, b: CLType): boolean {
 function typeMismatch(declared: CLType, actual: CLType): boolean {
   return declared.getTypeID() !== TypeID.Any && !sameType(declared, actual);
 }
+
+/** `value` encoded with every big uint in it canonical, so two encodings of one key compare equal. */
+function canonicalBytes(value: CLValue): Uint8Array {
+  if (value.ui128) return toBytesU128(value.ui128.getValue());
+  if (value.ui256) return toBytesU256(value.ui256.getValue());
+  if (value.ui512) return toBytesU512(value.ui512.getValue());
+  if (value.option) {
+    const inner = value.option.inner;
+    return inner === null
+      ? Uint8Array.of(0)
+      : concat([Uint8Array.of(1), canonicalBytes(inner)]);
+  }
+  if (value.list) {
+    const elements = value.list.elements;
+    return concat([
+      toBytesU32(elements.length),
+      ...elements.map(canonicalBytes)
+    ]);
+  }
+  if (value.map) {
+    const entries = value.map.getData();
+    return concat([
+      toBytesU32(entries.length),
+      ...entries.flatMap(t => [
+        canonicalBytes(t.inner1),
+        canonicalBytes(t.inner2)
+      ])
+    ]);
+  }
+  if (value.result) {
+    return concat([
+      Uint8Array.of(value.result.isSuccess ? 1 : 0),
+      canonicalBytes(value.result.inner)
+    ]);
+  }
+  if (value.tuple1) return canonicalBytes(value.tuple1.value());
+  if (value.tuple2) return concat(value.tuple2.value().map(canonicalBytes));
+  if (value.tuple3) return concat(value.tuple3.value().map(canonicalBytes));
+  return value.bytes();
+}
+
+/** A key's identity in the map: the node compares keys by value, not by their wire bytes. */
+const keyId = (key: CLValue): string => hex(canonicalBytes(key));
 
 /**
  * Represents a Map value in the Casper type system.
@@ -41,10 +89,10 @@ export class CLValueMap {
    */
   private indexedData: Map<string, CLValue> = new Map();
 
-  /** Position in `data` of each key, by its bytes. */
+  /** Position in `data` of each key, by its identity (`keyId`). */
   private keyIndex: Map<string, number> = new Map();
 
-  /** Which key (by bytes) owns each display string in `indexedData`. */
+  /** Which key (by identity) owns each display string in `indexedData`. */
   private displayOwners: Map<string, string> = new Map();
 
   /** Entry count read from the wire when decoding stopped early on `Any`. */
@@ -52,6 +100,9 @@ export class CLValueMap {
 
   /** The exact input of a decoded map that repeated a key; entries hold one per key. */
   private decodedBytes?: Uint8Array;
+
+  /** The entries' own encoding when `decodedBytes` was kept, so a later nested edit shows. */
+  private decodedEntriesHex?: string;
 
   /**
    * Initializes a new instance of the CLValueMap class.
@@ -68,7 +119,7 @@ export class CLValueMap {
     this.data = data ?? [];
     this.indexedData = indexedData ?? new Map();
     this.data.forEach((t, i) => {
-      const keyHex = hex(t.inner1.bytes());
+      const keyHex = keyId(t.inner1);
       this.keyIndex.set(keyHex, i);
       const display = t.inner1.toString();
       if (!this.displayOwners.has(display)) {
@@ -82,7 +133,14 @@ export class CLValueMap {
    * @returns A Uint8Array representing the bytes of the map, including its size and key-value pairs.
    */
   bytes(): Uint8Array {
-    if (this.decodedBytes) return this.decodedBytes.slice();
+    const encoded = this.encodeEntries();
+    if (this.decodedBytes && hex(encoded) === this.decodedEntriesHex) {
+      return this.decodedBytes.slice();
+    }
+    return encoded;
+  }
+
+  private encodeEntries(): Uint8Array {
     const kvBytes = Array.from(this.data).map(element => {
       const byteKey = element.inner1.bytes();
       const byteVal = element.inner2.bytes();
@@ -223,7 +281,7 @@ export class CLValueMap {
       return new Error('invalid value type');
     }
 
-    const keyHex = hex(key.bytes());
+    const keyHex = keyId(key);
     const existing = this.keyIndex.get(keyHex);
     if (!allowRepeatedKey && existing !== undefined) {
       return new Error('map key already exists');
@@ -243,6 +301,7 @@ export class CLValueMap {
     }
     this.declaredCount = undefined;
     this.decodedBytes = undefined;
+    this.decodedEntriesHex = undefined;
 
     const display = key.toString();
     const owner = this.displayOwners.get(display);
@@ -324,7 +383,10 @@ export class CLValueMap {
     }
 
     if (repeatedKey) {
-      mapResult.decodedBytes = bytes.slice(0, bytes.length - remainder.length);
+      mapResult.decodedBytes = Uint8Array.from(
+        bytes.subarray(0, bytes.length - remainder.length)
+      );
+      mapResult.decodedEntriesHex = hex(mapResult.encodeEntries());
     }
     return { result: mapResult, bytes: remainder };
   }

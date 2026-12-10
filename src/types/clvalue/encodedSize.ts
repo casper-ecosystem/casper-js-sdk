@@ -12,8 +12,21 @@ import type {
 import { CLTypeDynamic, TypeID } from './cltype';
 import type { CLValue } from './CLValue';
 
+// Memoized per type object: a nested List or Map decoder asks again for every element.
+const minSizeCache = new WeakMap<CLType, number>();
+const containsAnyCache = new WeakMap<CLType, boolean>();
+
 /** Smallest number of bytes any value of `type` can encode to; a lower bound, never more. */
 export function minEncodedSize(type: CLType): number {
+  let size = minSizeCache.get(type);
+  if (size === undefined) {
+    size = computeMinEncodedSize(type);
+    minSizeCache.set(type, size);
+  }
+  return size;
+}
+
+function computeMinEncodedSize(type: CLType): number {
   // A Dynamic value is a CLType tag plus its value, whatever type it wraps.
   if (type instanceof CLTypeDynamic) return 1;
 
@@ -65,6 +78,15 @@ export function minEncodedSize(type: CLType): number {
 
 /** Whether `type` has an `Any` anywhere in it, so a value may consume every remaining byte. */
 export function containsAny(type: CLType): boolean {
+  let found = containsAnyCache.get(type);
+  if (found === undefined) {
+    found = computeContainsAny(type);
+    containsAnyCache.set(type, found);
+  }
+  return found;
+}
+
+function computeContainsAny(type: CLType): boolean {
   if (type instanceof CLTypeDynamic) return false;
   const id = type.getTypeID();
   if (id === TypeID.Any) return true;
