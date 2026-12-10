@@ -67,6 +67,49 @@ describe('SseClient with the real eventsource', () => {
     expect(vi.getTimerCount()).to.equal(0);
   });
 
+  it('does not report a replaced stream’s queued 401 to the new callback', async () => {
+    const unauthorized = (url: string) => ({
+      ...streamResponse(url, []),
+      status: 401
+    });
+    const fetch = vi.fn((url: string) =>
+      Promise.resolve(
+        fetch.mock.calls.length === 1
+          ? unauthorized(url)
+          : streamResponse(url, [], true)
+      )
+    );
+    vi.stubGlobal('fetch', fetch);
+    const client = new SseClient('http://localhost:9999/events');
+    const errors: SseError[] = [];
+
+    client.start(undefined, () => undefined);
+    client.start(undefined, e => {
+      errors.push(e);
+      client.stop();
+    });
+    await settle();
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(errors).to.have.lengthOf(0);
+    client.stop();
+  });
+
+  it('still reports a terminal error on the current stream', async () => {
+    const fetch = vi.fn((url: string) =>
+      Promise.resolve({ ...streamResponse(url, []), status: 401 })
+    );
+    vi.stubGlobal('fetch', fetch);
+    const client = new SseClient('http://localhost:9999/events');
+    const errors: SseError[] = [];
+
+    client.start(undefined, e => errors.push(e));
+    await settle();
+
+    expect(errors).to.have.lengthOf(1);
+    expect(errors[0].code).to.equal(401);
+  });
+
   it('reconnects once, from the next event id, after the stream ends', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const fetch = vi.fn((url: string) =>

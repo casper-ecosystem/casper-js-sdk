@@ -416,6 +416,36 @@ describe('SseClient', () => {
       expect((await lastStream()).url).to.equal(`${URL}?start_from=13`);
     });
 
+    it('resumes after the latest id when the node’s u32 id wraps', async () => {
+      vi.useFakeTimers();
+      const client = new SseClient(URL);
+      client.subscribe(EventName.StepEventType, () => undefined);
+      client.start(undefined, () => undefined);
+      const first = await lastStream();
+
+      first.onmessage?.(msg('4294967295'));
+      first.onmessage?.(msg('0'));
+      first.onmessage?.(msg('1'));
+      first.onerror?.({});
+      vi.advanceTimersByTime(3000);
+
+      expect((await lastStream()).url).to.equal(`${URL}?start_from=2`);
+    });
+
+    it('resumes from 0 after the largest u32 id', async () => {
+      vi.useFakeTimers();
+      const client = new SseClient(URL);
+      client.subscribe(EventName.StepEventType, () => undefined);
+      client.start(undefined, () => undefined);
+      const first = await lastStream();
+
+      first.onmessage?.(msg('4294967295'));
+      first.onerror?.({});
+      vi.advanceTimersByTime(3000);
+
+      expect((await lastStream()).url).to.equal(`${URL}?start_from=0`);
+    });
+
     it('reuses the eventId passed to start when no event arrived', async () => {
       vi.useFakeTimers();
       const client = new SseClient(URL);

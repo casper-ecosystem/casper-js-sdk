@@ -29,8 +29,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - `DeployAcceptedEvent` and the `TransactionAccepted` deploy fallback accepted a Deploy that `Deploy.fromJSON()` rejects
 - A throwing `SseClient` event handler stopped delivery to other subscribers and made the stream replay the same event; it is now reported through `onError`
-- `SseClient` reconnected with the original `start_from` and at the interval the node's `retry:` field set; it now resumes after the last received event, every 3 s
-- `SseClient.start()` leaked the previous stream when called twice, dropped `start_from` after a `#fragment` in the URL, and accepted a negative or fractional `eventId`
+- `SseClient` reconnected with the original `start_from` and at the interval the node's `retry:` field set; it now resumes after the last received event, wrapping at the u32 id limit, every 3 s
+- `SseClient.start()` leaked the previous stream when called twice and passed that stream's errors to the new `onError`, dropped `start_from` after a `#fragment` in the URL, and accepted a negative or fractional `eventId`
 - `Timestamp.fromJSON()` and the transfer and auction helpers' `timestamp` accepted formats other than `YYYY-MM-DDTHH:MM:SS[.fff]Z`
 - Deploy `payment` and `session` with more than one variant were accepted; parsing and `ExecutableDeployItem.bytes()` / `getArgs()` now throw
 - `ExecutableDeployItem.bytes()` serialized an item with no variant, or with missing `args`, instead of throwing

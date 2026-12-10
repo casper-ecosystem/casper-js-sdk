@@ -5,6 +5,7 @@ import { EventName, RawEvent } from './event';
 import { EventParser } from './event_parser';
 
 const RECONNECT_DELAY_MS = 3000;
+const MAX_EVENT_ID = 0xffffffff;
 
 const describeThrown = (value: unknown): string => {
   try {
@@ -180,15 +181,12 @@ export class SseClient {
     queueMicrotask(() => source.close());
   }
 
+  // The node's event id is a u32 that wraps, so the latest id, not the
+  // highest, is where to resume.
   private recordEventId(lastEventId: string): void {
     if (!/^\d+$/.test(lastEventId)) return;
     const id = Number(lastEventId);
-    if (
-      Number.isSafeInteger(id) &&
-      (this.lastSeenId === undefined || id > this.lastSeenId)
-    ) {
-      this.lastSeenId = id;
-    }
+    if (id <= MAX_EVENT_ID) this.lastSeenId = id;
   }
 
   // Runs inside `eventsource`'s own fetch chain, which either swallows a throw
@@ -245,7 +243,9 @@ export class SseClient {
     const base = this.eventStreamUrl.split('#')[0];
     const separator = base.includes('?') ? '&' : '?';
     const startFrom =
-      this.lastSeenId !== undefined ? this.lastSeenId + 1 : this.resumeId;
+      this.lastSeenId !== undefined
+        ? (this.lastSeenId + 1) % (MAX_EVENT_ID + 1)
+        : this.resumeId;
     let requestUrl = `${base}${separator}`;
     if (startFrom !== undefined) {
       requestUrl += `start_from=${startFrom}`;
@@ -259,6 +259,9 @@ export class SseClient {
     // Close and schedule before reporting, so an `onError` that calls
     // `start()` or `stop()` cancels the timer just set.
     source.onerror = (event: ErrorEvent) => {
+      // A replaced stream can fail after `close()`. Not `isCurrent`: the
+      // current stream's terminal error arrives already CLOSED.
+      if (source !== this.eventSource) return;
       const error = new SseError(event.message, event.code);
       if (this.isCurrent(source)) {
         this.closeStream(source);
