@@ -23,10 +23,9 @@ export function readBase64WithPEM(content: string): Uint8Array {
     // there are two kinks of line-endings, CRLF(\r\n) and LF(\n)
     // we need handle both
     .split(/\r?\n/)
+    .map(line => line.trim())
     .filter(x => !x.startsWith('---'))
-    .join('')
-    // remove the line-endings in the end of content
-    .trim();
+    .join('');
   return Conversions.decodeBase64(base64);
 }
 

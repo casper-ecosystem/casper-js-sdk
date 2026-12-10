@@ -6,6 +6,12 @@ const hashHex = 'ab'.repeat(32);
 const otherHashHex = 'cd'.repeat(32);
 
 describe('Hash', () => {
+  it('fromHex() rejects a right-length string with a non-hex character', () => {
+    expect(() => Hash.fromHex('zz' + '00'.repeat(31))).to.throw(
+      'Invalid hex string'
+    );
+  });
+
   it('fromHex() / toHex() round-trips the hex string', () => {
     const hash = Hash.fromHex(hashHex);
 
