@@ -18,7 +18,9 @@ function vocsBasePath(base: string): Plugin {
     name: 'casper:vocs-base-path',
     enforce: 'pre',
     transform(code, id) {
-      const file = Object.keys(basePathFixes).find((f) => id.endsWith(`/vocs/dist/${f}`));
+      // Vite's dev server appends `?v=<hash>` to dependency ids.
+      const path = id.split('?')[0];
+      const file = Object.keys(basePathFixes).find((f) => path.endsWith(`/vocs/dist/${f}`));
       if (!file) return;
       let out = code;
       for (const [from, to] of basePathFixes[file]) {

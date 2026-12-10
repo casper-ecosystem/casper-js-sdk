@@ -6,7 +6,7 @@
   "description": "Documentation site for casper-js-sdk, built with vocs. Isolated from the SDK package so the docs toolchain's dependency tree never reaches the SDK's lockfile or `npm audit`.",
   "license": "Apache 2.0",
   "scripts": {
-    "dev": "NODE_OPTIONS=--unhandled-rejections=none vocs dev",
+    "dev": "NODE_OPTIONS=--unhandled-rejections=none vite",
     "build": "vite build --app && node scripts/export-pages.mjs && node scripts/check-pages.mjs",
     "preview": "vocs preview"
   },
