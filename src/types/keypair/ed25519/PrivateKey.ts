@@ -2,11 +2,20 @@ import * as ed25519 from '@noble/ed25519';
 import { PrivateKeyInternal } from '../PrivateKey';
 import { sha512 } from '@noble/hashes/sha2';
 import { Conversions } from '../../Conversions';
-import { parseKey, readBase64WithPEM } from '../utils';
+import { equalBytes } from '@noble/curves/utils';
+import {
+  ED25519_CURVE_PRIVATE_KEY_PREFIX,
+  ED25519_PKCS8_NULL_PARAMS_PREFIX,
+  ED25519_PKCS8_PREFIX,
+  startsWithDerPrefix,
+  readPemBody
+} from '../utils';
 
 ed25519.utils.sha512Sync = (...m) => sha512(ed25519.utils.concatBytes(...m));
 
 const ED25519_PEM_SECRET_KEY_TAG = 'PRIVATE KEY';
+
+const secrets = new WeakMap<PrivateKey, Uint8Array>();
 
 /**
  * Represents an Ed25519 private key, supporting key generation, signing, and PEM encoding.
@@ -16,15 +25,16 @@ export class PrivateKey implements PrivateKeyInternal {
   /** Size of the PEM prefix for Ed25519 private keys. */
   static PemFramePrivateKeyPrefixSize = 16;
 
-  /** The raw bytes of the private key. */
-  private key: Uint8Array;
+  private get key(): Uint8Array {
+    return secrets.get(this)!;
+  }
 
   /**
    * Creates an instance of PrivateKey.
    * @param key - The private key bytes.
    */
   constructor(key: Uint8Array) {
-    this.key = key;
+    secrets.set(this, Uint8Array.from(key));
   }
 
   /**
@@ -44,8 +54,9 @@ export class PrivateKey implements PrivateKeyInternal {
     return ed25519.sync.getPublicKey(this.key);
   }
 
+  /** Returns a copy of the private key bytes. */
   toBytes(): Uint8Array {
-    return this.key;
+    return Uint8Array.from(this.key);
   }
 
   /**
@@ -62,11 +73,11 @@ export class PrivateKey implements PrivateKeyInternal {
    * Validates that the byte array matches the expected length for an Ed25519 private key.
    * @param key - The byte array representing the private key.
    * @returns A new PrivateKey instance.
-   * @throws Error if the byte array length is not 64.
+   * @throws Error if the byte array length is not 32.
    */
   static fromBytes(key: Uint8Array): PrivateKey {
     if (key.length !== 32) {
-      throw new Error(`Invalid key size: expected 64 bytes, got ${key.length}`);
+      throw new Error(`Invalid key size: expected 32 bytes, got ${key.length}`);
     }
     return new PrivateKey(key);
   }
@@ -76,16 +87,13 @@ export class PrivateKey implements PrivateKeyInternal {
    * Converts the hexadecimal string to bytes and validates the length.
    * @param keyHex - The hexadecimal string representing the private key.
    * @returns A new PrivateKey instance.
-   * @throws Error if the hex string length is not 128 characters.
+   * @throws Error if the string is not 64 hex characters.
    */
   static fromHex(keyHex: string): PrivateKey {
-    if (keyHex.length !== 64) {
-      throw new Error(
-        `Invalid hex string length: expected 64 characters, got ${keyHex.length}`
-      );
+    if (!/^[0-9a-fA-F]{64}$/.test(keyHex)) {
+      throw new Error('Invalid private key hex: expected 64 hex characters');
     }
-    const keyBytes = Buffer.from(keyHex, 'hex');
-    return PrivateKey.fromBytes(keyBytes);
+    return PrivateKey.fromBytes(Uint8Array.from(Buffer.from(keyHex, 'hex')));
   }
 
   /**
@@ -93,11 +101,8 @@ export class PrivateKey implements PrivateKeyInternal {
    * @returns A PEM-encoded string of the private key.
    */
   toPem(): string {
-    const derPrefix = Buffer.from([
-      48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32
-    ]);
     const encoded = Conversions.encodeBase64(
-      Buffer.concat([derPrefix, Buffer.from(this.key)])
+      Buffer.concat([ED25519_PKCS8_PREFIX, Buffer.from(this.key)])
     );
 
     return (
@@ -115,10 +120,37 @@ export class PrivateKey implements PrivateKeyInternal {
    * @throws Error if the content cannot be properly parsed.
    */
   static fromPem(content: string): PrivateKey {
-    const privateKeyBytes = readBase64WithPEM(content);
+    const der = readPemBody(content, ED25519_PEM_SECRET_KEY_TAG);
 
-    return new PrivateKey(
-      new Uint8Array(Buffer.from(parseKey(privateKeyBytes, 0, 32)))
-    );
+    switch (der.length) {
+      case 48:
+        if (equalBytes(der.subarray(0, 16), ED25519_PKCS8_PREFIX)) {
+          return new PrivateKey(der.slice(16));
+        }
+        break;
+      case 50:
+        if (equalBytes(der.subarray(0, 18), ED25519_PKCS8_NULL_PARAMS_PREFIX)) {
+          return new PrivateKey(der.slice(18));
+        }
+        break;
+      case 34:
+        if (equalBytes(der.subarray(0, 2), ED25519_CURVE_PRIVATE_KEY_PREFIX)) {
+          return new PrivateKey(der.slice(2));
+        }
+        break;
+      case 32:
+        if (startsWithDerPrefix(der)) break;
+        return new PrivateKey(der.slice());
+      case 64: {
+        const seed = der.slice(0, 32);
+        if (equalBytes(ed25519.sync.getPublicKey(seed), der.subarray(32))) {
+          return new PrivateKey(seed);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+    throw new Error('Not an Ed25519 private key');
   }
 }

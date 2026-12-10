@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `ExecutableDeployItem.fromJSON()`
 - `TransactionInvocationTarget.fromJSON()`
 - `PricingMode.fromJSON()`
+- `PrivateKey.toJSON()`
 - `exactId` on `Transfer`, `TransferV1`, `TransferV2` and `WriteTransfer`: the transfer id as an exact decimal string
 - `strictResponseId` option on `RpcClient` and `SpeculativeClient` rejects a response with a mismatched `id`
 - `HttpHandler.setRedirectPolicy('platform')` lets the platform follow redirects and forward custom headers
@@ -72,6 +73,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `CLValueString.bytes()` wrote the UTF-16 length instead of the UTF-8 byte length
 - `CLValueString.fromBytes()` accepted a length prefix longer than the input
 - `TransactionEntryPoint.fromBytes()` failed to decode custom entry points
+- secp256k1 `PublicKey.fromPem()` kept uncompressed points unvalidated
+- Ed25519 `PublicKey.fromPem()` and `PrivateKey.fromPem()` accepted truncated bodies, the other key type and secp256k1 keys
+- `PublicKey.fromHex()`, `fromBuffer()` and `newPublicKey()` accepted wrong lengths and off-curve points
+- `PublicKey.fromJSON()` and `fromBytes()` accepted wrong lengths
+- `Deploy.sign()`, `TransactionV1.sign()` and `Transaction.sign()` signed args with off-curve public keys
+- `PrivateKey` exposed its key bytes to `JSON.stringify` and `util.inspect`
+- `PrivateKey.toBytes()` returned the internal buffer
+- `PublicKey.verifySignature()` ignored the signature's algorithm byte
+- `PublicKey.verifySignature()` accepted DER secp256k1 signatures
+- `PublicKey.verifySignature()` threw noble errors on malformed Ed25519 signatures
+- `PrivateKey.fromHex()` echoed input characters in its error
+- Ed25519 `PrivateKey.fromHex()` accepted non-hex input
 - `makeCsprTransferTransaction()` dropped memo `"0"` and non-numeric memos, and rewrote `"1e3"`
 - `NativeTransferBuilder`, `CasperNetwork.createTransferTransaction()` and `TransferDeployItem.newTransfer()` dropped transfer id `0`
 - `NativeTransferBuilder.buildFor1_5()` used the `target()` key after `targetAccountHash()`

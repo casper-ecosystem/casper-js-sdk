@@ -26,11 +26,11 @@ const MIN_TEST_FILES = 69;
 /** Total assertions-bearing cases across those files. */
 const MIN_TESTS = 719;
 /**
- * The browser leg skips one Node-`crypto` cross-check (`PrivateKey.test.ts`,
- * guarded by `it.skipIf(isBrowser)`); anything beyond that is a skip somebody
- * added.
+ * The browser leg skips, via `it.skipIf(isBrowser)`, one Node-`crypto` cross-check
+ * and the two `util.inspect` cases in `PrivateKey.test.ts`; anything beyond that
+ * is a skip somebody added.
  */
-const MAX_SKIPPED = 1;
+const MAX_SKIPPED = 3;
 
 const [, , reportPath, label = reportPath] = process.argv;
 

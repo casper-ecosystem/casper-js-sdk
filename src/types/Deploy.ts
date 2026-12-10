@@ -24,6 +24,7 @@ import {
   toBytesU64
 } from './ByteConverters';
 import { CLValue } from './clvalue';
+import { assertArgsSignable } from './SignableArgs';
 
 /**
  * Represents the header of a deploy in the blockchain.
@@ -276,8 +277,10 @@ export class Deploy {
    * Signs the deploy with a given private key and adds the signature to the approvals list.
    *
    * @param keys The private key used to sign the deploy.
+   * @throws Error if a public key in the payment or session args is not a valid curve point.
    */
   public sign(keys: PrivateKey): void {
+    assertArgsSignable(this.payment.getArgs(), this.session.getArgs());
     const signatureBytes = keys.signAndAddAlgorithmBytes(this.hash.toBytes());
     const signature = new HexBytes(signatureBytes);
     this.approvals.push(new Approval(keys.publicKey, signature));

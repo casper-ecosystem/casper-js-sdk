@@ -83,7 +83,7 @@ export class InitiatorAddr {
     );
 
     return key === 'PublicKey'
-      ? new InitiatorAddr(PublicKey.fromHex(json.PublicKey))
+      ? new InitiatorAddr(PublicKey.fromJSON(json.PublicKey))
       : new InitiatorAddr(undefined, AccountHash.fromString(json.AccountHash));
   }
 

@@ -3466,6 +3466,10 @@ export class PrivateKey {
     signAndAddAlgorithmBytes(msg: Uint8Array): Uint8Array;
     // (undocumented)
     toBytes(): Uint8Array;
+    toJSON(): {
+        alg: KeyAlgorithm_2;
+        pub: string;
+    };
     toPem(): string;
 }
 

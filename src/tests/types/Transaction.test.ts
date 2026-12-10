@@ -110,6 +110,34 @@ describe('Test Transaction', () => {
     expect(transaction.payload.fields.entryPoint).to.deep.equal(entryPoint);
   });
 
+  describe('signing checks argument public keys', () => {
+    const offCurveTarget = () => PublicKey.fromJSON('01' + 'f'.repeat(64));
+    const build = (sender: PrivateKey) =>
+      new NativeTransferBuilder()
+        .from(sender.publicKey)
+        .target(offCurveTarget())
+        .amount('25000000000')
+        .id(1)
+        .chainName('casper-net-1')
+        .payment(100_000_000)
+        .build();
+
+    it('Transaction.sign refuses an off-curve target', () => {
+      const sender = PrivateKey.generate(KeyAlgorithm.ED25519);
+      const tx = build(sender);
+      expect(() => tx.sign(sender)).toThrow(
+        'Cannot sign: argument "target" holds a public key that is not a valid curve point'
+      );
+      expect(tx.approvals).toHaveLength(0);
+    });
+
+    it('TransactionV1.sign refuses an off-curve target', () => {
+      const sender = PrivateKey.generate(KeyAlgorithm.ED25519);
+      const v1 = build(sender).getTransactionV1()!;
+      expect(() => v1.sign(sender)).toThrow('argument "target"');
+    });
+  });
+
   it('should create native transfer TransactionV1 with builder', async () => {
     const sender = PrivateKey.generate(KeyAlgorithm.ED25519);
 
