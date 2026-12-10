@@ -9,7 +9,9 @@
     // CI runs a copy of this from $RUNNER_TEMP, not the file itself.
     "scripts/smoke.js",
     // Run by hand to regenerate the compat golden fixtures.
-    "scripts/generate-compat-golden.js"
+    "scripts/generate-compat-golden.js",
+    // node:test files, run by `npm run test:scripts`.
+    "scripts/*.test.js"
   ],
   // The `!` markers split production from dev, which is what makes
   // `knip:production` a second lens: source kept alive by tests alone.
