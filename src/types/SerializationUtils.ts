@@ -193,23 +193,44 @@ export const serializeArgs = (ra: Args, asNamed = false) => {
 };
 
 /**
- * Deserializes an array of rewards into a Map.
- * @param arr - The array to be deserialized, where each element is a tuple containing a key and an array of rewards.
+ * Deserializes era-end rewards into a Map. Accepts the node's object form
+ * (`{ "<public key hex>": ["<u512>", ...] }`) and an array of `[key, values]` pairs.
+ * @param json - The rewards JSON.
  * @returns A Map where each key corresponds to an array of CLValueUInt512 rewards.
- * @throws Will throw an error if duplicate keys are detected.
+ * @throws Will throw an error if the input is malformed or duplicate keys are detected.
  */
-export const deserializeRewards = (arr: any) => {
-  const parsed = new Map(
-    Array.from(arr, ([key, value]) => {
-      const valuesArray = value.map((item: any) =>
-        CLValueUInt512.fromJSON(item)
-      );
-      return [key, valuesArray];
-    })
-  );
+export const deserializeRewards = (json: unknown): Map<any, any> => {
+  const publicKeyHex = /^(01[0-9a-fA-F]{64}|02[0-9a-fA-F]{66})$/;
+  let entries: unknown[];
+  if (Array.isArray(json)) {
+    entries = json;
+  } else if (json !== null && typeof json === 'object') {
+    entries = Object.entries(json);
+  } else {
+    throw new Error('Invalid rewards: expected an object or an array of pairs');
+  }
 
-  if (parsed.size !== Array.from(arr).length) {
-    throw Error(`Duplicate key exists.`);
+  const parsed = new Map<string, CLValueUInt512[]>();
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    if (
+      !Array.isArray(entry) ||
+      entry.length !== 2 ||
+      typeof entry[0] !== 'string' ||
+      !publicKeyHex.test(entry[0]) ||
+      !Array.isArray(entry[1])
+    ) {
+      throw new Error('Invalid rewards entry');
+    }
+    const canonical = entry[0].toLowerCase();
+    if (seen.has(canonical)) {
+      throw Error(`Duplicate key exists.`);
+    }
+    seen.add(canonical);
+    parsed.set(
+      entry[0],
+      entry[1].map((item: string | number) => CLValueUInt512.fromJSON(item))
+    );
   }
 
   return parsed;

@@ -45,7 +45,8 @@ export const ErrTransactionV1FromJson = new TransactionError(
 );
 
 /**
- * Enum representing the categories of transactions.
+ * Enum representing the categories of transactions: the lane ids of the production chainspec.
+ * Block data may carry other lane ids, so a category read from a block can be outside these members.
  */
 export enum TransactionCategory {
   Mint = 0,

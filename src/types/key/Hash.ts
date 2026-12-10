@@ -26,7 +26,7 @@ export class Hash {
         `Invalid hash length, expected ${Hash.ByteHashLen} bytes.`
       );
     }
-    this.hashBytes = hashBytes;
+    this.hashBytes = Uint8Array.from(hashBytes);
   }
 
   /**
@@ -58,7 +58,7 @@ export class Hash {
    * @returns The byte array representation of the hash.
    */
   toBytes(): Uint8Array {
-    return this.hashBytes;
+    return Uint8Array.from(this.hashBytes);
   }
 
   /**

@@ -14,6 +14,15 @@ import { Transform, TransformKey } from './Transform';
 import { TransactionHash } from './Transaction';
 import { Message } from './MessageTopic';
 
+const isAbsent = (v: unknown): v is null | undefined =>
+  v === null || v === undefined;
+
+const readMotes = (json: unknown): number | undefined =>
+  isAbsent(json) ? undefined : BigNumber.from(json).toNumber();
+
+const writeMotes = (value: unknown): string | undefined =>
+  isAbsent(value) ? undefined : BigNumber.from(value).toString();
+
 const rethrow = (error: Error): never => {
   throw error;
 };
@@ -104,11 +113,8 @@ export class ExecutionResultStatusData {
   @jsonMember({
     name: 'cost',
     constructor: Number,
-    deserializer: json => {
-      if (!json) return;
-      return BigNumber.from(json).toNumber();
-    },
-    serializer: value => BigNumber.from(value).toString()
+    deserializer: readMotes,
+    serializer: writeMotes
   })
   public cost: number;
 
@@ -151,14 +157,8 @@ export class ExecutionResultV2 {
   @jsonMember({
     name: 'limit',
     constructor: Number,
-    deserializer: json => {
-      if (!json) return;
-      return BigNumber.from(json).toNumber();
-    },
-    serializer: value => {
-      if (!value) return;
-      return BigNumber.from(value).toString();
-    }
+    deserializer: readMotes,
+    serializer: writeMotes
   })
   public limit: number;
 
@@ -168,21 +168,15 @@ export class ExecutionResultV2 {
   @jsonMember({
     name: 'consumed',
     constructor: Number,
-    deserializer: json => BigNumber.from(json).toNumber(),
-    serializer: value => BigNumber.from(value).toString()
+    deserializer: readMotes,
+    serializer: writeMotes
   })
   public consumed: number;
 
   @jsonMember({
     constructor: Number,
-    deserializer: json => {
-      if (!json) return;
-      return BigNumber.from(json).toNumber();
-    },
-    serializer: value => {
-      if (!value) return;
-      return BigNumber.from(value).toString();
-    }
+    deserializer: readMotes,
+    serializer: writeMotes
   })
   public refund: number;
 
@@ -201,14 +195,8 @@ export class ExecutionResultV2 {
   @jsonMember({
     name: 'cost',
     constructor: Number,
-    deserializer: json => {
-      if (!json) return;
-      return BigNumber.from(json).toNumber();
-    },
-    serializer: value => {
-      if (!value) return;
-      return BigNumber.from(value).toString();
-    }
+    deserializer: readMotes,
+    serializer: writeMotes
   })
   public cost: number;
 
@@ -223,6 +211,7 @@ export class ExecutionResultV2 {
    */
   @jsonArrayMember(Transfer, {
     name: 'transfers',
+    serializer: (value: Transfer[]) => value.map(it => Transfer.toJSON(it)),
     deserializer: (json: any) => json.map((it: string) => Transfer.fromJSON(it))
   })
   public transfers: Transfer[] = [];
@@ -325,11 +314,8 @@ export class ExecutionResult {
    */
   @jsonMember({
     constructor: Number,
-    deserializer: json => {
-      if (!json) return;
-      return BigNumber.from(json).toNumber();
-    },
-    serializer: value => BigNumber.from(value).toString()
+    deserializer: readMotes,
+    serializer: writeMotes
   })
   public limit: number;
 
@@ -338,27 +324,15 @@ export class ExecutionResult {
    */
   @jsonMember({
     constructor: Number,
-    deserializer: json => {
-      if (!json) return;
-      return BigNumber.from(json).toNumber();
-    },
-    serializer: value => {
-      if (!value) return;
-      return BigNumber.from(value).toString();
-    }
+    deserializer: readMotes,
+    serializer: writeMotes
   })
   public consumed: number;
 
   @jsonMember({
     constructor: Number,
-    deserializer: json => {
-      if (!json) return;
-      return BigNumber.from(json).toNumber();
-    },
-    serializer: value => {
-      if (!value) return;
-      return BigNumber.from(value).toString();
-    }
+    deserializer: readMotes,
+    serializer: writeMotes
   })
   public refund: number;
 
@@ -376,11 +350,8 @@ export class ExecutionResult {
    */
   @jsonMember({
     constructor: Number,
-    deserializer: json => {
-      if (!json) return;
-      return BigNumber.from(json).toNumber();
-    },
-    serializer: value => BigNumber.from(value).toString()
+    deserializer: readMotes,
+    serializer: writeMotes
   })
   public cost: number;
 
@@ -395,6 +366,7 @@ export class ExecutionResult {
    */
   @jsonArrayMember(Transfer, {
     name: 'transfers',
+    serializer: (value: Transfer[]) => value.map(it => Transfer.toJSON(it)),
     deserializer: (json: any) => json.map((it: string) => Transfer.fromJSON(it))
   })
   public transfers: Transfer[] = [];
@@ -505,6 +477,12 @@ export class ExecutionResult {
 
       result.errorMessage = v1.failure.errorMessage;
       result.consumed = v1.failure.cost;
+      result.cost = v1.failure.cost;
+      result.limit = 0;
+      result.refund = 0;
+      result.currentPrice = 1;
+      result.payment = null;
+      result.transfers = [];
       result.effects = transforms;
       result.originExecutionResultV1 = v1;
 
@@ -551,6 +529,7 @@ export class SpeculativeExecutionResult {
    */
   @jsonArrayMember(Transfer, {
     name: 'transfers',
+    serializer: (value: Transfer[]) => value.map(it => Transfer.toJSON(it)),
     deserializer: (json: any) => json.map((it: string) => Transfer.fromJSON(it))
   })
   public transfers: Transfer[] = [];
@@ -561,14 +540,8 @@ export class SpeculativeExecutionResult {
   @jsonMember({
     name: 'limit',
     constructor: Number,
-    deserializer: json => {
-      if (!json) return;
-      return BigNumber.from(json).toNumber();
-    },
-    serializer: value => {
-      if (!value) return;
-      return BigNumber.from(value).toString();
-    }
+    deserializer: readMotes,
+    serializer: writeMotes
   })
   public limit: number;
 
@@ -578,11 +551,8 @@ export class SpeculativeExecutionResult {
   @jsonMember({
     name: 'consumed',
     constructor: Number,
-    deserializer: json => {
-      if (!json) return;
-      return BigNumber.from(json).toNumber();
-    },
-    serializer: value => BigNumber.from(value).toString()
+    deserializer: readMotes,
+    serializer: writeMotes
   })
   public consumed: number;
 

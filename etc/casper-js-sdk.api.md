@@ -1627,7 +1627,7 @@ export const deserializeArgs: (arr: any) => Args | undefined;
 export const deserializeDisabledVersions: (disabledVersions: [number, number][] | IDisabledVersion[]) => [number, number][];
 
 // @public
-export const deserializeRewards: (arr: any) => Map<any, any>;
+export const deserializeRewards: (json: unknown) => Map<any, any>;
 
 // @public
 export class Duration {
@@ -3069,7 +3069,7 @@ export class NamedKeyAddr {
     toPrefixedString(): string;
 }
 
-// @public
+// @public @deprecated
 export class NamedKeyKind {
     name: Args;
     namedKey: Args;
@@ -3208,9 +3208,15 @@ export class Operation {
 
 // @public
 export class Package {
-    disabledVersions: EntityVersionAndHash[];
-    groups: string[];
+    disabledVersionKeys?: EntityVersionKey[];
+    // @deprecated (undocumented)
+    get disabledVersions(): EntityVersionAndHash[];
+    set disabledVersions(value: EntityVersionAndHash[]);
+    // @deprecated (undocumented)
+    get groups(): string[];
+    set groups(names: string[]);
     lockStatus: string;
+    userGroups?: NamedUserGroup[];
     versions: EntityVersionAndHash[];
 }
 
@@ -4556,6 +4562,7 @@ export class Transfer {
     source: URef;
     target: URef;
     to?: AccountHash;
+    static toJSON(transfer: Transfer): any;
     transactionHash: TransactionHash;
 }
 
@@ -4647,7 +4654,9 @@ export class TransformKind {
     parseAsWriteDeployInfo(): DeployInfo;
     parseAsWriteMessage(): MessageChecksum;
     parseAsWriteMessageTopic(): MessageTopicSummary;
+    // @deprecated
     parseAsWriteNamedKey(): NamedKeyKind | null;
+    parseAsWriteNamedKeyValue(): NamedKeyValue;
     parseAsWritePackage(): Package;
     // Warning: (ae-forgotten-export) The symbol "WriteTransfer" needs to be exported by the entry point index.d.ts
     parseAsWriteTransfer(): WriteTransfer;

@@ -76,6 +76,11 @@ export class StoredValue {
     deserializer: json => {
       if (!json) return;
       return Transfer.fromJSON(json);
+    },
+    serializer: (value: Transfer) => {
+      if (!value) return;
+      const json = Transfer.toJSON(value);
+      return json.Version1 ?? json;
     }
   })
   transfer?: Transfer;
