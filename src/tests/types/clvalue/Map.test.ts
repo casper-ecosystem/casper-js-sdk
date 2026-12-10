@@ -8,7 +8,9 @@ import {
   CLTypeString,
   CLTypeList,
   CLTypeUInt8,
+  CLTypeKey,
   Conversions,
+  Key,
   CLValueParser,
   CLValue
 } from '../../../types';
@@ -338,5 +340,57 @@ describe('CLValueMap key identity', () => {
     });
     expect(value.map!.length()).to.equal(1);
     expect(CLValueParser.toJSON(value).bytes).to.equal(hex);
+  });
+});
+
+describe('CLValueMap identity of keys that differ only in padding', () => {
+  const cases = [
+    {
+      kind: 'BlockGlobal',
+      canonical: '1500' + '00'.repeat(31),
+      alternate: '1500' + '00'.repeat(30) + '01'
+    },
+    {
+      kind: 'RewardsHandling',
+      canonical: '19' + '00'.repeat(32),
+      alternate: '19' + '00'.repeat(31) + '01'
+    }
+  ];
+
+  cases.forEach(({ kind, canonical, alternate }) => {
+    const keyValue = (hex: string) =>
+      CLValue.newCLKey(Key.fromBytes(Conversions.decodeBase16(hex)).result);
+
+    it(`decodes two paddings of one ${kind} key as one entry, last value winning`, () => {
+      const hex = '02000000' + canonical + '0a' + alternate + '14';
+      const value = CLValueParser.fromJSON({
+        cl_type: { Map: { key: 'Key', value: 'U8' } },
+        bytes: hex
+      });
+      expect(value.map!.length()).to.equal(1);
+      expect(
+        value.map!.get(keyValue(canonical).toString())!.ui8!.toNumber()
+      ).to.equal(20);
+      expect(CLValueParser.toJSON(value).bytes).to.equal(hex);
+    });
+
+    it(`rejects another padding of an existing ${kind} key in append()`, () => {
+      const map = new CLValueMap(new CLTypeMap(CLTypeKey, CLTypeUInt8));
+      map.append(keyValue(canonical), CLValue.newCLUint8(10));
+      expect(
+        map.append(keyValue(alternate), CLValue.newCLUint8(20))
+      ).to.be.instanceOf(Error);
+      expect(map.length()).to.equal(1);
+    });
+
+    it(`treats a nested ${kind} key with other padding as the same key`, () => {
+      const hex = '02000000' + '01' + canonical + '0a' + '01' + alternate + '14';
+      const value = CLValueParser.fromJSON({
+        cl_type: { Map: { key: { Option: 'Key' }, value: 'U8' } },
+        bytes: hex
+      });
+      expect(value.map!.length()).to.equal(1);
+      expect(CLValueParser.toJSON(value).bytes).to.equal(hex);
+    });
   });
 });
