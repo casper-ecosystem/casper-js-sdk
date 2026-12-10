@@ -58,6 +58,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `CasperNetwork.queryLatestBalance()` on Casper 1.x returned `undefined` for a non-URef identifier
 - A payment amount of `Number.MAX_SAFE_INTEGER` failed to build on Casper 2.x
 - Builders' `buildFor1_5()` replaced payment `0`, gas price tolerance `0` and a missing payment with defaults
+- `Conversions.decodeBase16()`, `HexBytes.fromHex()` and `Hash.fromHex()` accepted malformed hex
+- `Conversions.decodeBase64()` accepted malformed base64
+- `Conversions.motesToCSPR()` took quadratic time on long runs of zeros
+- `Conversions.csprToMotes()` dropped precision below one mote and did not validate number input
+- `Duration` TTL strings did not round-trip and did not parse the node's `days`, `months`, `years` and unseparated forms
+- TTL strings with fractional seconds, as 5.x wrote them, parse again
+- `Duration.parseDurationString()` read `ms` as minutes and misread fractional values
+- `Duration.toDurationString()` wrapped at 24 hours
+- V1 `ContractPackage.disabledVersions` swapped protocol and contract version
 
 ### Changed
 
@@ -67,6 +76,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `CasperNetwork` and `CasperNetwork.create()` throw `RangeError` for an `apiVersion` of `0`, `NaN` or a non-integer
 - `AuctionManagerContractHashMap[CasperNetworkName.DevNet]` is empty
 - The `make*Deploy()` and `make*Transaction()` helpers throw for a `gasPrice` outside 1–255
+
+### Removed
+
+- `humanize-duration` dependency
 
 ### [5.3.1] - 2026-11-02
 

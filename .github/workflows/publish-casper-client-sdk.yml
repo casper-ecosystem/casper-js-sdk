@@ -15,6 +15,8 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-24.04
+    outputs:
+      dist-tag: ${{ steps.dist-tag.outputs.dist-tag }}
 
     permissions:
       contents: read
@@ -24,6 +26,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
         with:
           fetch-depth: 0 # needed for `git describe` (previous tag) and the dev-ancestry guard
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 #v7.1.0
@@ -60,6 +63,18 @@ jobs:
           if npm view "casper-js-sdk@$GITHUB_REF_NAME" version >/dev/null 2>&1; then
             echo "::error::casper-js-sdk@$GITHUB_REF_NAME is already published"; exit 1
           fi
+
+      # ci-casper-client-sdk.yml runs these too, but it does not gate a merge to dev.
+      - name: Script tests
+        run: npm run test:scripts
+
+      - name: Pick the npm dist-tag
+        id: dist-tag
+        run: |
+          latest=$(npm view casper-js-sdk dist-tags.latest)
+          tag=$(node scripts/release-dist-tag.js "$GITHUB_REF_NAME" "$latest")
+          echo "dist-tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Publishing $GITHUB_REF_NAME under dist-tag '$tag' (latest is $latest)"
 
       - name: Build
         run: npm run build
@@ -131,26 +146,39 @@ jobs:
       id-token: write
 
     steps:
+      # No dependency install here: npm publish needs only package.json, the `files`
+      # allowlist and the verified dist/, and this job holds the OIDC and write tokens.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+        with:
+          persist-credentials: false
+
+      # Re-derived here because `latest` can move while this job waits for approval.
+      # Runs on the runner's own Node, before setup-node writes registry auth this read does not need.
+      - name: Re-check the dist-tag
+        id: release
+        env:
+          VERIFIED_TAG: ${{ needs.verify.outputs.dist-tag }}
+        run: |
+          latest=$(npm view casper-js-sdk dist-tags.latest)
+          out=$(node scripts/release-dist-tag.js --github-output "$GITHUB_REF_NAME" "$latest")
+          tag=$(sed -n 's/^dist-tag=//p' <<< "$out")
+          [ "$tag" = "$VERIFIED_TAG" ] || {
+            echo "::error::dist-tag is now '$tag' (latest is $latest), not the verified '$VERIFIED_TAG'; re-run the workflow"
+            exit 1
+          }
+          echo "$out" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 #v7.1.0
         with:
           node-version: 22.x
           registry-url: 'https://registry.npmjs.org'
-          cache: 'npm'
 
       - name: Upgrade npm for OIDC
         run: |
           npm install -g npm@11.5.1
           npm --version
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run allowed dependency scripts
-        run: npx allow-scripts
 
       - name: Download build artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 #v8.0.2
@@ -160,7 +188,9 @@ jobs:
       # --provenance signs the tarball with the job's OIDC identity (hence
       # `id-token: write` above), so npmjs.com can attest what produced it.
       - name: Publish to npm
-        run: npm publish --access public --tag latest --provenance
+        env:
+          DIST_TAG: ${{ steps.release.outputs.dist-tag }}
+        run: npm publish --access public --tag "$DIST_TAG" --provenance
 
       # The tag name reaches the shell through `env:`, not `${{ }}` interpolation:
       # GitHub does not sanitise ref names, and this job holds `id-token: write`.
@@ -174,6 +204,8 @@ jobs:
         with:
           name: Casper JS SDK v${{ github.ref_name }}
           body_path: RELEASE_NOTES.md
+          prerelease: ${{ steps.release.outputs.prerelease }}
+          make_latest: ${{ steps.release.outputs.make-latest }}
           files: |
             casper-js-sdk.v${{ github.ref_name }}.js
             casper-js-sdk.sbom.json
