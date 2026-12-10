@@ -40,6 +40,12 @@ function toCLTypeTag(tag: number): TypeID | undefined {
     : undefined;
 }
 
+// casper-types CL_TYPE_RECURSION_DEPTH
+const MAX_CL_TYPE_DEPTH = 50;
+
+// Safe as a module global: parsing is synchronous and `finally` restores it.
+let jsonDepth = 0;
+
 /**
  * A utility class for parsing various CLTypes from different formats, such as JSON, strings, and bytes.
  * This class includes static methods for handling both simple and complex types, along with error handling for unsupported or unrecognized formats.
@@ -122,7 +128,12 @@ export class CLTypeParser {
    * @throws Error if the type name is not registered.
    */
   static getSimpleTypeByName(typeName: TypeName): CLType {
-    const result = CLTypeParser.simpleTypeByName[typeName];
+    const result = Object.prototype.hasOwnProperty.call(
+      CLTypeParser.simpleTypeByName,
+      typeName
+    )
+      ? CLTypeParser.simpleTypeByName[typeName]
+      : undefined;
     if (!result) {
       throw new Error(`type name is not registered, source: ${typeName}`);
     }
@@ -149,6 +160,18 @@ export class CLTypeParser {
    * @throws BufferConstructorNotDetectedError if the type is not recognized.
    */
   static matchBytesToCLType(bytes: Uint8Array): IResultWithBytes<CLType> {
+    return CLTypeParser.matchBytesToCLTypeAt(bytes, 0);
+  }
+
+  private static matchBytesToCLTypeAt(
+    bytes: Uint8Array,
+    depth: number
+  ): IResultWithBytes<CLType> {
+    if (depth >= MAX_CL_TYPE_DEPTH) {
+      throw new Error(
+        `CLTypeParser: CLType nesting exceeds depth ${MAX_CL_TYPE_DEPTH}`
+      );
+    }
     const tag = toCLTypeTag(bytes[0]);
     const remainder = bytes.subarray(1);
 
@@ -178,12 +201,12 @@ export class CLTypeParser {
         };
       case TypeID.Option: {
         const { result: optionInner, bytes: optionBytes } =
-          CLTypeParser.matchBytesToCLType(remainder);
+          CLTypeParser.matchBytesToCLTypeAt(remainder, depth + 1);
         return { result: new CLTypeOption(optionInner), bytes: optionBytes };
       }
       case TypeID.List: {
         const { result: listInner, bytes: listBytes } =
-          CLTypeParser.matchBytesToCLType(remainder);
+          CLTypeParser.matchBytesToCLTypeAt(remainder, depth + 1);
         return { result: new CLTypeList(listInner), bytes: listBytes };
       }
       case TypeID.ByteArray: {
@@ -196,43 +219,43 @@ export class CLTypeParser {
       }
       case TypeID.Result: {
         const { result: innerOk, bytes: resultBytes } =
-          CLTypeParser.matchBytesToCLType(remainder);
+          CLTypeParser.matchBytesToCLTypeAt(remainder, depth + 1);
 
         if (!resultBytes) {
           throw new Error('Missing Error type bytes in Result');
         }
 
         const { result: innerErr, bytes: errBytes } =
-          CLTypeParser.matchBytesToCLType(resultBytes);
+          CLTypeParser.matchBytesToCLTypeAt(resultBytes, depth + 1);
         return { result: new CLTypeResult(innerOk, innerErr), bytes: errBytes };
       }
       case TypeID.Map: {
         const { result: key, bytes: keyBytes } =
-          CLTypeParser.matchBytesToCLType(remainder);
+          CLTypeParser.matchBytesToCLTypeAt(remainder, depth + 1);
 
         if (!keyBytes) {
           throw new Error('Missing Key type bytes in Map');
         }
 
         const { result: val, bytes: valBytes } =
-          CLTypeParser.matchBytesToCLType(keyBytes);
+          CLTypeParser.matchBytesToCLTypeAt(keyBytes, depth + 1);
         return { result: new CLTypeMap(key, val), bytes: valBytes };
       }
       case TypeID.Tuple1: {
         const { result: innerTypeRes, bytes: tuple1Bytes } =
-          CLTypeParser.matchBytesToCLType(remainder);
+          CLTypeParser.matchBytesToCLTypeAt(remainder, depth + 1);
         return { result: new CLTypeTuple1(innerTypeRes), bytes: tuple1Bytes };
       }
       case TypeID.Tuple2: {
         const { result: innerType1Res, bytes: innerType1Bytes } =
-          CLTypeParser.matchBytesToCLType(remainder);
+          CLTypeParser.matchBytesToCLTypeAt(remainder, depth + 1);
 
         if (!innerType1Bytes) {
           throw new Error('Missing second tuple type bytes in CLTuple2Type');
         }
 
         const { result: innerType2Res, bytes: innerType2Bytes } =
-          CLTypeParser.matchBytesToCLType(innerType1Bytes);
+          CLTypeParser.matchBytesToCLTypeAt(innerType1Bytes, depth + 1);
         return {
           result: new CLTypeTuple2(innerType1Res, innerType2Res),
           bytes: innerType2Bytes
@@ -240,21 +263,21 @@ export class CLTypeParser {
       }
       case TypeID.Tuple3: {
         const { result: innerType1, bytes: innerType1Byte } =
-          CLTypeParser.matchBytesToCLType(remainder);
+          CLTypeParser.matchBytesToCLTypeAt(remainder, depth + 1);
 
         if (!innerType1Byte) {
           throw new Error('Missing second tuple type bytes in CLTuple3Type');
         }
 
         const { result: innerType2, bytes: innerType2Byte } =
-          CLTypeParser.matchBytesToCLType(innerType1Byte);
+          CLTypeParser.matchBytesToCLTypeAt(innerType1Byte, depth + 1);
 
         if (!innerType2Byte) {
           throw new Error('Missing third tuple type bytes in CLTuple3Type');
         }
 
         const { result: innerType3, bytes: innerType3Byte } =
-          CLTypeParser.matchBytesToCLType(innerType2Byte);
+          CLTypeParser.matchBytesToCLTypeAt(innerType2Byte, depth + 1);
         return {
           result: new CLTypeTuple3(innerType1, innerType2, innerType3),
           bytes: innerType3Byte
@@ -269,10 +292,20 @@ export class CLTypeParser {
    * @returns The parsed CLType.
    */
   static fromInterface(rawData: any): CLType {
-    if (typeof rawData === 'string') {
-      return CLTypeParser.getSimpleTypeByName(rawData as TypeName);
+    if (jsonDepth >= MAX_CL_TYPE_DEPTH) {
+      throw new Error(
+        `CLTypeParser: CLType nesting exceeds depth ${MAX_CL_TYPE_DEPTH}`
+      );
     }
-    return CLTypeParser.fromComplexStruct(rawData);
+    jsonDepth++;
+    try {
+      if (typeof rawData === 'string') {
+        return CLTypeParser.getSimpleTypeByName(rawData as TypeName);
+      }
+      return CLTypeParser.fromComplexStruct(rawData);
+    } finally {
+      jsonDepth--;
+    }
   }
 
   /**

@@ -115,6 +115,12 @@ export class CLValueParser {
       clType
     );
 
+    if (clEntity.bytes.length > 0) {
+      throw new Error(
+        `CLValueParser.fromJSON: ${clEntity.bytes.length} trailing bytes after ${clType.toString()}`
+      );
+    }
+
     const result = clEntity?.result;
     if (result && normalized !== json) {
       // The bytes decode with the List<U8> layout, but the declared type is
@@ -347,8 +353,10 @@ export class CLValueParser {
     const u32 = CLValueUInt32.fromBytes(bytes);
     const length = u32.result.toNumber();
 
-    if (!length) {
-      throw new Error(`Invalid length for bytes: ${length}`);
+    if (length > u32.bytes.length) {
+      throw new Error(
+        `CLValueParser.fromBytesWithType: frame length ${length} exceeds input`
+      );
     }
 
     const valueBytes = u32.bytes.subarray(0, length);
@@ -363,6 +371,11 @@ export class CLValueParser {
       valueBytes,
       decodeAsListU8 ? new CLTypeList(CLTypeUInt8) : declaredType
     );
+    if (clValue.bytes.length > 0) {
+      throw new Error(
+        `CLValueParser.fromBytesWithType: value left ${clValue.bytes.length} bytes unread in its frame`
+      );
+    }
     if (decodeAsListU8) clValue.result.type = declaredType;
 
     // clType.bytes are after clValue bytes: [clvalue.bytes, cltype.bytes, remainder...]

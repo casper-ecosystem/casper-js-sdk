@@ -52,6 +52,7 @@ import { CLValueTuple1 } from './Tuple1';
 import { CLValueTuple2 } from './Tuple2';
 import { CLValueTuple3 } from './Tuple3';
 import { CLValueAny } from './Any';
+import { Conversions } from '../Conversions';
 
 /**
  * Interface representing a value that can be converted to bytes and a string.
@@ -286,6 +287,16 @@ export class CLValue {
     elementType: CLType,
     elements: CLValue[] = []
   ): CLValue {
+    if (elementType.getTypeID() !== TypeID.Any) {
+      const expected = Conversions.encodeBase16(elementType.toBytes());
+      elements.forEach((e, i) => {
+        if (Conversions.encodeBase16(e.type.toBytes()) !== expected) {
+          throw new Error(
+            `CLValue.newCLList: element ${i} is ${e.type.toString()}, expected ${elementType.toString()}`
+          );
+        }
+      });
+    }
     const listType = new CLTypeList(elementType);
     const clValue = new CLValue(listType);
     clValue.list = new CLValueList(listType, elements);

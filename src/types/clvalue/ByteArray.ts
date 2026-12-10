@@ -55,6 +55,11 @@ export class CLValueByteArray {
     data: Uint8Array,
     clType: CLTypeByteArray
   ): IResultWithBytes<CLValueByteArray> {
+    if (data.length < clType.size) {
+      throw new Error(
+        `CLValueByteArray.fromBytes: need ${clType.size} bytes, got ${data.length}`
+      );
+    }
     const byteArray = data.subarray(0, clType.size);
     return {
       result: new CLValueByteArray(byteArray),

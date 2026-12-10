@@ -76,40 +76,8 @@ describe('CLTuple', () => {
     const arr = CLValue.newCLByteArray(Uint8Array.from([1, 2, 3]));
     const arr2 = CLValue.newCLByteArray(
       Uint8Array.from([
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        9,
-        10,
-        11,
-        12,
-        13,
-        14,
-        15,
-        16,
-        17,
-        18,
-        19,
-        20,
-        21,
-        22,
-        23,
-        24,
-        25,
-        26,
-        27,
-        28,
-        29,
-        30,
-        31,
-        32,
-        33,
-        34
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+        21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34
       ])
     );
 
@@ -177,5 +145,34 @@ describe('CLTuple', () => {
     expect(myTup1JSON).to.be.deep.eq(expectedMyTup1JSON);
     expect(myTup2JSON).to.be.deep.eq(expectedMyTup2JSON);
     expect(myTup3JSON).to.be.deep.eq(expectedMyTup3JSON);
+  });
+});
+
+describe('CLTuple with Unit members', () => {
+  it('Tuple2<Unit, U8> parses and keeps its bytes', () => {
+    const value = CLValueParser.fromJSON({
+      cl_type: { Tuple2: ['Unit', 'U8'] },
+      bytes: '05'
+    });
+
+    expect(CLValueParser.toJSON(value).bytes).to.eq('05');
+  });
+
+  it('Tuple2<Option<Unit>, U8> mid-buffer parses and round-trips', () => {
+    const value = CLValueParser.fromJSON({
+      cl_type: { Tuple2: [{ Option: 'Unit' }, 'U8'] },
+      bytes: '0107'
+    });
+
+    expect(CLValueParser.toJSON(value).bytes).to.eq('0107');
+  });
+
+  it('Map<String, Unit> with 2 entries parses', () => {
+    const value = CLValueParser.fromJSON({
+      cl_type: { Map: { key: 'String', value: 'Unit' } },
+      bytes: '02000000' + '0100000061' + '0100000062'
+    });
+
+    expect(value.map?.length()).to.eq(2);
   });
 });

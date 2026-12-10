@@ -63,6 +63,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - With custom headers set, `HttpHandler` sends them only to the endpoint's origin; 301/302/303 redirects reject
 - Network errors no longer expose request headers, URL credentials or the query string
 - SSE parse errors name the payload that failed and carry its cause
+- `CLValueList.fromBytes()` and `CLValueMap.fromBytes()` trusted the element count and truncated short input
+- `CLTypeByteArray` accepted an invalid size and `CLValueByteArray.fromBytes()` short input
+- `CLTypeParser` had no nesting depth limit and looked up type names on the prototype
+- `CLValueOption.fromBytes()` and `CLValueResult.fromBytes()` accepted non-canonical tags
+- `CLValueParser.fromJSON()` and `fromBytesWithType()` ignored leftover bytes, and `fromBytesWithType()` rejected an empty frame
+- `Unit` inside `List`, `Map`, `Option`, `Result` and tuples did not decode
+- Decoded `U128`, `U256` and `U512` re-encoded non-canonical bytes canonically
+- `CLValueUInt512.fromJSON()` accepted values above 512 bits
+- `CLValueMap.fromBytes()` dropped entries with repeated or colliding keys, and `getMap()` mishandled a `__proto__` key
+- `CLValue.newCLList()` and `CLValue.newCLResult()` did not check element types structurally
+- `CLValueList.toString()` and `CLValueMap.toString()` did not escape their elements
+- `CLTypeOption.toString()` and `CLTypeResult.toString()` omitted nested inner types
+- `BidAddr.fromBytes()` returned the purse bytes as the remainder for purse kinds
+- `CLValueMap.bytes()` wrote a wrong entry count for a map ending in an `Any` value
 - `Args` JSON accepted non-string arg names
 - `deserializeArgs()` returned `undefined` on a duplicate or malformed arg name
 - `Args.fromBytes()` accepted duplicate arg names and trailing bytes
@@ -99,6 +113,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - RPC requests time out after 300 s and responses are capped at 64 MiB; change with `HttpHandler.setRequestTimeout()` (`0` turns it off) / `setMaxResponseSize()`
 - Each request has a unique JSON-RPC id; a response with a mismatched `jsonrpc` is rejected
+- A `List` or `Map` whose element type encodes in zero bytes and holds no `Any` accepts only count 0
+- A `Map` decoded with a repeated key holds one entry with its last value and re-encodes to the original bytes
+- `CLValueMap` lookups by string return the first of keys that print alike
 - `NativeTransferBuilder.id()` accepts `BigNumberish` and throws `RangeError` outside u64
 - `CasperNetwork.createTransferTransaction()` takes an optional `BigNumberish` `id`
 - `TransactionBuilder.payment()` throws `RangeError` for a negative, fractional or unsafe amount

@@ -105,6 +105,31 @@ describe('BidAddr', () => {
     );
   });
 
+  it.each([
+    BidAddrTag.DelegatedPurseTag,
+    BidAddrTag.ReservedDelegationPurseTag,
+    BidAddrTag.UnbondPurseTag
+  ])('fromBytes reads a 32-byte purse for tag %i and returns the rest', tag => {
+    const validator = new Uint8Array(32).fill(0xaa);
+    const purse = new Uint8Array(32).fill(0xbb);
+    const trailing = new Uint8Array([1, 2, 3]);
+    const bytes = new Uint8Array([tag, ...validator, ...purse, ...trailing]);
+
+    const { result, bytes: rest } = BidAddr.fromBytes(bytes);
+
+    expect(result.delegatorPurseAddress).to.equal('bb'.repeat(32));
+    expect(Array.from(rest)).to.deep.equal([1, 2, 3]);
+  });
+
+  it('fromBytes rejects a purse shorter than 32 bytes', () => {
+    const bytes = new Uint8Array([
+      BidAddrTag.DelegatedPurseTag,
+      ...new Uint8Array(32).fill(0xaa),
+      ...new Uint8Array(31).fill(0xbb)
+    ]);
+    expect(() => BidAddr.fromBytes(bytes)).toThrow();
+  });
+
   describe('credit era', () => {
     const validatorHex =
       '520037cd249ccbcfeb0b9feae07d8d4f7d922cf88adc4f3e8691f9d34ccc8d09';
