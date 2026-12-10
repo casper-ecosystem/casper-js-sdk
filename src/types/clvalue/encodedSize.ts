@@ -12,16 +12,35 @@ import type {
 import { CLTypeDynamic, TypeID } from './cltype';
 import type { CLValue } from './CLValue';
 
-// Memoized per type object: a nested List or Map decoder asks again for every element.
-const minSizeCache = new WeakMap<CLType, number>();
-const containsAnyCache = new WeakMap<CLType, boolean>();
+interface AnalysisCache {
+  minSize: Map<CLType, number>;
+  containsAny: Map<CLType, boolean>;
+}
+
+let activeCache: AnalysisCache | undefined;
+
+/**
+ * Runs `decode` with `minEncodedSize` and `containsAny` memoized until the outermost call
+ * returns: nested decoders ask again for every element, and CLType fields are mutable, so
+ * results must not outlive one decode.
+ */
+export function withTypeAnalysisCache<T>(decode: () => T): T {
+  if (activeCache) return decode();
+  activeCache = { minSize: new Map(), containsAny: new Map() };
+  try {
+    return decode();
+  } finally {
+    activeCache = undefined;
+  }
+}
 
 /** Smallest number of bytes any value of `type` can encode to; a lower bound, never more. */
 export function minEncodedSize(type: CLType): number {
-  let size = minSizeCache.get(type);
+  if (!activeCache) return computeMinEncodedSize(type);
+  let size = activeCache.minSize.get(type);
   if (size === undefined) {
     size = computeMinEncodedSize(type);
-    minSizeCache.set(type, size);
+    activeCache.minSize.set(type, size);
   }
   return size;
 }
@@ -78,10 +97,11 @@ function computeMinEncodedSize(type: CLType): number {
 
 /** Whether `type` has an `Any` anywhere in it, so a value may consume every remaining byte. */
 export function containsAny(type: CLType): boolean {
-  let found = containsAnyCache.get(type);
+  if (!activeCache) return computeContainsAny(type);
+  let found = activeCache.containsAny.get(type);
   if (found === undefined) {
     found = computeContainsAny(type);
-    containsAnyCache.set(type, found);
+    activeCache.containsAny.set(type, found);
   }
   return found;
 }

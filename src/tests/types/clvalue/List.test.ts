@@ -16,6 +16,9 @@ import {
   CLValue,
   CLTypeDynamic,
   CLTypeUInt64,
+  CLTypeByteArray,
+  CLTypeTuple1,
+  CLTypeUnit,
   TypeID,
   toBytesU32
 } from '../../../types';
@@ -375,4 +378,30 @@ describe('CLValueList decoding time over a wide element type', () => {
     expect(performance.now() - start).to.be.lessThan(1500);
     expect(result.list!.size()).to.equal(n);
   }, 60000);
+});
+
+describe('CLValueList decoding after its type is edited', () => {
+  it('recomputes the minimum element size after the element type is edited', () => {
+    const element = new CLTypeByteArray(2);
+    const type = new CLTypeList(element);
+    CLValueParser.fromBytesByType(Uint8Array.of(1, 0, 0, 0, 7, 8), type);
+
+    element.size = 1;
+    const { result } = CLValueParser.fromBytesByType(
+      Uint8Array.of(1, 0, 0, 0, 7),
+      type
+    );
+    expect(result.list!.size()).to.equal(1);
+  });
+
+  it('keeps the zero-width guard after an Any inside the element type is replaced', () => {
+    const element = new CLTypeTuple1(CLTypeAny);
+    const type = new CLTypeList(element);
+    CLValueParser.fromBytesByType(Uint8Array.of(1, 0, 0, 0, 7), type);
+
+    element.inner = CLTypeUnit;
+    expect(() =>
+      CLValueParser.fromBytesByType(Uint8Array.of(100, 0, 0, 0), type)
+    ).toThrow(/zero-width/);
+  });
 });

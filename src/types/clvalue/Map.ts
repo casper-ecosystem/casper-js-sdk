@@ -6,7 +6,12 @@ import { CLValue, IResultWithBytes } from './CLValue';
 import { CLValueTuple2 } from './Tuple2';
 import { CLValueUInt32 } from './Numeric';
 import { CLValueParser } from './Parser';
-import { containsAny, holdsAnyValue, minEncodedSize } from './encodedSize';
+import {
+  containsAny,
+  holdsAnyValue,
+  minEncodedSize,
+  withTypeAnalysisCache
+} from './encodedSize';
 import {
   toBytesU128,
   toBytesU256,
@@ -320,6 +325,13 @@ export class CLValueMap {
    * @returns An object containing the new CLValueMap instance and any remaining bytes.
    */
   public static fromBytes(
+    bytes: Uint8Array,
+    mapType: CLTypeMap
+  ): IResultWithBytes<CLValueMap> {
+    return withTypeAnalysisCache(() => this.decodeMap(bytes, mapType));
+  }
+
+  private static decodeMap(
     bytes: Uint8Array,
     mapType: CLTypeMap
   ): IResultWithBytes<CLValueMap> {

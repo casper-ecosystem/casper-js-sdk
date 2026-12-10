@@ -4,7 +4,12 @@ import { CLTypeList, TypeID } from './cltype';
 import { CLValue, IResultWithBytes } from './CLValue';
 import { CLValueUInt32 } from './Numeric';
 import { CLValueParser } from './Parser';
-import { containsAny, holdsAnyValue, minEncodedSize } from './encodedSize';
+import {
+  containsAny,
+  holdsAnyValue,
+  minEncodedSize,
+  withTypeAnalysisCache
+} from './encodedSize';
 import { toBytesU32 } from '../ByteConverters';
 
 /**
@@ -145,6 +150,13 @@ export class CLValueList {
    * @returns An object containing the new CLValueList instance and any remaining bytes.
    */
   public static fromBytes(
+    source: Uint8Array,
+    clType: CLTypeList
+  ): IResultWithBytes<CLValueList> {
+    return withTypeAnalysisCache(() => this.decodeList(source, clType));
+  }
+
+  private static decodeList(
     source: Uint8Array,
     clType: CLTypeList
   ): IResultWithBytes<CLValueList> {
