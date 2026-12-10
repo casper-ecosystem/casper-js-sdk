@@ -155,4 +155,55 @@ describe('ContractPackage', () => {
       ).to.deep.equal(group.group_users?.[0]);
     });
   });
+
+  describe('disabled versions order', () => {
+    const base = {
+      access_key:
+        'uref-dc06bab1599b6163eab6786ca9a13e2ef28f157bd69a3bc3d8a4018a70450f8b-007',
+      versions: [
+        {
+          protocol_version_major: 1,
+          contract_version: 1,
+          contract_hash:
+            'contract-55cc25981545886d019401a40768adf71084ff4c251734b54280c3f1d600c9d1'
+        }
+      ],
+      groups: [
+        {
+          group: 'constructor',
+          keys: [
+            'uref-1ff80105947906fa593f18198825aab2033047253edf839b16f36ab949158d2b-007'
+          ]
+        }
+      ],
+      lock_status: 'Unlocked'
+    };
+
+    it('should emit [protocol_version_major, contract_version] for V1 objects', () => {
+      const contractPackage = createSerializerAndParse({
+        ...base,
+        disabled_versions: [{ protocol_version_major: 2, contract_version: 7 }]
+      });
+
+      expect(contractPackage?.disabledVersions).to.deep.equal([[2, 7]]);
+    });
+
+    it('should keep V2 tuples unchanged', () => {
+      const contractPackage = createSerializerAndParse({
+        ...base,
+        disabled_versions: [[2, 7]]
+      });
+
+      expect(contractPackage?.disabledVersions).to.deep.equal([[2, 7]]);
+    });
+
+    it('should return an empty list for no disabled versions', () => {
+      const contractPackage = createSerializerAndParse({
+        ...base,
+        disabled_versions: []
+      });
+
+      expect(contractPackage?.disabledVersions).to.deep.equal([]);
+    });
+  });
 });
