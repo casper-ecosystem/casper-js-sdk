@@ -1,4 +1,4 @@
-import { BigNumber } from '@ethersproject/bignumber';
+import { BigNumber, BigNumberish } from '@ethersproject/bignumber';
 
 import {
   InfoGetTransactionResult,
@@ -26,6 +26,7 @@ import {
   Hash
 } from '../types';
 import { ErrorCode } from '../@types';
+import { isCasper2OrLater } from './params';
 
 /**
  * `HttpError.statusCode` carries an HTTP status from the transport and a
@@ -44,7 +45,12 @@ export class CasperNetwork {
 
   constructor(rpcClient: RpcClient, apiVersion: number) {
     this.rpcClient = rpcClient;
-    this.apiVersion = apiVersion;
+    if (!Number.isInteger(apiVersion) || apiVersion < 1) {
+      throw new RangeError(
+        `Invalid apiVersion ${apiVersion}: expected an integer of 1 or more`
+      );
+    }
+    this.apiVersion = apiVersion >= 2 ? 2 : 1;
   }
 
   public static async create(
@@ -52,10 +58,10 @@ export class CasperNetwork {
     apiVersion?: number
   ): Promise<CasperNetwork> {
     let resolvedApiVersion = apiVersion;
-    if (!resolvedApiVersion) {
+    if (resolvedApiVersion === undefined) {
       const status = await rpcClient.getStatus();
 
-      resolvedApiVersion = status.apiVersion.startsWith('2.') ? 2 : 1;
+      resolvedApiVersion = isCasper2OrLater(status.apiVersion) ? 2 : 1;
     }
 
     return new CasperNetwork(rpcClient, resolvedApiVersion);
@@ -207,17 +213,19 @@ export class CasperNetwork {
     amountMotes: string,
     deployCost: number,
     ttl: number,
-    id: number,
+    id?: BigNumberish,
     gasPriceTolerance?: number
   ): Transaction {
-    const transferBuilder = new NativeTransferBuilder()
+    let transferBuilder = new NativeTransferBuilder()
       .from(senderPublicKey)
       .target(recipientPublicKey)
       .amount(amountMotes)
       .chainName(networkName)
       .payment(deployCost, gasPriceTolerance)
-      .ttl(ttl)
-      .id(id);
+      .ttl(ttl);
+    if (id !== undefined) {
+      transferBuilder = transferBuilder.id(id);
+    }
     if (this.apiVersion === 2) {
       return transferBuilder.build();
     }
@@ -378,7 +386,11 @@ export class CasperNetwork {
     }
 
     const purseUref = identifier?.purseUref;
-    if (!purseUref) return;
+    if (!purseUref) {
+      throw new Error(
+        'queryLatestBalance on Casper 1.x supports only a purse URef identifier'
+      );
+    }
 
     const balance = await this.rpcClient.getLatestBalance(
       purseUref.toPrefixedString()

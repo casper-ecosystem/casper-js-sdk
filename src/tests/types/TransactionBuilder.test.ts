@@ -1,4 +1,5 @@
 import { expect } from 'vitest';
+import { BigNumber } from '@ethersproject/bignumber';
 import { TypedJSON } from 'typedjson';
 import {
   makeAuctionManagerDeploy,
@@ -14,8 +15,13 @@ import {
   PrivateKey,
   KeyAlgorithm,
   ContractCallBuilder,
+  NativeActivateBidBuilder,
+  NativeAddBidBuilder,
   NativeBurnBuilder,
   NativeDelegateBuilder,
+  NativeRedelegateBuilder,
+  NativeUndelegateBuilder,
+  NativeWithdrawBidBuilder,
   NativeTransferBuilder,
   SessionBuilder,
   TransactionEntryPointEnum,
@@ -332,5 +338,178 @@ describe('TransactionBuilder', () => {
       expect(jsonString).to.not.be.null;
       expect(jsonString).to.include('"protocol_version_major":2');
     });
+  });
+});
+
+describe('NativeTransferBuilder id and recipient', () => {
+  const AH2 = PrivateKey.generate(KeyAlgorithm.ED25519).publicKey.accountHash();
+  const base = () =>
+    new NativeTransferBuilder()
+      .from(PK)
+      .target(PK)
+      .amount('2500000000')
+      .chainName('casper-test')
+      .payment(100_000_000);
+  const v1Id = (b: NativeTransferBuilder) =>
+    b
+      .build()
+      .getTransactionV1()!
+      .payload.fields.args.getByName('id')
+      ?.option?.inner?.ui64?.toString();
+  const deployId = (b: NativeTransferBuilder) =>
+    b.buildFor1_5().getDeploy()!.session.transfer!.args.getByName('id')?.option
+      ?.inner;
+
+  it('id 0 is kept on the V1 path', () => {
+    expect(v1Id(base().id(0))).toBe('0');
+  });
+
+  it('id 0 is kept on the Deploy path', () => {
+    expect(deployId(base().id(0))?.ui64?.toString()).toBe('0');
+  });
+
+  it('id as a string above 2^53 is exact', () => {
+    expect(v1Id(base().id('9007199254740993'))).toBe('9007199254740993');
+  });
+
+  it('id as a BigNumber', () => {
+    expect(v1Id(base().id(BigNumber.from(42)))).toBe('42');
+  });
+
+  it('no id adds no id arg on the V1 path', () => {
+    const args = base().build().getTransactionV1()!.payload.fields.args;
+    expect(args.getByName('id')).toBeUndefined();
+  });
+
+  it('no id is None on the Deploy path', () => {
+    expect(deployId(base())).toBeFalsy();
+  });
+
+  it.each([null, ''])('id %j adds no id arg on the V1 path', v => {
+    const args = base()
+      .id(v as any)
+      .build()
+      .getTransactionV1()!.payload.fields.args;
+    expect(args.getByName('id')).toBeUndefined();
+  });
+
+  it.each([null, ''])('id %j is None on the Deploy path', v => {
+    expect(deployId(base().id(v as any))).toBeFalsy();
+  });
+
+  it.each(['abc', '1e3', ' 12 ', -1, 1.5, '18446744073709551616'])(
+    'id %j throws a RangeError naming id',
+    v => {
+      expect(() => base().id(v)).toThrow(RangeError);
+      expect(() => base().id(v)).toThrow(/\bid\b/);
+    }
+  );
+
+  it('target then targetAccountHash sends to the account hash', () => {
+    const args = base().targetAccountHash(AH2).build().getTransactionV1()!
+      .payload.fields.args;
+    expect(Array.from(args.getByName('target')!.byteArray!.bytes())).toEqual(
+      Array.from(AH2.toBytes())
+    );
+  });
+
+  it('target then targetAccountHash throws on the Deploy path', () => {
+    expect(() => base().targetAccountHash(AH2).buildFor1_5()).toThrow(
+      /targetAccountHash/
+    );
+  });
+
+  it('targetAccountHash then target sends to the public key on both paths', () => {
+    const b = base().targetAccountHash(AH2).target(PK);
+    const v1 = b.build().getTransactionV1()!.payload.fields.args;
+    expect(v1.getByName('target')?.publicKey?.toHex()).toBe(PK.toHex());
+    const dep = b.buildFor1_5().getDeploy()!.session.transfer!.args;
+    expect(dep.getByName('target')?.publicKey?.toHex()).toBe(PK.toHex());
+  });
+});
+
+describe('TransactionBuilder.payment', () => {
+  const make = () =>
+    new NativeTransferBuilder().from(PK).target(PK).amount('1');
+
+  it.each([1.5, -1, NaN, 2 ** 53])('rejects %s with a RangeError', v => {
+    expect(() => make().payment(v)).toThrow(RangeError);
+    expect(() => make().payment(v)).toThrow(/paymentAmount/);
+  });
+
+  const deployOf = (b: NativeTransferBuilder) =>
+    b.chainName('casper-test').buildFor1_5().getDeploy()!;
+
+  it('signs payment 0 as 0 on the Deploy path', () => {
+    const deploy = deployOf(make().payment(0));
+    expect(deploy.payment.getArgByName('amount')!.ui512!.toString()).toBe('0');
+  });
+
+  it('signs gas price tolerance 0 as gasPrice 0 on the Deploy path', () => {
+    expect(deployOf(make().payment(5, 0)).header.gasPrice).toBe(0);
+  });
+
+  it('throws on the Deploy path when payment() was not called', () => {
+    expect(() => deployOf(make())).toThrow('PaymentAmount is not specified');
+  });
+
+  it('builds with the largest safe integer on the V1 path', () => {
+    const tx = make()
+      .chainName('casper-test')
+      .payment(Number.MAX_SAFE_INTEGER)
+      .build();
+    expect(
+      tx.getTransactionV1()!.payload.pricingMode.paymentLimited?.paymentAmount
+    ).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it('accepts a safe integer', () => {
+    const tx = make().chainName('casper-test').payment(100_000_000).build();
+    expect(
+      tx.getTransactionV1()!.payload.pricingMode.paymentLimited?.paymentAmount
+    ).toBe(100000000);
+  });
+});
+
+describe('auction builders buildFor1_5 contract hash', () => {
+  const HASH = 'ab'.repeat(32);
+  const builders: [string, () => any][] = [
+    [
+      'AddBid',
+      () =>
+        new NativeAddBidBuilder().validator(PK).amount('1').delegationRate(5)
+    ],
+    ['WithdrawBid', () => new NativeWithdrawBidBuilder().validator(PK)],
+    ['Delegate', () => new NativeDelegateBuilder().validator(PK).amount('1')],
+    ['Undelegate', () => new NativeUndelegateBuilder().validator(PK)],
+    [
+      'Redelegate',
+      () => new NativeRedelegateBuilder().validator(PK).newValidator(PK)
+    ],
+    ['ActivateBid', () => new NativeActivateBidBuilder().validator(PK)]
+  ];
+  const configure = (b: any) => b.from(PK).payment(100_000_000);
+
+  it.each(builders)('%s throws for an unknown chain', (_name, make) => {
+    const b = configure(make()).chainName('casper-net-1');
+    expect(() => b.buildFor1_5()).toThrow(/casper-net-1/);
+  });
+
+  it.each(builders)('%s calls an explicit contractHash', (_name, make) => {
+    const b = configure(make()).chainName('casper-net-1').contractHash(HASH);
+    const deploy = b.buildFor1_5().getDeploy()!;
+    expect(deploy.session.storedContractByHash!.hash.hash.toHex()).toBe(HASH);
+  });
+
+  it('makeAuctionManagerDeploy throws for DevNet', () => {
+    expect(() =>
+      makeAuctionManagerDeploy({
+        contractEntryPoint: AuctionManagerEntryPoint.delegate,
+        delegatorPublicKeyHex: PK_HEX,
+        validatorPublicKeyHex: PK_HEX,
+        amount: '1',
+        chainName: CasperNetworkName.DevNet
+      } as any)
+    ).toThrow(/dev-net/);
   });
 });

@@ -99,6 +99,70 @@ describe('CasperNetwork.create', () => {
       )
     ).to.throw('Auction contract hash is required');
   });
+
+  const delegate = (network: CasperNetwork) =>
+    network.createDelegateTransaction(
+      SENDER,
+      VALIDATOR,
+      CasperNetworkName.Testnet,
+      '500000000000',
+      2_500_000_000,
+      1_800_000
+    );
+
+  it('resolves apiVersion 2 from a "3.x" status', async () => {
+    const getStatus = vi
+      .fn()
+      .mockResolvedValue({ apiVersion: '3.0.0' } as never);
+    const network = await CasperNetwork.create(mockRpcClient({ getStatus }));
+
+    expect(() => delegate(network)).not.to.throw();
+  });
+
+  it('rejects when the status apiVersion is not a version', async () => {
+    const getStatus = vi
+      .fn()
+      .mockResolvedValue({ apiVersion: 'unknown' } as never);
+
+    await expect(
+      CasperNetwork.create(mockRpcClient({ getStatus }))
+    ).rejects.toThrow('unknown');
+  });
+
+  it('uses explicit apiVersion 2 without calling getStatus', async () => {
+    const getStatus = vi.fn();
+    const network = await CasperNetwork.create(mockRpcClient({ getStatus }), 2);
+
+    expect(getStatus).not.toHaveBeenCalled();
+    expect(() => delegate(network)).not.to.throw();
+  });
+
+  it('treats explicit apiVersion 3 as Casper 2.x', async () => {
+    const created = await CasperNetwork.create(mockRpcClient(), 3);
+
+    expect(() => delegate(created)).not.to.throw();
+    expect(() =>
+      delegate(new CasperNetwork(mockRpcClient(), 3))
+    ).not.to.throw();
+  });
+
+  it('rejects explicit apiVersion 0 with RangeError and no getStatus call', async () => {
+    const getStatus = vi.fn();
+
+    await expect(
+      CasperNetwork.create(mockRpcClient({ getStatus }), 0)
+    ).rejects.toThrow(RangeError);
+    expect(getStatus).not.toHaveBeenCalled();
+  });
+
+  it.each([1.5, -1, NaN])(
+    'constructor throws RangeError for apiVersion %s',
+    apiVersion => {
+      expect(() => new CasperNetwork(mockRpcClient(), apiVersion)).to.throw(
+        RangeError
+      );
+    }
+  );
 });
 
 describe('createDelegateTransaction', () => {
@@ -406,6 +470,37 @@ describe('createTransferTransaction', () => {
     expectBytesEqual(
       tx.getDeploy()!.session.bytes(),
       expected.getDeploy()!.session.bytes()
+    );
+  });
+
+  const transfer = (apiVersion: number, id?: string) =>
+    new CasperNetwork(mockRpcClient(), apiVersion).createTransferTransaction(
+      SENDER,
+      VALIDATOR,
+      CasperNetworkName.Testnet,
+      '25000000000',
+      100_500_000,
+      1_800_000,
+      id
+    );
+
+  it('sends no id when id is omitted on Casper 2.x', () => {
+    const args = transfer(2).getTransactionV1()!.payload.fields.args;
+    expect(args.getByName('id')).toBeUndefined();
+  });
+
+  it('sends id None when id is omitted on Casper 1.5.x', () => {
+    const id = transfer(1).getDeploy()!.session.transfer!.args.getByName('id');
+    expect(id?.option?.isEmpty()).toBe(true);
+  });
+
+  it.each([2, 1])('keeps an id above 2^53 exact on apiVersion %s', v => {
+    const tx = transfer(v, '9007199254740993');
+    const args = tx.getDeploy()
+      ? tx.getDeploy()!.session.transfer!.args
+      : tx.getTransactionV1()!.payload.fields.args;
+    expect(args.getByName('id')?.option?.inner?.ui64?.toString()).toBe(
+      '9007199254740993'
     );
   });
 });
@@ -792,14 +887,14 @@ describe('queryLatestBalance', () => {
     expect(queryLatestBalance).toHaveBeenCalledWith(identifier);
   });
 
-  it('returns undefined on Casper 1.5.x without a purse URef', async () => {
+  it('rejects on Casper 1.5.x without a purse URef', async () => {
     const getLatestBalance = vi.fn();
     const network = new CasperNetwork(mockRpcClient({ getLatestBalance }), 1);
     const identifier = PurseIdentifier.fromPublicKey(SENDER);
 
-    const result = await network.queryLatestBalance(identifier);
-
-    expect(result).to.be.undefined;
+    await expect(network.queryLatestBalance(identifier)).rejects.toThrow(
+      'supports only a purse URef'
+    );
     expect(getLatestBalance).not.toHaveBeenCalled();
   });
 

@@ -18,6 +18,7 @@ import {
   CLValueParser,
   Transaction
 } from '../../types';
+import { deploysWithFractionalTtlJson } from '../data';
 
 describe('Deploy', () => {
   it('should stringify/parse DeployHeader correctly', async function () {
@@ -339,5 +340,72 @@ describe('Deploy', () => {
       (33 + 65);
 
     expect(Deploy.getDeploySizeInBytes(deploy)).to.equal(expected);
+  });
+
+  const deployJson = (): any => {
+    const sender = PrivateKey.generate(KeyAlgorithm.ED25519);
+    const recipient = PrivateKey.generate(KeyAlgorithm.ED25519);
+    const session = new ExecutableDeployItem();
+    session.transfer = TransferDeployItem.newTransfer(
+      '1',
+      recipient.publicKey,
+      undefined,
+      1
+    );
+    const header = new DeployHeader(
+      'test-network',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      sender.publicKey,
+      undefined
+    );
+    const deploy = Deploy.makeDeploy(
+      header,
+      ExecutableDeployItem.standardPayment('100000000'),
+      session
+    );
+    return Deploy.toJSON(deploy);
+  };
+
+  it('fromJSON keeps a valid header timestamp', () => {
+    const json = deployJson();
+    expect(Deploy.fromJSON(json).header.timestamp.toJSON()).toBe(
+      json.header.timestamp
+    );
+  });
+
+  it.each([['1'], ['2026-02-30T00:00:00.000Z'], ['2026-01-01T00:00:00.000']])(
+    'fromJSON rejects header timestamp %j',
+    value => {
+      const json = deployJson();
+      json.header.timestamp = value;
+      expect(() => Deploy.fromJSON(json)).toThrow(
+        /^Serialization error: .*Timestamp must be a UTC ISO 8601 string/
+      );
+    }
+  );
+});
+
+describe('TTL with fractional seconds, as 5.x wrote it', () => {
+  it.each([
+    ['ttl1500ms', 1500],
+    ['ttl1800001ms', 1800001],
+    ['ttl9015250ms', 9015250]
+  ] as const)('loads %s', (name, ms) => {
+    const json = deploysWithFractionalTtlJson[name];
+    const deploy = Deploy.fromJSON(json);
+
+    expect(deploy.header.ttl.toMilliseconds()).to.equal(ms);
+    expect(deploy.hash.toHex()).to.equal(json.hash);
+  });
+
+  it('writes the TTL back in whole units and keeps the hash', () => {
+    const json = deploysWithFractionalTtlJson.ttl1800001ms;
+    const written = Deploy.toJSON(Deploy.fromJSON(json)) as any;
+
+    expect(written.header.ttl).to.equal('30m 1ms');
+    expect(written.hash).to.equal(json.hash);
   });
 });

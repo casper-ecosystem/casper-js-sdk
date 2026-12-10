@@ -16,6 +16,7 @@ import {
   Transaction
 } from '../types';
 import { CasperNetworkName } from '../@types';
+import { isCasper2OrLater, parseGasPrice, parsePaymentAmount } from './params';
 
 export interface IMakeCep18TransferDeployParams {
   contractPackageHash: string;
@@ -47,7 +48,7 @@ export interface IMakeCep18TransferDeployParams {
  * @param params.ttl - (Optional) The time-to-live (TTL) for the `Deploy` in milliseconds.
  *                      Specifies how long the `Deploy` is valid before it expires.
  *                      Defaults 1800000 (30 minutes)
- * @param params.timestamp - (Optional) The timestamp in ISO 8601 format
+ * @param params.timestamp - (Optional) The timestamp as a UTC ISO 8601 string, `YYYY-MM-DDTHH:MM:SS[.fff]Z`; any other form throws
  *
  * @returns A promise that resolves to the created Deploy instance, ready to be sent to the Casper network.
  *
@@ -78,6 +79,9 @@ export const makeCep18TransferDeploy = ({
   timestamp,
   gasPrice = 1
 }: IMakeCep18TransferDeployParams): Deploy => {
+  parsePaymentAmount(paymentAmount);
+  parseGasPrice(gasPrice);
+
   const senderPublicKey = PublicKey.newPublicKey(senderPublicKeyHex);
   const recipientPublicKey = PublicKey.newPublicKey(recipientPublicKeyHex);
 
@@ -112,8 +116,7 @@ export const makeCep18TransferDeploy = ({
   return Deploy.makeDeploy(deployHeader, payment, session);
 };
 
-interface IMakeCep18TransferTransactionParams
-  extends IMakeCep18TransferDeployParams {
+interface IMakeCep18TransferTransactionParams extends IMakeCep18TransferDeployParams {
   casperNetworkApiVersion: string;
 }
 
@@ -129,13 +132,13 @@ export const makeCep18TransferTransaction = ({
   casperNetworkApiVersion,
   gasPrice = 1
 }: IMakeCep18TransferTransactionParams): Transaction => {
-  if (casperNetworkApiVersion.startsWith('2.')) {
+  if (isCasper2OrLater(casperNetworkApiVersion)) {
     let txBuilder = new ContractCallBuilder()
       .byPackageHash(contractPackageHash)
       .entryPoint('transfer')
       .from(PublicKey.fromHex(senderPublicKeyHex))
       .chainName(chainName)
-      .payment(Number(paymentAmount), gasPrice)
+      .payment(parsePaymentAmount(paymentAmount), parseGasPrice(gasPrice))
       .ttl(ttl)
       .runtimeArgs(
         Args.fromMap({
@@ -166,7 +169,8 @@ export const makeCep18TransferTransaction = ({
         paymentAmount,
         chainName,
         ttl,
-        timestamp
+        timestamp,
+        gasPrice
       })
     );
   }

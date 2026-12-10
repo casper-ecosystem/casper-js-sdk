@@ -32,9 +32,9 @@ import {
   TransferDeployItem
 } from './ExecutableDeployItem';
 import { Deploy, DeployHeader } from './Deploy';
-import { AuctionManagerContractHashMap } from '../utils';
-import { toError } from '../utils/errors';
-import { AuctionManagerEntryPoint, CasperNetworkName } from '../@types';
+import { resolveAuctionContractHash } from '../utils/auction-contract';
+import { toU64String } from '../utils/params';
+import { AuctionManagerEntryPoint } from '../@types';
 
 /**
  * Abstract base class for building Transaction V1 instances.
@@ -133,6 +133,11 @@ abstract class TransactionBuilder<T extends TransactionBuilder<T>> {
    * @returns The builder instance for method chaining
    */
   public payment(paymentAmount: number, gasPriceTolerance = 1): T {
+    if (!Number.isSafeInteger(paymentAmount) || paymentAmount < 0) {
+      throw new RangeError(
+        `Invalid paymentAmount ${paymentAmount}: expected a non-negative safe integer of motes`
+      );
+    }
     const pricingMode = new PricingMode();
     const paymentLimited = new PaymentLimitedMode();
     paymentLimited.standardPayment = true;
@@ -157,9 +162,10 @@ abstract class TransactionBuilder<T extends TransactionBuilder<T>> {
     deployHeader.timestamp = this._timestamp;
     deployHeader.ttl = this._ttl;
 
-    if (this._pricingMode.paymentLimited?.gasPriceTolerance) {
-      deployHeader.gasPrice =
-        this._pricingMode.paymentLimited?.gasPriceTolerance;
+    const gasPriceTolerance =
+      this._pricingMode?.paymentLimited?.gasPriceTolerance;
+    if (gasPriceTolerance !== undefined) {
+      deployHeader.gasPrice = gasPriceTolerance;
     }
 
     return deployHeader;
@@ -173,13 +179,12 @@ abstract class TransactionBuilder<T extends TransactionBuilder<T>> {
    * @protected
    */
   protected _getStandardPayment(): ExecutableDeployItem {
-    if (!this._pricingMode?.paymentLimited?.paymentAmount) {
+    const paymentAmount = this._pricingMode?.paymentLimited?.paymentAmount;
+    if (paymentAmount === undefined) {
       throw new Error('PaymentAmount is not specified');
     }
 
-    return ExecutableDeployItem.standardPayment(
-      this._pricingMode.paymentLimited.paymentAmount.toString()
-    );
+    return ExecutableDeployItem.standardPayment(paymentAmount.toString());
   }
 
   /**
@@ -223,10 +228,10 @@ abstract class TransactionBuilder<T extends TransactionBuilder<T>> {
  */
 export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuilder> {
   private _target!: CLValue;
-  private _publicKey: PublicKey;
+  private _publicKey?: PublicKey;
   private _amount: CLValue = CLValue.newCLUInt512('0');
   private _amountRow: BigNumber | string = '0';
-  private _idTransfer?: number;
+  private _idTransfer?: string;
 
   constructor() {
     super();
@@ -255,6 +260,7 @@ export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuil
    * @returns The builder instance for method chaining
    */
   public targetAccountHash(accountHashKey: AccountHash): NativeTransferBuilder {
+    this._publicKey = undefined;
     this._target = CLValue.newCLByteArray(accountHashKey.toBytes());
     return this;
   }
@@ -274,11 +280,15 @@ export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuil
   /**
    * Sets the transfer ID for tracking purposes.
    *
-   * @param id - A unique identifier for this transfer
+   * @param id - A unique u64 identifier for this transfer; `null` or `''` means no id
    * @returns The builder instance for method chaining
+   * @throws {RangeError} If the id is not an integer from 0 to 2^64 - 1
    */
-  public id(id: number): NativeTransferBuilder {
-    this._idTransfer = id;
+  public id(id: BigNumberish): NativeTransferBuilder {
+    this._idTransfer =
+      id === null || id === undefined || id === ''
+        ? undefined
+        : toU64String(id, 'id');
     return this;
   }
 
@@ -293,7 +303,7 @@ export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuil
     runtimeArgs.insert('target', this._target);
     runtimeArgs.insert('amount', this._amount);
 
-    if (this._idTransfer) {
+    if (this._idTransfer !== undefined) {
       runtimeArgs.insert(
         'id',
         CLValue.newCLOption(CLValue.newCLUint64(this._idTransfer))
@@ -311,6 +321,11 @@ export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuil
    * @returns A Transaction object compatible with Casper 1.5
    */
   public buildFor1_5(): Transaction {
+    if (!this._publicKey) {
+      throw new Error(
+        'buildFor1_5() needs a public-key recipient; a recipient set with targetAccountHash() cannot be sent as a Deploy'
+      );
+    }
     const session = new ExecutableDeployItem();
     session.transfer = TransferDeployItem.newTransfer(
       this._amountRow,
@@ -319,20 +334,9 @@ export class NativeTransferBuilder extends TransactionBuilder<NativeTransferBuil
       this._idTransfer
     );
 
-    let payment: ExecutableDeployItem;
-    try {
-      payment = this._getStandardPayment();
-    } catch (error) {
-      if (toError(error).message === 'PaymentAmount is not specified') {
-        payment = ExecutableDeployItem.standardPayment('100000000'); // Assign default payment value
-      } else {
-        throw error;
-      }
-    }
-
     const deploy = Deploy.makeDeploy(
       this._getDefaultDeployHeader(),
-      payment,
+      this._getStandardPayment(),
       session
     );
 
@@ -519,16 +523,10 @@ export class NativeAddBidBuilder extends TransactionBuilder<NativeAddBidBuilder>
 
     this._runtimeArgs = runtimeArgs;
 
-    const contractHash =
-      this._contractHash ??
-      AuctionManagerContractHashMap[this._chainName as CasperNetworkName] ??
-      AuctionManagerContractHashMap.casper;
-
-    if (!contractHash) {
-      throw new Error(
-        `Contract hash is undefined. Check _contractHash or _chainName: ${this._chainName}`
-      );
-    }
+    const contractHash = resolveAuctionContractHash(
+      this._chainName,
+      this._contractHash
+    );
 
     const session = new ExecutableDeployItem();
     session.storedContractByHash = new StoredContractByHash(
@@ -623,16 +621,10 @@ export class NativeWithdrawBidBuilder extends TransactionBuilder<NativeWithdrawB
       amount: this._amount
     });
 
-    const contractHash =
-      this._contractHash ??
-      AuctionManagerContractHashMap[this._chainName as CasperNetworkName] ??
-      AuctionManagerContractHashMap.casper;
-
-    if (!contractHash) {
-      throw new Error(
-        `Contract hash is undefined. Check _contractHash or _chainName: ${this._chainName}`
-      );
-    }
+    const contractHash = resolveAuctionContractHash(
+      this._chainName,
+      this._contractHash
+    );
 
     const session = new ExecutableDeployItem();
     session.storedContractByHash = new StoredContractByHash(
@@ -732,16 +724,10 @@ export class NativeDelegateBuilder extends TransactionBuilder<NativeDelegateBuil
       throw new Error('Initiator addr is not specified');
     }
 
-    const contractHash =
-      this._contractHash ??
-      AuctionManagerContractHashMap[this._chainName as CasperNetworkName] ??
-      AuctionManagerContractHashMap.casper;
-
-    if (!contractHash) {
-      throw new Error(
-        `Contract hash is undefined. Check _contractHash or _chainName: ${this._chainName}`
-      );
-    }
+    const contractHash = resolveAuctionContractHash(
+      this._chainName,
+      this._contractHash
+    );
 
     const session = new ExecutableDeployItem();
     session.storedContractByHash = new StoredContractByHash(
@@ -845,16 +831,10 @@ export class NativeUndelegateBuilder extends TransactionBuilder<NativeUndelegate
       throw new Error('Initiator addr is not specified');
     }
 
-    const contractHash =
-      this._contractHash ??
-      AuctionManagerContractHashMap[this._chainName as CasperNetworkName] ??
-      AuctionManagerContractHashMap.casper;
-
-    if (!contractHash) {
-      throw new Error(
-        `Contract hash is undefined. Check _contractHash or _chainName: ${this._chainName}`
-      );
-    }
+    const contractHash = resolveAuctionContractHash(
+      this._chainName,
+      this._contractHash
+    );
 
     const session = new ExecutableDeployItem();
     session.storedContractByHash = new StoredContractByHash(
@@ -973,16 +953,10 @@ export class NativeRedelegateBuilder extends TransactionBuilder<NativeRedelegate
       throw new Error('Initiator addr is not specified');
     }
 
-    const contractHash =
-      this._contractHash ??
-      AuctionManagerContractHashMap[this._chainName as CasperNetworkName] ??
-      AuctionManagerContractHashMap.casper;
-
-    if (!contractHash) {
-      throw new Error(
-        `Contract hash is undefined. Check _contractHash or _chainName: ${this._chainName}`
-      );
-    }
+    const contractHash = resolveAuctionContractHash(
+      this._chainName,
+      this._contractHash
+    );
 
     const session = new ExecutableDeployItem();
     session.storedContractByHash = new StoredContractByHash(
@@ -1067,16 +1041,10 @@ export class NativeActivateBidBuilder extends TransactionBuilder<NativeActivateB
       validator: this._validator
     });
 
-    const contractHash =
-      this._contractHash ??
-      AuctionManagerContractHashMap[this._chainName as CasperNetworkName] ??
-      AuctionManagerContractHashMap.casper;
-
-    if (!contractHash) {
-      throw new Error(
-        `Contract hash is undefined. Check _contractHash or _chainName: ${this._chainName}`
-      );
-    }
+    const contractHash = resolveAuctionContractHash(
+      this._chainName,
+      this._contractHash
+    );
 
     const session = new ExecutableDeployItem();
     session.storedContractByHash = new StoredContractByHash(
