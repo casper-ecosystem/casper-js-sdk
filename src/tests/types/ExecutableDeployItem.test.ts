@@ -239,6 +239,22 @@ describe('ExecutableDeployItem', () => {
   });
 });
 
+describe('non-ASCII strings', () => {
+  it('StoredContractByHash frames the entry point by UTF-8 byte length', () => {
+    const item = new StoredContractByHash(contractHash, 'é', Args.fromMap({}));
+    expect(hex(item.bytes())).toBe(
+      'ab'.repeat(32) + '02000000c3a9' + '00000000'
+    );
+  });
+
+  it('StoredContractByName frames name and entry point by UTF-8 byte length', () => {
+    const item = new StoredContractByName('é', 'é', Args.fromMap({}));
+    expect(hex(item.bytes())).toBe(
+      '02000000c3a9' + '02000000c3a9' + '00000000'
+    );
+  });
+});
+
 describe('TransferDeployItem.newTransfer id', () => {
   const pk = PrivateKey.generate(KeyAlgorithm.ED25519).publicKey;
 
