@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 
+- `Timestamp.fromJSON()` and the transfer and auction helpers' `timestamp` accepted formats other than `YYYY-MM-DDTHH:MM:SS[.fff]Z`
 - Deploy `payment` and `session` with more than one variant were accepted; parsing and `ExecutableDeployItem.bytes()` / `getArgs()` now throw
 - `ExecutableDeployItem.bytes()` serialized an item with no variant, or with missing `args`, instead of throwing
 - Contract package `version: 0` serialized as `None` in `StoredVersionedContractByHash` and `StoredVersionedContractByName`
