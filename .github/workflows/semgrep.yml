@@ -13,7 +13,8 @@ permissions:
 jobs:
   semgrep:
     runs-on: ubuntu-latest
-    container: semgrep/semgrep
+    # Engine pinned; rules still come from the registry each run.
+    container: semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1

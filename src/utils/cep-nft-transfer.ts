@@ -18,6 +18,13 @@ import {
   Transaction
 } from '../types';
 import { CasperNetworkName, NFTTokenStandard } from '../@types';
+import { isCasper2OrLater, parseGasPrice, parsePaymentAmount } from './params';
+
+function getNftTransferEntryPoint(
+  nftStandard: NFTTokenStandard
+): 'transfer' | 'transfer_from' {
+  return nftStandard === NFTTokenStandard.CEP95 ? 'transfer_from' : 'transfer';
+}
 
 export interface IMakeNftTransferDeployParams {
   nftStandard: NFTTokenStandard;
@@ -80,6 +87,9 @@ export const makeNftTransferDeploy = ({
   timestamp,
   gasPrice = 1
 }: IMakeNftTransferDeployParams): Deploy => {
+  parsePaymentAmount(paymentAmount);
+  parseGasPrice(gasPrice);
+
   const senderPublicKey = PublicKey.newPublicKey(senderPublicKeyHex);
 
   const args = getRuntimeArgsForNftTransfer({
@@ -94,7 +104,7 @@ export const makeNftTransferDeploy = ({
 
   session.storedVersionedContractByHash = new StoredVersionedContractByHash(
     ContractHash.newContract(contractPackageHash),
-    'transfer',
+    getNftTransferEntryPoint(nftStandard),
     args
   );
 
@@ -131,16 +141,14 @@ export const makeNftTransferTransaction = ({
   casperNetworkApiVersion,
   gasPrice = 1
 }: IMakeNftTransferTransactionParams): Transaction => {
-  if (casperNetworkApiVersion.startsWith('2.')) {
+  if (isCasper2OrLater(casperNetworkApiVersion)) {
     let txBuilder = new ContractCallBuilder()
       .byPackageHash(contractPackageHash)
-      .entryPoint(
-        nftStandard === NFTTokenStandard.CEP95 ? 'transfer_from' : 'transfer'
-      )
+      .entryPoint(getNftTransferEntryPoint(nftStandard))
       .from(PublicKey.fromHex(senderPublicKeyHex))
       .chainName(chainName)
       .ttl(ttl)
-      .payment(Number(paymentAmount), gasPrice)
+      .payment(parsePaymentAmount(paymentAmount), parseGasPrice(gasPrice))
       .runtimeArgs(
         getRuntimeArgsForNftTransfer({
           nftStandard,
@@ -168,7 +176,8 @@ export const makeNftTransferTransaction = ({
         ttl,
         tokenId,
         tokenHash,
-        timestamp
+        timestamp,
+        gasPrice
       })
     );
   }
@@ -239,6 +248,12 @@ export const getRuntimeArgsForCep78Transfer = ({
   IMakeNftTransferDeployParams,
   'tokenId' | 'recipientPublicKeyHex' | 'tokenHash' | 'senderPublicKeyHex'
 >) => {
+  if (tokenId && tokenHash) {
+    throw new Error(
+      'Pass either tokenId or tokenHash for a CEP-78 transfer, not both'
+    );
+  }
+
   const runtimeArgs = Args.fromMap({
     target_key: CLValue.newCLKey(
       Key.createByType(
@@ -258,11 +273,13 @@ export const getRuntimeArgsForCep78Transfer = ({
 
   if (tokenId) {
     try {
+      const tokenIdValue = CLValue.newCLUint64(tokenId);
+      tokenIdValue.bytes();
       runtimeArgs.insert(
         'is_hash_identifier_mode',
         CLValue.newCLValueBool(false)
       );
-      runtimeArgs.insert('token_id', CLValue.newCLUint64(tokenId));
+      runtimeArgs.insert('token_id', tokenIdValue);
     } catch {
       throw new Error(
         'Invalid "tokenId" value. It should be uint64. Consider to use "tokenHash" param'

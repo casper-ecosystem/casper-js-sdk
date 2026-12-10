@@ -17,7 +17,7 @@ import {
   CLValue,
   Transaction
 } from '../../types';
-import { nonCanonicalDeploysJson } from '../data';
+import { deploysWithFractionalTtlJson, nonCanonicalDeploysJson } from '../data';
 import { transactionWithListU8 } from '../data/transaction';
 
 describe('Deploy', () => {
@@ -363,5 +363,27 @@ describe('Deploy', () => {
     expect(() => Transaction.fromJSON(json)).to.throw(
       "The JSON can't be parsed as a Transaction."
     );
+  });
+});
+
+describe('TTL with fractional seconds, as 5.x wrote it', () => {
+  it.each([
+    ['ttl1500ms', 1500],
+    ['ttl1800001ms', 1800001],
+    ['ttl9015250ms', 9015250]
+  ] as const)('loads %s', (name, ms) => {
+    const json = deploysWithFractionalTtlJson[name];
+    const deploy = Deploy.fromJSON(json);
+
+    expect(deploy.header.ttl.toMilliseconds()).to.equal(ms);
+    expect(deploy.hash.toHex()).to.equal(json.hash);
+  });
+
+  it('writes the TTL back in whole units and keeps the hash', () => {
+    const json = deploysWithFractionalTtlJson.ttl1800001ms;
+    const written = Deploy.toJSON(Deploy.fromJSON(json)) as any;
+
+    expect(written.header.ttl).to.equal('30m 1ms');
+    expect(written.hash).to.equal(json.hash);
   });
 });
