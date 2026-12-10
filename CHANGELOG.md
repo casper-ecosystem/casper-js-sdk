@@ -63,6 +63,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - With custom headers set, `HttpHandler` sends them only to the endpoint's origin; 301/302/303 redirects reject
 - Network errors no longer expose request headers, URL credentials or the query string
 - SSE parse errors name the payload that failed and carry its cause
+- `Args` JSON accepted non-string arg names
+- `deserializeArgs()` returned `undefined` on a duplicate or malformed arg name
+- `Args.fromBytes()` accepted duplicate arg names and trailing bytes
+- `NamedArg.fromBytes()` accepted invalid UTF-8 in arg names and dropped a leading BOM
+- `Args.fromNamedArgs()` dropped an arg named `__proto__` and reordered integer-like names
+- `CLValueString` decoding accepted invalid UTF-8
+- `CLValueString.bytes()` wrote the UTF-16 length instead of the UTF-8 byte length
+- `CLValueString.fromBytes()` accepted a length prefix longer than the input
+- `TransactionEntryPoint.fromBytes()` failed to decode custom entry points
 - `makeCsprTransferTransaction()` dropped memo `"0"` and non-numeric memos, and rewrote `"1e3"`
 - `NativeTransferBuilder`, `CasperNetwork.createTransferTransaction()` and `TransferDeployItem.newTransfer()` dropped transfer id `0`
 - `NativeTransferBuilder.buildFor1_5()` used the `target()` key after `targetAccountHash()`
@@ -96,6 +105,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `CasperNetwork` and `CasperNetwork.create()` throw `RangeError` for an `apiVersion` of `0`, `NaN` or a non-integer
 - `AuctionManagerContractHashMap[CasperNetworkName.DevNet]` is empty
 - The `make*Deploy()` and `make*Transaction()` helpers throw for a `gasPrice` outside 1–255
+- RPC and SSE results with unparseable deploy args fail to parse instead of returning `args: undefined`
+- RPC response parse errors include the underlying reason
 
 ### Removed
 

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { BigNumber } from '@ethersproject/bignumber';
 
 import {
@@ -174,5 +174,54 @@ describe('ByteConverters', () => {
         'out-of-bounds'
       );
     });
+  });
+});
+
+describe('module load', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  // React Native polyfills such as fast-text-encoding throw on `fatal: true`.
+  it('does not construct a TextDecoder while the SDK is imported', async () => {
+    vi.stubGlobal(
+      'TextDecoder',
+      class {
+        constructor() {
+          throw new Error('TextDecoder constructed at import');
+        }
+      }
+    );
+    vi.resetModules();
+    await expect(import('../../types')).resolves.toBeDefined();
+  });
+
+  it('decodes strings strictly when TextDecoder rejects `fatal`', async () => {
+    vi.stubGlobal(
+      'TextDecoder',
+      class {
+        constructor(_label?: string, options?: { fatal?: boolean }) {
+          if (options?.fatal) throw new RangeError('fatal is unsupported');
+        }
+      }
+    );
+    vi.resetModules();
+    const { CLValue, CLValueParser, NamedArg } = await import('../../types');
+
+    const str = CLValue.newCLString('\uFEFFé😀');
+    const decoded = CLValueParser.fromBytesWithType(
+      CLValueParser.toBytesWithType(str)
+    );
+    expect(decoded.result.toString()).toBe('\uFEFFé😀');
+
+    const arg = new NamedArg('amount', CLValue.newCLUint8(1));
+    expect(NamedArg.fromBytes(arg.toBytes()).name).toBe('amount');
+
+    expect(() =>
+      CLValueParser.fromBytesWithType(
+        Buffer.from('0500000001000000ff0a', 'hex')
+      )
+    ).toThrow('Invalid UTF-8 string');
   });
 });

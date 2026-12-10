@@ -4,10 +4,60 @@ import { jsonMapMember, jsonObject } from 'typedjson';
 import { CLValue, CLValueParser } from './clvalue';
 import {
   expandBuffer,
+  fromBytesString,
   toBytesString,
   toBytesU32,
   writeInteger
 } from './ByteConverters';
+
+function isWellFormedUtf16(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const next = s.charCodeAt(i + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return false;
+      i++;
+    } else if (c >= 0xdc00 && c <= 0xdfff) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Throws unless `name` is a string that encodes to UTF-8 without substitution. */
+function assertArgName(name: unknown): asserts name is string {
+  if (typeof name !== 'string') {
+    throw new Error(`Invalid arg name: expected a string, got ${typeof name}`);
+  }
+  if (!isWellFormedUtf16(name)) {
+    throw new Error('Invalid arg name: not well-formed UTF-16');
+  }
+}
+
+function readNamedArg(bytes: Uint8Array): { arg: NamedArg; rest: Uint8Array } {
+  if (bytes.length < 4) {
+    throw new Error('NamedArg.fromBytes: input shorter than name length');
+  }
+  const nameLength = new DataView(
+    bytes.buffer,
+    bytes.byteOffset,
+    bytes.byteLength
+  ).getUint32(0, true);
+  if (4 + nameLength > bytes.length) {
+    throw new Error(
+      `NamedArg.fromBytes: name length ${nameLength} exceeds input`
+    );
+  }
+  let name: string;
+  try {
+    name = fromBytesString(bytes.subarray(4, 4 + nameLength));
+  } catch {
+    throw new Error('Invalid arg name: not valid UTF-8');
+  }
+  assertArgName(name);
+  const value = CLValueParser.fromBytesWithType(bytes.subarray(4 + nameLength));
+  return { arg: new NamedArg(name, value.result), rest: value.bytes };
+}
 
 /**
  * Represents a named argument with a name and associated `CLValue`, which can be serialized to bytes.
@@ -28,6 +78,7 @@ export class NamedArg {
    * @returns A `Uint8Array` containing the serialized argument name and value.
    */
   public toBytes(): Uint8Array {
+    assertArgName(this.name);
     const name = toBytesString(this.name);
     const value = CLValueParser.toBytesWithType(this.value);
     return concat([name, value]);
@@ -51,6 +102,7 @@ export class NamedArg {
    * ```
    */
   public static toBytesWithNamedArg(source: NamedArg): Uint8Array {
+    assertArgName(source.name);
     const bufferSize = 1024;
     let buffer = new ArrayBuffer(bufferSize);
     let view = new DataView(buffer);
@@ -81,22 +133,7 @@ export class NamedArg {
    * @returns A `NamedArg` instance.
    */
   public static fromBytes(bytes: Uint8Array): NamedArg {
-    let offset = 0;
-
-    const nameLength = new DataView(
-      bytes.buffer,
-      bytes.byteOffset,
-      bytes.byteLength
-    ).getUint32(offset, true);
-    offset += 4;
-    const nameBytes = bytes.slice(offset, offset + nameLength);
-    offset += nameLength;
-    const name = new TextDecoder().decode(nameBytes);
-
-    const valueBytes = bytes.slice(offset);
-    const value = CLValueParser.fromBytesWithType(valueBytes);
-
-    return new NamedArg(name, value.result);
+    return readNamedArg(Uint8Array.from(bytes)).arg;
   }
 }
 
@@ -113,19 +150,17 @@ const serRA = (map: Map<string, CLValue>) => {
  * Deserializes an array format to a map of arguments.
  * @param _arr - The array of key-value pairs to deserialize.
  * @returns A map containing each key-value pair.
- * @throws Error if a duplicate key is detected.
+ * @throws Error if a name is not a well-formed string or is duplicated.
  */
 const desRA = (_arr: any) => {
-  const parsed = new Map(
-    Array.from(_arr, ([key, value]) => {
-      const val = CLValueParser.fromJSON(value);
-      return [key, val];
-    })
-  );
-
-  if (parsed.size !== Array.from(_arr).length)
-    throw Error(`Duplicate key exists.`);
-
+  const parsed = new Map<string, CLValue>();
+  for (const [name, value] of Array.from<[unknown, any]>(_arr)) {
+    assertArgName(name);
+    if (parsed.has(name)) {
+      throw new Error(`Duplicate arg name: ${JSON.stringify(name)}`);
+    }
+    parsed.set(name, CLValueParser.fromJSON(value));
+  }
   return parsed;
 };
 
@@ -174,11 +209,9 @@ export class Args {
    * @returns A new `Args` instance.
    */
   public static fromNamedArgs(namedArgs: NamedArg[]): Args {
-    const args = namedArgs.reduce<Record<string, CLValue>>((pre, cur) => {
-      pre[cur.name] = cur.value;
-      return pre;
-    }, {});
-    return this.fromMap(args);
+    const map = new Map<string, CLValue>();
+    for (const { name, value } of namedArgs) map.set(name, value);
+    return new Args(map);
   }
 
   /**
@@ -211,32 +244,31 @@ export class Args {
    * @returns An `Args` instance.
    */
   public static fromBytes(bytes: Uint8Array): Args {
-    let offset = 0;
-
+    if (bytes.length < 4) {
+      throw new Error('Args.fromBytes: input shorter than argument count');
+    }
     const numArgs = new DataView(
       bytes.buffer,
       bytes.byteOffset,
       bytes.byteLength
-    ).getUint32(offset, true);
-    offset += 4;
+    ).getUint32(0, true);
+    // Copied so values that keep views (ByteArray, Hash) do not alias the caller's buffer;
+    // not `slice`, which returns a view on a Node Buffer.
+    let rest: Uint8Array = Uint8Array.from(bytes.subarray(4));
 
     const args = new Map<string, CLValue>();
 
     for (let i = 0; i < numArgs; i++) {
-      const namedArgBytes = bytes.slice(offset);
-      const namedArg = NamedArg.fromBytes(namedArgBytes);
+      const read = readNamedArg(rest);
+      if (args.has(read.arg.name)) {
+        throw new Error(`Duplicate arg name: ${JSON.stringify(read.arg.name)}`);
+      }
+      args.set(read.arg.name, read.arg.value);
+      rest = read.rest;
+    }
 
-      const nameLength = new DataView(
-        namedArgBytes.buffer,
-        namedArgBytes.byteOffset,
-        namedArgBytes.byteLength
-      ).getUint32(0, true);
-      const valueBytes = CLValueParser.toBytesWithType(namedArg.value);
-      const consumedBytes = 4 + nameLength + valueBytes.length;
-
-      offset += consumedBytes;
-
-      args.set(namedArg.name, namedArg.value);
+    if (rest.length > 0) {
+      throw new Error(`Args.fromBytes: ${rest.length} trailing byte(s)`);
     }
 
     return new Args(args);
