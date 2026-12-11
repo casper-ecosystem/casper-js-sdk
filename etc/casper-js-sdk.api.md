@@ -388,12 +388,14 @@ export class BlockBodyV2 {
 
 // @public
 export class BlockGlobalAddr {
-    constructor(blockTime?: object, messageCount?: object);
+    constructor(blockTime?: object, messageCount?: object, protocolVersion?: object, addressableEntity?: object);
+    addressableEntity?: object;
     blockTime?: object;
     static fromBytes(bytes: Uint8Array): IResultWithBytes<BlockGlobalAddr>;
     static fromJSON(json: string): BlockGlobalAddr;
     static fromString(source: string): BlockGlobalAddr;
     messageCount?: object;
+    protocolVersion?: object;
     toBytes(): Uint8Array;
     toJSON(): string;
     toPrefixedString(): string;
@@ -402,9 +404,13 @@ export class BlockGlobalAddr {
 // @public
 export enum BlockGlobalAddrTag {
     // (undocumented)
+    AddressableEntity = 3,
+    // (undocumented)
     BlockTime = 0,
     // (undocumented)
-    MessageCount = 1
+    MessageCount = 1,
+    // (undocumented)
+    ProtocolVersion = 2
 }
 
 // @public
@@ -569,7 +575,7 @@ export const byteArrayJsonSerializer: (bytes: Uint8Array) => string;
 
 // @public
 export class ByteCode {
-    constructor(V1CasperWasm?: Hash, isEmpty?: boolean);
+    constructor(V1CasperWasm?: Hash, isEmpty?: boolean, V2CasperWasm?: Hash);
     static fromBytes(bytes: Uint8Array): IResultWithBytes<ByteCode>;
     static fromJSON(data: string): ByteCode;
     isEmptyCode(): boolean;
@@ -1621,7 +1627,7 @@ export const deserializeArgs: (arr: any) => Args | undefined;
 export const deserializeDisabledVersions: (disabledVersions: [number, number][] | IDisabledVersion[]) => [number, number][];
 
 // @public
-export const deserializeRewards: (arr: any) => Map<any, any>;
+export const deserializeRewards: (json: unknown) => Map<any, any>;
 
 // @public
 export class Duration {
@@ -3063,7 +3069,7 @@ export class NamedKeyAddr {
     toPrefixedString(): string;
 }
 
-// @public
+// @public @deprecated
 export class NamedKeyKind {
     name: Args;
     namedKey: Args;
@@ -3202,9 +3208,15 @@ export class Operation {
 
 // @public
 export class Package {
-    disabledVersions: EntityVersionAndHash[];
-    groups: string[];
+    disabledVersionKeys?: EntityVersionKey[];
+    // @deprecated (undocumented)
+    get disabledVersions(): EntityVersionAndHash[];
+    set disabledVersions(value: EntityVersionAndHash[]);
+    // @deprecated (undocumented)
+    get groups(): string[];
+    set groups(names: string[]);
     lockStatus: string;
+    userGroups?: NamedUserGroup[];
     versions: EntityVersionAndHash[];
 }
 
@@ -4553,6 +4565,7 @@ export class Transfer {
     source: URef;
     target: URef;
     to?: AccountHash;
+    static toJSON(transfer: Transfer): any;
     transactionHash: TransactionHash;
 }
 
@@ -4644,7 +4657,9 @@ export class TransformKind {
     parseAsWriteDeployInfo(): DeployInfo;
     parseAsWriteMessage(): MessageChecksum;
     parseAsWriteMessageTopic(): MessageTopicSummary;
+    // @deprecated
     parseAsWriteNamedKey(): NamedKeyKind | null;
+    parseAsWriteNamedKeyValue(): NamedKeyValue;
     parseAsWritePackage(): Package;
     // Warning: (ae-forgotten-export) The symbol "WriteTransfer" needs to be exported by the entry point index.d.ts
     parseAsWriteTransfer(): WriteTransfer;

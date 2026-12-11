@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 
-import { Hash } from '../../../types';
+import { AccountHash, Hash } from '../../../types';
 
 const hashHex = 'ab'.repeat(32);
 const otherHashHex = 'cd'.repeat(32);
@@ -82,5 +82,49 @@ describe('Hash', () => {
     expect(hashes).to.have.length(2);
     expect(hashes[0].equals(a)).to.be.true;
     expect(hashes[1].equals(b)).to.be.true;
+  });
+});
+
+describe('Hash owns its bytes', () => {
+  it('constructor copies the input', () => {
+    const b = new Uint8Array(32);
+    const h = new Hash(b);
+    b[0] = 1;
+
+    expect(h.toHex().startsWith('00')).to.be.true;
+  });
+
+  it('toBytes returns a copy', () => {
+    const h = new Hash(new Uint8Array(32));
+    h.toBytes()[0] = 1;
+
+    expect(h.toHex().startsWith('00')).to.be.true;
+  });
+
+  it('fromBytes detaches from the source', () => {
+    const src = new Uint8Array(40);
+    const { result } = Hash.fromBytes(src);
+    src[0] = 1;
+
+    expect(result.toHex().startsWith('00')).to.be.true;
+  });
+
+  it('createHashArray detaches every element', () => {
+    const src = new Uint8Array(64);
+    const hashes = Hash.createHashArray(src);
+    src[0] = 1;
+    src[32] = 1;
+
+    expect(hashes[0].toHex().startsWith('00')).to.be.true;
+    expect(hashes[1].toHex().startsWith('00')).to.be.true;
+  });
+
+  it('a Hash subclass is detached too', () => {
+    const b = new Uint8Array(32);
+    const account = new AccountHash(new Hash(b));
+    b[0] = 1;
+    account.toBytes()[1] = 1;
+
+    expect(account.toHex().startsWith('0000')).to.be.true;
   });
 });

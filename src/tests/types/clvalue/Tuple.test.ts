@@ -176,3 +176,16 @@ describe('CLTuple with Unit members', () => {
     expect(value.map?.length()).to.eq(2);
   });
 });
+
+describe('CLTuple with a URef', () => {
+  it('Tuple2<URef,U8> round-trips', () => {
+    const json = {
+      cl_type: { Tuple2: ['URef', 'U8'] },
+      bytes: 'aa'.repeat(32) + '07' + '05'
+    };
+    const value = CLValueParser.fromJSON(json);
+    expect(value.tuple2!.inner1.uref!.access).to.eq(7);
+    expect(value.tuple2!.inner2.ui8!.toString()).to.eq('5');
+    expect(CLValueParser.toJSON(value)!.bytes).to.eq(json.bytes);
+  });
+});

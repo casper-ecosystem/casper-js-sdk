@@ -35,6 +35,16 @@ describe('EntityAddr', () => {
   });
 
   it.each([
+    `account-${hashHex}`,
+    `account-entity-${hashHex}`,
+    `xentity-account-${hashHex}`
+  ])('rejects %s without the entity- head', source => {
+    expect(() => EntityAddr.fromPrefixedString(source)).to.throw(
+      'invalid EntityAddr format'
+    );
+  });
+
+  it.each([
     ['system', `entity-system-${hashHex}`],
     ['account', `entity-account-${hashHex}`],
     ['contract', `entity-contract-${hashHex}`]

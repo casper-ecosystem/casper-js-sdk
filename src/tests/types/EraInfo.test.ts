@@ -116,4 +116,53 @@ describe('EraInfo', () => {
       'incorrect SeigniorageAllocation format structure'
     );
   });
+
+  describe('required fields and variants', () => {
+    const key =
+      '01000e6fce753895c0d08d5d6af62db4e9b0d070f10e69e2c6badf977b29bbeeee';
+    const delegatorKey =
+      '010136c394f11baa01e62a1610a87684085688c7db5c78e3053c98ff762ca38566';
+
+    it('parses a Validator allocation', () => {
+      const allocation = SeigniorageAllocation.fromJSON({
+        Validator: { validator_public_key: key, amount: '10' }
+      });
+      expect(allocation.validator?.validatorPublicKey.toHex()).to.equal(key);
+    });
+
+    it('throws when the validator key is missing', () => {
+      expect(() =>
+        SeigniorageAllocation.fromJSON({ Validator: { amount: '10' } })
+      ).to.throw();
+    });
+
+    it('throws when the validator amount is missing', () => {
+      expect(() =>
+        SeigniorageAllocation.fromJSON({
+          Validator: { validator_public_key: key }
+        })
+      ).to.throw();
+    });
+
+    it('throws when the 1.x delegator key is missing', () => {
+      expect(() =>
+        SeigniorageAllocation.fromJSON({
+          Delegator: { validator_public_key: key, amount: '1' }
+        })
+      ).to.throw();
+    });
+
+    it('throws when more than one variant is present', () => {
+      expect(() =>
+        SeigniorageAllocation.fromJSON({
+          Validator: { validator_public_key: key, amount: '10' },
+          Delegator: {
+            delegator_public_key: delegatorKey,
+            validator_public_key: key,
+            amount: '1'
+          }
+        })
+      ).to.throw('exactly one');
+    });
+  });
 });

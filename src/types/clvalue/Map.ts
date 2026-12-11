@@ -19,6 +19,7 @@ import {
   toBytesU512
 } from '../ByteConverters';
 import { Conversions } from '../Conversions';
+import { Key, KeyTypeID } from '../key';
 import { toError } from '../../utils/errors';
 
 const hex = (bytes: Uint8Array): string => Conversions.encodeBase16(bytes);
@@ -31,8 +32,17 @@ function typeMismatch(declared: CLType, actual: CLType): boolean {
   return declared.getTypeID() !== TypeID.Any && !sameType(declared, actual);
 }
 
-/** `value` encoded with every big uint in it canonical, so two encodings of one key compare equal. */
+/** A key's bytes with the padding the node drops on decode zeroed, so paddings of one key match. */
+function keyIdentityBytes(key: Key): Uint8Array {
+  const bytes = Uint8Array.from(key.bytes());
+  if (key.type === KeyTypeID.BlockGlobal) bytes.fill(0, 2);
+  if (key.type === KeyTypeID.RewardsHandling) bytes.fill(0, 1);
+  return bytes;
+}
+
+/** `value` encoded with every big uint and key padding in it canonical, so two encodings of one key compare equal. */
 function canonicalBytes(value: CLValue): Uint8Array {
+  if (value.key) return keyIdentityBytes(value.key);
   if (value.ui128) return toBytesU128(value.ui128.getValue());
   if (value.ui256) return toBytesU256(value.ui256.getValue());
   if (value.ui512) return toBytesU512(value.ui512.getValue());

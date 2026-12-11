@@ -1,5 +1,7 @@
 import { expect } from 'vitest';
 
+import { TypedJSON } from 'typedjson';
+
 import { BalanceHoldAddr, Hold, Key } from '../../../types';
 
 const purseAddr = Uint8Array.from(Array(32).fill(0xab));
@@ -58,5 +60,68 @@ describe('BalanceHoldAddr', () => {
     expect(parsedKey.balanceHold?.gas?.blockTime.getTime()).to.equal(
       blockTime.getTime()
     );
+  });
+});
+
+describe('BalanceHoldAddr strict strings', () => {
+  const H = 'cc'.repeat(32);
+  const BH = '00' + H + '0100000000000000';
+
+  it('parses the canonical string and prints it back', () => {
+    const key = Key.newKey('balance-hold-' + BH);
+    expect(key.balanceHold?.gas?.blockTime.getTime()).to.equal(1);
+    expect(key.toPrefixedString()).to.equal('balance-hold-' + BH);
+  });
+
+  it('rejects non-hex digits', () => {
+    expect(() => Key.newKey('balance-hold-' + BH.slice(0, -2) + 'zz')).to.throw(
+      'BalanceHoldAddr.fromString:'
+    );
+  });
+
+  it('rejects an odd or long string', () => {
+    expect(() => Key.newKey('balance-hold-' + BH + '0')).to.throw(
+      'BalanceHoldAddr.fromString:'
+    );
+    expect(() => Key.newKey('balance-hold-' + BH + '00')).to.throw(
+      'BalanceHoldAddr.fromString:'
+    );
+  });
+
+  it('rejects a block time beyond the Date range', () => {
+    const bytes = Uint8Array.from(
+      Buffer.from('00' + H + 'ffffffffffffff7f', 'hex')
+    );
+    expect(() => BalanceHoldAddr.fromBytes(bytes)).to.throw(
+      'BalanceHoldAddr.fromBytes:'
+    );
+  });
+
+  it('accepts the largest Date and round-trips it', () => {
+    const hex = '00' + H + '0000dcc208b21e00';
+    const addr = BalanceHoldAddr.fromString(hex);
+    expect(addr.gas?.blockTime.getTime()).to.equal(8.64e15);
+    expect(addr.toPrefixedString()).to.equal('balance-hold-' + hex);
+  });
+
+  it('Hold JSON block time is a Date', () => {
+    const hold = new TypedJSON(Hold).parse({
+      PurseAddr: Array(32).fill(1),
+      BlockTime: '2024-01-01T00:00:00.000Z'
+    });
+    expect(hold?.blockTime).to.be.instanceOf(Date);
+    expect(hold?.blockTime.getTime()).to.equal(1704067200000);
+  });
+
+  it('Hold JSON reports an unparseable block time to the error handler', () => {
+    const errors: Error[] = [];
+    const hold = new TypedJSON(Hold, {
+      errorHandler: e => errors.push(e)
+    }).parse({ PurseAddr: Array(32).fill(1), BlockTime: 'not a date' });
+
+    expect(errors.map(e => e.message).join('\n')).to.contain(
+      'Hold: invalid BlockTime'
+    );
+    expect(hold?.blockTime).to.be.undefined;
   });
 });

@@ -361,6 +361,31 @@ describe('CLValueList running out of input', () => {
   });
 });
 
+describe('CLValueList with URef elements', () => {
+  const A = 'aa'.repeat(32);
+  const B = 'bb'.repeat(32);
+
+  it('List<URef> round-trips', () => {
+    const json = {
+      cl_type: { List: 'URef' },
+      bytes: '02000000' + A + '07' + B + '01'
+    };
+    const value = CLValueParser.fromJSON(json);
+    expect(value.list!.elements).to.have.length(2);
+    expect(CLValueParser.toJSON(value)!.bytes).to.eq(json.bytes);
+  });
+
+  it('List<Key> with a URef key then a Hash key', () => {
+    const json = {
+      cl_type: { List: 'Key' },
+      bytes: '02000000' + '02' + A + '07' + '01' + B
+    };
+    const value = CLValueParser.fromJSON(json);
+    expect(value.list!.elements).to.have.length(2);
+    expect(CLValueParser.toJSON(value)!.bytes).to.eq(json.bytes);
+  });
+});
+
 describe('CLValueList decoding time over a wide element type', () => {
   it('does not re-walk the element type for every nested list', () => {
     const tree = (d: number): any =>
