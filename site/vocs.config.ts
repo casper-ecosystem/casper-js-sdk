@@ -1,26 +1,23 @@
-import { defineConfig } from 'vocs';
-import path from 'path';
-import { version } from '../package.json';
+import { defineConfig } from 'vocs/config';
+import { version } from '../package.json' with { type: 'json' };
+
+import { basePath } from './base-path.mjs';
 
 export default defineConfig({
   title: 'Casper JS SDK',
   description: 'TypeScript/JavaScript SDK for the Casper Network',
   rootDir: '.',
-  basePath: '/casper-js-sdk',
-  vite: {
-    server: {
-      fs: {
-        allow: [path.resolve(__dirname, '..')]
-      }
-    }
-  },
+  srcDir: '.',
+  // GitHub Pages serves static files only.
+  renderStrategy: 'full-static',
+  basePath,
   logoUrl:
     'https://cdn.prod.website-files.com/668fef77d8ac075ed5e3f57a/66900f439d0597692b64fcf2_Casper_Wordmark_Red_RGB.png',
   iconUrl:
     'https://cdn.prod.website-files.com/668fef77d8ac075ed5e3f57a/66e059771689ad5094578c10_faviconV2%20(1).png',
   ogImageUrl: 'https://casper-ecosystem.github.io/casper-js-sdk/og-image.png',
   editLink: {
-    pattern:
+    link:
       'https://github.com/casper-ecosystem/casper-js-sdk/edit/dev/site/pages/:path',
     text: 'Edit on GitHub'
   },
@@ -572,7 +569,5 @@ export default defineConfig({
       link: 'https://github.com/casper-ecosystem/casper-js-sdk'
     }
   ],
-  theme: {
-    accentColor: { dark: '#FF4D55', light: '#FF0012' }
-  }
+  accentColor: 'light-dark(#FF0012, #FF4D55)'
 });
