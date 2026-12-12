@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { makeCep18TransferTransaction } from '../../utils/cep-18-transfer';
+import {
+  makeCep18TransferDeploy,
+  makeCep18TransferTransaction
+} from '../../utils/cep-18-transfer';
 import { CasperNetworkName } from '../../@types';
 
 const SENDER_HEX =
@@ -8,6 +11,8 @@ const RECIPIENT_HEX =
   '01f0b77e728673aef7f984fd41d38a9424fd1796e07968534625c5b24b997ab34b';
 const CONTRACT_PACKAGE_HASH =
   '0101010101010101010101010101010101010101010101010101010101010101';
+
+const timestamp = '2026-01-01T00:00:00.000Z';
 
 const params = {
   contractPackageHash: CONTRACT_PACKAGE_HASH,
@@ -76,5 +81,83 @@ describe('makeCep18TransferTransaction', () => {
 
     expect(tx.getTransactionV1()).to.exist;
     expect(tx.getDeploy()).to.be.undefined;
+  });
+});
+
+// Hashes built from these inputs by the builders at origin/dev fbe288b1, before the version parameters existed.
+const BASELINE_DEPLOY_HASH =
+  '045228ec45e57e2f63bada5fc6658268aea3039332256d133488f002bc1e52bf';
+const BASELINE_V1_HASH =
+  'eddafe372635b3eeef5cc0a1f91912e943853379a5743d2fceee03699cba35f5';
+
+describe('CEP-18 transfer version pin', () => {
+  const pkgTarget = (tx: ReturnType<typeof makeCep18TransferTransaction>) =>
+    tx.getTransactionV1()!.payload.fields.target.stored!.id.byPackageHash!;
+
+  it('pins the Deploy to contractVersion', () => {
+    const deploy = makeCep18TransferDeploy({ ...params, contractVersion: 3 });
+
+    expect(deploy.session.storedVersionedContractByHash!.version).to.equal(3);
+  });
+
+  it('leaves the Deploy version undefined and the hash unchanged when omitted', () => {
+    const deploy = makeCep18TransferDeploy({ ...params, timestamp });
+
+    expect(deploy.session.storedVersionedContractByHash!.version).to.equal(
+      undefined
+    );
+    expect(deploy.hash.toHex()).to.equal(BASELINE_DEPLOY_HASH);
+  });
+
+  it('pins version and protocol major on the V1 target', () => {
+    const target = pkgTarget(
+      makeCep18TransferTransaction({
+        ...params,
+        casperNetworkApiVersion: '2.0.0',
+        contractVersion: 3,
+        protocolVersionMajor: 2
+      })
+    );
+
+    expect(target.version).to.equal(3);
+    expect(target.protocolVersionMajor).to.equal(2);
+  });
+
+  it('pins only the version on the V1 target when no protocol major is given', () => {
+    const target = pkgTarget(
+      makeCep18TransferTransaction({
+        ...params,
+        casperNetworkApiVersion: '2.0.0',
+        contractVersion: 3
+      })
+    );
+
+    expect(target.version).to.equal(3);
+    expect(target.protocolVersionMajor).to.equal(null);
+  });
+
+  it('leaves the V1 target unpinned and the hash unchanged when both are omitted', () => {
+    const tx = makeCep18TransferTransaction({
+      ...params,
+      timestamp,
+      casperNetworkApiVersion: '2.0.0'
+    });
+    const target = pkgTarget(tx);
+
+    expect(target.version).to.equal(undefined);
+    expect(target.protocolVersionMajor).to.equal(null);
+    expect(tx.hash.toHex()).to.equal(BASELINE_V1_HASH);
+  });
+
+  it('carries contractVersion into the fallback Deploy on a 1.x network', () => {
+    const tx = makeCep18TransferTransaction({
+      ...params,
+      casperNetworkApiVersion: '1.5.8',
+      contractVersion: 3
+    });
+
+    expect(
+      tx.getDeploy()!.session.storedVersionedContractByHash!.version
+    ).to.equal(3);
   });
 });

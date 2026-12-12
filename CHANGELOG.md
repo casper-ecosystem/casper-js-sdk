@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `PricingMode.fromJSON()`
 - `PrivateKey.toJSON()`
 - `exactId` on `Transfer`, `TransferV1`, `TransferV2` and `WriteTransfer`: the transfer id as an exact decimal string
+- `contractVersion` on `makeCep18TransferDeploy` and `makeCep18TransferTransaction`, and `protocolVersionMajor` on `makeCep18TransferTransaction`, pin the package version a transfer calls
 - `strictResponseId` option on `RpcClient` and `SpeculativeClient` rejects a response with a mismatched `id`
 - `HttpHandler.setRedirectPolicy('platform')` lets the platform follow redirects and forward custom headers
 - `SseError` constructor accepts `{ cause }`

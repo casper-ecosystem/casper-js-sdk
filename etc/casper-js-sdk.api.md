@@ -2426,6 +2426,7 @@ export interface IMakeCep18TransferDeployParams {
     chainName?: string;
     // (undocumented)
     contractPackageHash: string;
+    contractVersion?: number;
     // (undocumented)
     gasPrice?: number;
     // (undocumented)
