@@ -28,6 +28,8 @@ export interface IMakeCep18TransferDeployParams {
   ttl?: number;
   timestamp?: string;
   gasPrice?: number;
+  /** The package version to call. Omitted calls the latest enabled one. */
+  contractVersion?: number;
 }
 
 /**
@@ -49,6 +51,7 @@ export interface IMakeCep18TransferDeployParams {
  *                      Specifies how long the `Deploy` is valid before it expires.
  *                      Defaults 1800000 (30 minutes)
  * @param params.timestamp - (Optional) The timestamp as a UTC ISO 8601 string, `YYYY-MM-DDTHH:MM:SS[.fff]Z`; any other form throws
+ * @param params.contractVersion - (Optional) The package version to call. Omitted calls the latest enabled version.
  *
  * @returns A promise that resolves to the created Deploy instance, ready to be sent to the Casper network.
  *
@@ -77,7 +80,8 @@ export const makeCep18TransferDeploy = ({
   chainName = CasperNetworkName.Mainnet,
   ttl = DEFAULT_DEPLOY_TTL,
   timestamp,
-  gasPrice = 1
+  gasPrice = 1,
+  contractVersion
 }: IMakeCep18TransferDeployParams): Deploy => {
   parsePaymentAmount(paymentAmount);
   parseGasPrice(gasPrice);
@@ -98,7 +102,8 @@ export const makeCep18TransferDeploy = ({
         )
       ),
       amount: CLValue.newCLUInt256(transferAmount)
-    })
+    }),
+    contractVersion
   );
 
   const payment = ExecutableDeployItem.standardPayment(paymentAmount);
@@ -118,6 +123,8 @@ export const makeCep18TransferDeploy = ({
 
 interface IMakeCep18TransferTransactionParams extends IMakeCep18TransferDeployParams {
   casperNetworkApiVersion: string;
+  /** Pins the protocol major with `contractVersion`; TransactionV1 only, a Deploy cannot carry it. */
+  protocolVersionMajor?: number;
 }
 
 export const makeCep18TransferTransaction = ({
@@ -130,11 +137,17 @@ export const makeCep18TransferTransaction = ({
   ttl = DEFAULT_DEPLOY_TTL,
   timestamp,
   casperNetworkApiVersion,
-  gasPrice = 1
+  gasPrice = 1,
+  contractVersion,
+  protocolVersionMajor
 }: IMakeCep18TransferTransactionParams): Transaction => {
   if (isCasper2OrLater(casperNetworkApiVersion)) {
     let txBuilder = new ContractCallBuilder()
-      .byPackageHash(contractPackageHash)
+      .byPackageHash(
+        contractPackageHash,
+        contractVersion,
+        protocolVersionMajor ?? null
+      )
       .entryPoint('transfer')
       .from(PublicKey.fromHex(senderPublicKeyHex))
       .chainName(chainName)
@@ -170,7 +183,8 @@ export const makeCep18TransferTransaction = ({
         chainName,
         ttl,
         timestamp,
-        gasPrice
+        gasPrice,
+        contractVersion
       })
     );
   }
