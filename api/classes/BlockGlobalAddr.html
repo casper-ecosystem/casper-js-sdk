@@ -11,10 +11,10 @@
 <li><a href="" aria-current="page">BlockGlobalAddr</a></li></ul>
 <h1>Class BlockGlobalAddr</h1></div>
 <section class="tsd-panel tsd-comment">
-<div class="tsd-comment tsd-typography"><p>Represents a block global address within the system, supporting both block time and message count addresses.</p>
+<div class="tsd-comment tsd-typography"><p>Represents a block global address within the system: block time, message count, protocol version or addressable entity.</p>
 </div></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/BlockGlobalAddr.ts#L43">src/types/key/BlockGlobalAddr.ts:43</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/BlockGlobalAddr.ts#L56">src/types/key/BlockGlobalAddr.ts:56</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -26,8 +26,10 @@
 </div></section>
 <section class="tsd-index-section">
 <h3 class="tsd-index-heading tsd-anchor-link" id="properties">Properties<a href="#properties" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-index-list"><a href="#blocktime" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>block<wbr/>Time?</span></a>
+<div class="tsd-index-list"><a href="#addressableentity" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>addressable<wbr/>Entity?</span></a>
+<a href="#blocktime" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>block<wbr/>Time?</span></a>
 <a href="#messagecount" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>message<wbr/>Count?</span></a>
+<a href="#protocolversion" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>protocol<wbr/>Version?</span></a>
 </div></section>
 <section class="tsd-index-section">
 <h3 class="tsd-index-heading tsd-anchor-link" id="methods">Methods<a href="#methods" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
@@ -45,7 +47,7 @@
 <h3 class="tsd-anchor-link" id="constructor"><span>constructor</span><a href="#constructor" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="constructorblockglobaladdr"><span class="tsd-signature-keyword">new</span> <span class="tsd-kind-constructor-signature">BlockGlobalAddr</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">blockTime</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">object</span><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">messageCount</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">object</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="" class="tsd-signature-type tsd-kind-class">BlockGlobalAddr</a><a href="#constructorblockglobaladdr" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="constructorblockglobaladdr"><span class="tsd-signature-keyword">new</span> <span class="tsd-kind-constructor-signature">BlockGlobalAddr</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">blockTime</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">object</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">messageCount</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">object</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">protocolVersion</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">object</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">addressableEntity</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">object</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="" class="tsd-signature-type tsd-kind-class">BlockGlobalAddr</a><a href="#constructorblockglobaladdr" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Constructs a new BlockGlobalAddr instance.</p>
 </div>
@@ -57,27 +59,47 @@
 </div></li>
 <li><span><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">messageCount</span>: <span class="tsd-signature-type">object</span></span>
 <div class="tsd-comment tsd-typography"><p>Optional parameter for the message count object.</p>
+</div></li>
+<li><span><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">protocolVersion</span>: <span class="tsd-signature-type">object</span></span>
+<div class="tsd-comment tsd-typography"><p>Optional parameter for the protocol version object.</p>
+</div></li>
+<li><span><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">addressableEntity</span>: <span class="tsd-signature-type">object</span></span>
+<div class="tsd-comment tsd-typography"><p>Optional parameter for the addressable entity object.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">BlockGlobalAddr</a></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/BlockGlobalAddr.ts#L61">src/types/key/BlockGlobalAddr.ts:61</a></li></ul></aside></div></li></ul></section></section></details>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/BlockGlobalAddr.ts#L88">src/types/key/BlockGlobalAddr.ts:88</a></li></ul></aside></div></li></ul></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="properties-1">Properties<a href="#properties-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="addressableentity"><code class="tsd-tag">Optional</code><span>addressable<wbr/>Entity</span><a href="#addressableentity" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">addressableEntity</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">object</span></div>
+<div class="tsd-comment tsd-typography"><p>The addressable entity object, if this is an addressable entity address.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/BlockGlobalAddr.ts#L79">src/types/key/BlockGlobalAddr.ts:79</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="blocktime"><code class="tsd-tag">Optional</code><span>block<wbr/>Time</span><a href="#blocktime" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">blockTime</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">object</span></div>
 <div class="tsd-comment tsd-typography"><p>The block time object, if this is a block time address.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/BlockGlobalAddr.ts#L48">src/types/key/BlockGlobalAddr.ts:48</a></li></ul></aside></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/BlockGlobalAddr.ts#L61">src/types/key/BlockGlobalAddr.ts:61</a></li></ul></aside></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="messagecount"><code class="tsd-tag">Optional</code><span>message<wbr/>Count</span><a href="#messagecount" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">messageCount</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">object</span></div>
 <div class="tsd-comment tsd-typography"><p>The message count object, if this is a message count address.</p>
 </div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/BlockGlobalAddr.ts#L54">src/types/key/BlockGlobalAddr.ts:54</a></li></ul></aside></section></section></details>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/BlockGlobalAddr.ts#L67">src/types/key/BlockGlobalAddr.ts:67</a></li></ul></aside></section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="protocolversion"><code class="tsd-tag">Optional</code><span>protocol<wbr/>Version</span><a href="#protocolversion" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">protocolVersion</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">object</span></div>
+<div class="tsd-comment tsd-typography"><p>The protocol version object, if this is a protocol version address.</p>
+</div><aside class="tsd-sources">
+<ul>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/BlockGlobalAddr.ts#L73">src/types/key/BlockGlobalAddr.ts:73</a></li></ul></aside></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
@@ -92,7 +114,7 @@
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Uint8Array</span></h4><p>A Uint8Array containing the byte tag representing the block global address type.</p>
 <aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/BlockGlobalAddr.ts#L118">src/types/key/BlockGlobalAddr.ts:118</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/BlockGlobalAddr.ts#L174">src/types/key/BlockGlobalAddr.ts:174</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="tojson"><span>to<wbr/>JSON</span><a href="#tojson" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -104,19 +126,19 @@
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">string</span></h4><p>The JSON string that represents this BlockGlobalAddr.</p>
 <aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/BlockGlobalAddr.ts#L138">src/types/key/BlockGlobalAddr.ts:138</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/BlockGlobalAddr.ts#L191">src/types/key/BlockGlobalAddr.ts:191</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="toprefixedstring"><span>to<wbr/>Prefixed<wbr/>String</span><a href="#toprefixedstring" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="toprefixedstring-1"><span class="tsd-kind-call-signature">toPrefixedString</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><a href="#toprefixedstring-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Returns a prefixed string representation of the BlockGlobalAddr.</p>
+<div class="tsd-comment tsd-typography"><p>Returns the node's string form, <code>block-</code> plus the kind (<code>time-</code>, <code>message-count-</code>, <code>protocol-version-</code> or <code>addressable-entity-</code>) and 62 zero hex characters.</p>
 </div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">string</span></h4><p>A prefixed string that includes the block global address type and a default hash value.</p>
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">string</span></h4><p>The prefixed string of the block global address.</p>
 <aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/BlockGlobalAddr.ts#L89">src/types/key/BlockGlobalAddr.ts:89</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/BlockGlobalAddr.ts#L148">src/types/key/BlockGlobalAddr.ts:148</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="frombytes"><code class="tsd-tag">Static</code><span>from<wbr/>Bytes</span><a href="#frombytes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -138,7 +160,7 @@
 <h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>Error if the byte array tag does not match any known BlockGlobalAddr type.</p>
 </div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/BlockGlobalAddr.ts#L101">src/types/key/BlockGlobalAddr.ts:101</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/BlockGlobalAddr.ts#L160">src/types/key/BlockGlobalAddr.ts:160</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="fromjson"><code class="tsd-tag">Static</code><span>from<wbr/>JSON</span><a href="#fromjson" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -156,7 +178,7 @@
 <h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">BlockGlobalAddr</a></h4><p>A new BlockGlobalAddr instance.</p>
 <aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/BlockGlobalAddr.ts#L130">src/types/key/BlockGlobalAddr.ts:130</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/BlockGlobalAddr.ts#L183">src/types/key/BlockGlobalAddr.ts:183</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="fromstring"><code class="tsd-tag">Static</code><span>from<wbr/>String</span><a href="#fromstring" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -178,7 +200,7 @@
 <h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>Error if the format does not match known block global address types.</p>
 </div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/BlockGlobalAddr.ts#L72">src/types/key/BlockGlobalAddr.ts:72</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/BlockGlobalAddr.ts#L130">src/types/key/BlockGlobalAddr.ts:130</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
@@ -197,7 +219,7 @@
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Constructors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Constructors</summary>
 <div><a href="#constructor"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Constructor"><use href="../assets/icons.svg#icon-512"></use></svg><span>constructor</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Properties</summary>
-<div><a href="#blocktime"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>block<wbr/>Time</span></a><a href="#messagecount"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>message<wbr/>Count</span></a></div></details>
+<div><a href="#addressableentity"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>addressable<wbr/>Entity</span></a><a href="#blocktime"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>block<wbr/>Time</span></a><a href="#messagecount"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>message<wbr/>Count</span></a><a href="#protocolversion"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>protocol<wbr/>Version</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Methods</summary>
 <div><a href="#tobytes"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>to<wbr/>Bytes</span></a><a href="#tojson"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>to<wbr/>JSON</span></a><a href="#toprefixedstring"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>to<wbr/>Prefixed<wbr/>String</span></a><a href="#frombytes"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>from<wbr/>Bytes</span></a><a href="#fromjson"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>from<wbr/>JSON</span></a><a href="#fromstring"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Method"><use href="../assets/icons.svg#icon-2048"></use></svg><span>from<wbr/>String</span></a></div></details></div></details></div>
 <div class="site-menu">

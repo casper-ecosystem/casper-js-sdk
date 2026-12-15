@@ -1,0 +1,1 @@
+var e=async()=>JSON.stringify(await(await fetch(`/casper-js-sdk/assets/search-index-1e40d754683d.json`)).json());export{e as getSearchIndex};

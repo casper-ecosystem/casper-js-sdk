@@ -11,10 +11,10 @@
 <li><a href="" aria-current="page">ByteCode</a></li></ul>
 <h1>Class ByteCode</h1></div>
 <section class="tsd-panel tsd-comment">
-<div class="tsd-comment tsd-typography"><p>Represents a byte code in the system, providing support for V1 Casper WASM or an empty byte code.</p>
+<div class="tsd-comment tsd-typography"><p>Represents a byte code in the system, providing support for V1 or V2 Casper WASM or an empty byte code.</p>
 </div></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/ByteCode.ts#L39">src/types/key/ByteCode.ts:39</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/ByteCode.ts#L43">src/types/key/ByteCode.ts:43</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -41,7 +41,7 @@
 <h3 class="tsd-anchor-link" id="constructor"><span>constructor</span><a href="#constructor" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="constructorbytecode"><span class="tsd-signature-keyword">new</span> <span class="tsd-kind-constructor-signature">ByteCode</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">V1CasperWasm</span><span class="tsd-signature-symbol">?:</span> <a href="Hash.html" class="tsd-signature-type tsd-kind-class">Hash</a><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">isEmpty</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="" class="tsd-signature-type tsd-kind-class">ByteCode</a><a href="#constructorbytecode" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="constructorbytecode"><span class="tsd-signature-keyword">new</span> <span class="tsd-kind-constructor-signature">ByteCode</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">V1CasperWasm</span><span class="tsd-signature-symbol">?:</span> <a href="Hash.html" class="tsd-signature-type tsd-kind-class">Hash</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">isEmpty</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">V2CasperWasm</span><span class="tsd-signature-symbol">?:</span> <a href="Hash.html" class="tsd-signature-type tsd-kind-class">Hash</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="" class="tsd-signature-type tsd-kind-class">ByteCode</a><a href="#constructorbytecode" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Constructs a new ByteCode instance.</p>
 </div>
@@ -53,10 +53,17 @@
 </div></li>
 <li><span><span class="tsd-kind-parameter">isEmpty</span>: <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol"> = false</span></span>
 <div class="tsd-comment tsd-typography"><p>Whether the byte code is empty. Default is <code>false</code>.</p>
+</div></li>
+<li><span><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">V2CasperWasm</span>: <a href="Hash.html" class="tsd-signature-type tsd-kind-class">Hash</a></span>
+<div class="tsd-comment tsd-typography"><p>The hash representing V2 Casper WASM byte code.</p>
 </div></li></ul></div>
-<h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">ByteCode</a></h4><aside class="tsd-sources">
+<h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">ByteCode</a></h4>
+<div class="tsd-comment tsd-typography">
+<div class="tsd-tag-throws">
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>Error if both <code>V1CasperWasm</code> and <code>V2CasperWasm</code> are given.</p>
+</div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/ByteCode.ts#L48">src/types/key/ByteCode.ts:48</a></li></ul></aside></div></li></ul></section></section></details>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/ByteCode.ts#L55">src/types/key/ByteCode.ts:55</a></li></ul></aside></div></li></ul></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
@@ -71,7 +78,7 @@
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">boolean</span></h4><p>True if the byte code is empty; otherwise, false.</p>
 <aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/ByteCode.ts#L81">src/types/key/ByteCode.ts:81</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/ByteCode.ts#L96">src/types/key/ByteCode.ts:96</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="tobytes"><span>to<wbr/>Bytes</span><a href="#tobytes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -84,10 +91,10 @@
 
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>Error if the ByteCode type is unexpected.</p>
+<h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>Error if the ByteCode type is unexpected.</p>
 </div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/ByteCode.ts#L146">src/types/key/ByteCode.ts:146</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/ByteCode.ts#L172">src/types/key/ByteCode.ts:172</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="tojson"><span>to<wbr/>JSON</span><a href="#tojson" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -99,7 +106,7 @@
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">string</span></h4><p>The JSON string representation of the ByteCode.</p>
 <aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/ByteCode.ts#L73">src/types/key/ByteCode.ts:73</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/ByteCode.ts#L88">src/types/key/ByteCode.ts:88</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="toprefixedstring"><span>to<wbr/>Prefixed<wbr/>String</span><a href="#toprefixedstring" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -112,10 +119,10 @@
 
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>Error if the ByteCode type is unexpected.</p>
+<h4 class="tsd-anchor-link" id="throws-2">Throws<a href="#throws-2" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>Error if the ByteCode type is unexpected.</p>
 </div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/ByteCode.ts#L90">src/types/key/ByteCode.ts:90</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/ByteCode.ts#L105">src/types/key/ByteCode.ts:105</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="frombytes"><code class="tsd-tag">Static</code><span>from<wbr/>Bytes</span><a href="#frombytes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -134,10 +141,10 @@
 
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws-2">Throws<a href="#throws-2" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>ByteCodeError.ErrInvalidByteCodeFormat if the format is invalid.</p>
+<h4 class="tsd-anchor-link" id="throws-3">Throws<a href="#throws-3" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>ByteCodeError.ErrInvalidByteCodeFormat if the format is invalid.</p>
 </div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/ByteCode.ts#L108">src/types/key/ByteCode.ts:108</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/ByteCode.ts#L126">src/types/key/ByteCode.ts:126</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="fromjson"><code class="tsd-tag">Static</code><span>from<wbr/>JSON</span><a href="#fromjson" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -156,10 +163,10 @@
 
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws-3">Throws<a href="#throws-3" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>ByteCodeError.ErrInvalidByteCodeFormat if the format is invalid.</p>
+<h4 class="tsd-anchor-link" id="throws-4">Throws<a href="#throws-4" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>ByteCodeError.ErrInvalidByteCodeFormat if the format is invalid.</p>
 </div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/ByteCode.ts#L59">src/types/key/ByteCode.ts:59</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/ByteCode.ts#L70">src/types/key/ByteCode.ts:70</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="newbytecodekindfrombyte"><code class="tsd-tag">Static</code><span>new<wbr/>Byte<wbr/>Code<wbr/>Kind<wbr/>From<wbr/>Byte</span><a href="#newbytecodekindfrombyte" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -178,10 +185,10 @@
 
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws-4">Throws<a href="#throws-4" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>ByteCodeError.ErrInvalidByteCodeKind if the byte doesn't match a valid ByteCodeKind.</p>
+<h4 class="tsd-anchor-link" id="throws-5">Throws<a href="#throws-5" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>ByteCodeError.ErrInvalidByteCodeKind if the byte doesn't match a valid ByteCodeKind.</p>
 </div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/key/ByteCode.ts#L134">src/types/key/ByteCode.ts:134</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/00b39bf41c02893d625b764dafc29828e69104f9/src/types/key/ByteCode.ts#L160">src/types/key/ByteCode.ts:160</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
