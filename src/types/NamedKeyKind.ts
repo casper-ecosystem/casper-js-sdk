@@ -8,6 +8,8 @@ import { deserializeArgs, serializeArgs } from './SerializationUtils';
 // cycle through that thunk is a TDZ error at import.
 /**
  * Represents a named key transformation in a transaction.
+ *
+ * @deprecated The node writes CLValues, not Args; use `NamedKeyValue`.
  */
 @jsonObject
 export class NamedKeyKind {

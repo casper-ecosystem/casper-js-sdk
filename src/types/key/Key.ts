@@ -1,4 +1,5 @@
 import { jsonObject, jsonMember } from 'typedjson';
+import { concat } from '@ethersproject/bytes';
 import { PrefixName } from './PrefixName';
 import { AccountHash } from './Account';
 import { Hash } from './Hash';
@@ -13,6 +14,7 @@ import { BlockGlobalAddr } from './BlockGlobalAddr';
 import { BalanceHoldAddr } from './BalanceHoldAddr';
 import { EntryPointAddr } from './EntryPointAddr';
 import { URef } from './URef';
+import { stripPrefix } from './strict';
 import { IResultWithBytes } from '../clvalue';
 
 // Re-exported so `PrefixName` keeps its published import path.
@@ -129,6 +131,12 @@ export const keyIDbyPrefix = new Map<PrefixName, KeyTypeID>([
  * Default byte length for keys.
  */
 export const KEY_DEFAULT_BYTE_LENGTH = 32;
+
+const BLOCK_GLOBAL_PADDING_LENGTH = 31;
+
+/** `Uint8Array.from`, not `slice`, which returns a view on a Node Buffer. */
+const nonZeroCopy = (bytes: Uint8Array): Uint8Array | undefined =>
+  bytes.some(b => b !== 0) ? Uint8Array.from(bytes) : undefined;
 
 /**
  * Represents a Key that can identify different types of entities in the system.
@@ -266,6 +274,9 @@ export class Key {
   })
   blockGlobal?: BlockGlobalAddr;
 
+  /** Nonzero padding read by `fromBytes`; `bytes()` writes it back so hashed bytes survive. */
+  private padding?: Uint8Array;
+
   @jsonMember({
     name: 'BalanceHold',
     constructor: BalanceHoldAddr
@@ -293,62 +304,103 @@ export class Key {
 
     switch (this.type) {
       case KeyTypeID.Balance:
-        return Key.concatBytes(this.balance?.toBytes(), typeBytes);
+        return Key.concatBytes(this.balance?.toBytes(), typeBytes, this.type);
       case KeyTypeID.Bid:
-        return Key.concatBytes(this.bid?.toBytes(), typeBytes);
+        return Key.concatBytes(this.bid?.toBytes(), typeBytes, this.type);
       case KeyTypeID.Withdraw:
-        return Key.concatBytes(this.withdraw?.toBytes(), typeBytes);
+        return Key.concatBytes(this.withdraw?.toBytes(), typeBytes, this.type);
       case KeyTypeID.SystemContractRegistry:
         return Key.concatBytes(
           this.systemContactRegistry?.toBytes(),
-          typeBytes
+          typeBytes,
+          this.type
         );
       case KeyTypeID.Unbond:
-        return Key.concatBytes(this.unbond?.toBytes(), typeBytes);
+        return Key.concatBytes(this.unbond?.toBytes(), typeBytes, this.type);
       case KeyTypeID.ChainspecRegistry:
-        return Key.concatBytes(this.chainspecRegistry?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.chainspecRegistry?.toBytes(),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.ChecksumRegistry:
-        return Key.concatBytes(this.checksumRegistry?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.checksumRegistry?.toBytes(),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.EraSummary:
-        return Key.concatBytes(this.eraSummary?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.eraSummary?.toBytes(),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.Account:
-        return Key.concatBytes(this.account?.toBytes(), typeBytes);
+        return Key.concatBytes(this.account?.toBytes(), typeBytes, this.type);
       case KeyTypeID.Hash:
-        return Key.concatBytes(this.hash?.toBytes(), typeBytes);
+        return Key.concatBytes(this.hash?.toBytes(), typeBytes, this.type);
       case KeyTypeID.EraId:
-        return Key.concatBytes(this.era?.toBytes(), typeBytes);
+        return Key.concatBytes(this.era?.toBytes(), typeBytes, this.type);
       case KeyTypeID.URef:
-        return Key.concatBytes(this.uRef?.bytes(), typeBytes);
+        return Key.concatBytes(this.uRef?.bytes(), typeBytes, this.type);
       case KeyTypeID.Transfer:
-        return Key.concatBytes(this.transfer?.toBytes(), typeBytes);
+        return Key.concatBytes(this.transfer?.toBytes(), typeBytes, this.type);
       case KeyTypeID.DeployInfo:
-        return Key.concatBytes(this.deploy?.toBytes(), typeBytes);
+        return Key.concatBytes(this.deploy?.toBytes(), typeBytes, this.type);
       case KeyTypeID.Dictionary:
-        return Key.concatBytes(this.dictionary?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.dictionary?.toBytes(),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.BidAddr:
-        return Key.concatBytes(this.bidAddr?.toBytes(), typeBytes);
+        return Key.concatBytes(this.bidAddr?.toBytes(), typeBytes, this.type);
       case KeyTypeID.Package:
-        return Key.concatBytes(this.package?.toBytes(), typeBytes);
+        return Key.concatBytes(this.package?.toBytes(), typeBytes, this.type);
       case KeyTypeID.AddressableEntity:
-        return Key.concatBytes(this.addressableEntity?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.addressableEntity?.toBytes(),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.ByteCode:
-        return Key.concatBytes(this.byteCode?.toBytes(), typeBytes);
+        return Key.concatBytes(this.byteCode?.toBytes(), typeBytes, this.type);
       case KeyTypeID.Message:
-        return Key.concatBytes(this.message?.toBytes(), typeBytes);
+        return Key.concatBytes(this.message?.toBytes(), typeBytes, this.type);
       case KeyTypeID.NamedKey:
-        return Key.concatBytes(this.namedKey?.toBytes(), typeBytes);
+        return Key.concatBytes(this.namedKey?.toBytes(), typeBytes, this.type);
       case KeyTypeID.BlockGlobal:
-        return Key.concatBytes(this.blockGlobal?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.blockGlobal &&
+            concat([
+              this.blockGlobal.toBytes(),
+              this.padding ?? new Uint8Array(BLOCK_GLOBAL_PADDING_LENGTH)
+            ]),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.BalanceHold:
-        return Key.concatBytes(this.balanceHold?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.balanceHold?.toBytes(),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.EntryPoint:
-        return Key.concatBytes(this.entryPoint?.toBytes(), typeBytes);
+        return Key.concatBytes(
+          this.entryPoint?.toBytes(),
+          typeBytes,
+          this.type
+        );
       case KeyTypeID.State:
-        return Key.concatBytes(this.state?.toBytes(), typeBytes);
+        return Key.concatBytes(this.state?.toBytes(), typeBytes, this.type);
       case KeyTypeID.RewardsHandling:
-        return Key.concatBytes(Key.paddingBytes(), typeBytes);
+        return Key.concatBytes(
+          this.padding ? Uint8Array.from(this.padding) : Key.paddingBytes(),
+          typeBytes,
+          this.type
+        );
       default:
-        return new Uint8Array();
+        throw new Error(`Key.bytes: unknown key type ${this.type}`);
     }
   }
 
@@ -362,14 +414,20 @@ export class Key {
 
   /**
    * Concatenates the type and field bytes.
-   * @param typeBytes - The bytes representing the type.
    * @param fieldBytes - The bytes representing the field.
+   * @param typeBytes - The bytes representing the type.
+   * @param type - The key type, named in the error when the field is missing.
    * @returns A Uint8Array with concatenated type and field bytes.
+   * @throws Error if the field is missing.
    */
   private static concatBytes(
-    fieldBytes: Uint8Array = Uint8Array.from([]),
-    typeBytes?: Uint8Array
+    fieldBytes: Uint8Array | undefined,
+    typeBytes: Uint8Array | undefined,
+    type: KeyTypeID
   ): Uint8Array {
+    if (!fieldBytes) {
+      throw new Error(`Key.bytes: missing payload for key type ${type}`);
+    }
     if (typeBytes) {
       const result = new Uint8Array(typeBytes.length + fieldBytes.length);
       result.set(typeBytes);
@@ -381,12 +439,26 @@ export class Key {
   }
 
   /**
-   * Converts the instance to a JSON-compatible hexadecimal string.
-   *
+   * Converts the instance to a JSON-compatible hexadecimal string. BlockGlobal and Message
+   * keys keep the 5.x payload (no padding, no index option tag); `bytes()` has the node layout.
    * @returns {string} The hex-encoded string representation of the instance.
    */
   public toJSON() {
-    return Buffer.from(this.bytes(false)).toString('hex');
+    let payload: Uint8Array;
+    if (this.type === KeyTypeID.BlockGlobal && this.blockGlobal) {
+      payload = this.blockGlobal.toBytes();
+    } else if (this.type === KeyTypeID.Message && this.message) {
+      const bytes = this.message.toBytes();
+      const tagOffset =
+        bytes.length - (this.message.messageIndex !== undefined ? 5 : 1);
+      payload = concat([
+        bytes.subarray(0, tagOffset),
+        bytes.subarray(tagOffset + 1)
+      ]);
+    } else {
+      payload = this.bytes(false);
+    }
+    return Buffer.from(payload).toString('hex');
   }
 
   /**
@@ -404,7 +476,7 @@ export class Key {
       case KeyTypeID.URef:
         return this.uRef!.toPrefixedString();
       case KeyTypeID.Transfer:
-        return this.transfer!.toPrefixedString();
+        return `${PrefixName.Transfer}${this.transfer!.toHex()}`;
       case KeyTypeID.DeployInfo:
         return `${PrefixName.DeployInfo}${this.deploy!.toHex()}`;
       case KeyTypeID.Dictionary:
@@ -449,7 +521,7 @@ export class Key {
       case KeyTypeID.BalanceHold:
         return this.balanceHold!.toPrefixedString();
       case KeyTypeID.EntryPoint:
-        return this.entryPoint!.toPrefixedString();
+        return PrefixName.EntryPoint + this.entryPoint!.toPrefixedString();
       case KeyTypeID.State:
         return `${PrefixName.State}${this.state!.toPrefixedString()}`;
       case KeyTypeID.RewardsHandling:
@@ -605,8 +677,19 @@ export class Key {
       case KeyTypeID.BlockGlobal: {
         const { result: blockGlobal, bytes: blockGlobalBytes } =
           BlockGlobalAddr.fromBytes(contentBytes);
+        if (blockGlobalBytes.length < BLOCK_GLOBAL_PADDING_LENGTH) {
+          throw new Error(
+            'Key.fromBytes: BlockGlobal key is missing its 31 padding bytes'
+          );
+        }
         result.blockGlobal = blockGlobal;
-        return { result, bytes: blockGlobalBytes };
+        result.padding = nonZeroCopy(
+          blockGlobalBytes.subarray(0, BLOCK_GLOBAL_PADDING_LENGTH)
+        );
+        return {
+          result,
+          bytes: blockGlobalBytes.subarray(BLOCK_GLOBAL_PADDING_LENGTH)
+        };
       }
       case KeyTypeID.BalanceHold: {
         const { result: balanceHold, bytes: balanceHoldBytes } =
@@ -630,6 +713,9 @@ export class Key {
         if (contentBytes.length < KEY_DEFAULT_BYTE_LENGTH) {
           throw new Error('Early end of stream when deserializing data.');
         }
+        result.padding = nonZeroCopy(
+          contentBytes.subarray(0, KEY_DEFAULT_BYTE_LENGTH)
+        );
         return {
           result,
           bytes: contentBytes.subarray(KEY_DEFAULT_BYTE_LENGTH)
@@ -692,11 +778,11 @@ export class Key {
 
     switch (result.type) {
       case KeyTypeID.EraId:
-        result.era = Era.fromJSON(source.replace(PrefixName.EraId, ''));
+        result.era = Era.fromJSON(stripPrefix(source, PrefixName.EraId));
 
         break;
       case KeyTypeID.Hash:
-        result.hash = Hash.fromHex(source.replace(PrefixName.Hash, ''));
+        result.hash = Hash.fromHex(stripPrefix(source, PrefixName.Hash));
         break;
       case KeyTypeID.URef:
         result.uRef = URef.fromString(source);
@@ -708,67 +794,74 @@ export class Key {
         result.transfer = TransferHash.fromJSON(source);
         break;
       case KeyTypeID.DeployInfo:
-        result.deploy = Hash.fromHex(source.replace(PrefixName.DeployInfo, ''));
+        result.deploy = Hash.fromHex(
+          stripPrefix(source, PrefixName.DeployInfo)
+        );
         break;
       case KeyTypeID.Balance:
-        result.balance = Hash.fromHex(source.replace(PrefixName.Balance, ''));
+        result.balance = Hash.fromHex(stripPrefix(source, PrefixName.Balance));
         break;
       case KeyTypeID.Bid:
-        result.bid = AccountHash.fromString(source.replace(PrefixName.Bid, ''));
+        result.bid = AccountHash.fromString(
+          stripPrefix(source, PrefixName.Bid)
+        );
         break;
       case KeyTypeID.Withdraw:
         result.withdraw = AccountHash.fromString(
-          source.replace(PrefixName.Withdraw, '')
+          stripPrefix(source, PrefixName.Withdraw)
         );
         break;
       case KeyTypeID.Dictionary:
         result.dictionary = Hash.fromHex(
-          source.replace(PrefixName.Dictionary, '')
+          stripPrefix(source, PrefixName.Dictionary)
         );
         break;
       case KeyTypeID.SystemContractRegistry:
         result.systemContactRegistry = Hash.fromHex(
-          source
-            .replace(PrefixName.SystemEntityRegistry, '')
-            .replace(PrefixName.SystemContractRegistry, '')
+          stripPrefix(
+            source,
+            source.startsWith(PrefixName.SystemEntityRegistry)
+              ? PrefixName.SystemEntityRegistry
+              : PrefixName.SystemContractRegistry
+          )
         );
         break;
       case KeyTypeID.EraSummary:
         result.eraSummary = Hash.fromHex(
-          source.replace(PrefixName.EraSummary, '')
+          stripPrefix(source, PrefixName.EraSummary)
         );
         break;
       case KeyTypeID.Unbond:
         result.unbond = AccountHash.fromString(
-          source.replace(PrefixName.Unbond, '')
+          stripPrefix(source, PrefixName.Unbond)
         );
         break;
       case KeyTypeID.ChainspecRegistry:
         result.chainspecRegistry = Hash.fromHex(
-          source.replace(PrefixName.ChainspecRegistry, '')
+          stripPrefix(source, PrefixName.ChainspecRegistry)
         );
         break;
       case KeyTypeID.ChecksumRegistry:
         result.checksumRegistry = Hash.fromHex(
-          source.replace(PrefixName.ChecksumRegistry, '')
+          stripPrefix(source, PrefixName.ChecksumRegistry)
         );
         break;
       case KeyTypeID.BidAddr:
         result.bidAddr = BidAddr.fromHex(
-          source.replace(PrefixName.BidAddr, '')
+          stripPrefix(source, PrefixName.BidAddr)
         );
         break;
       case KeyTypeID.Package:
-        result.package = Hash.fromHex(source.replace(PrefixName.Package, ''));
+        result.package = Hash.fromHex(stripPrefix(source, PrefixName.Package));
         break;
       case KeyTypeID.AddressableEntity:
         result.addressableEntity = EntityAddr.fromPrefixedString(
-          source.replace(PrefixName.AddressableEntity, '')
+          stripPrefix(source, PrefixName.AddressableEntity)
         );
         break;
       case KeyTypeID.ByteCode:
         result.byteCode = ByteCode.fromJSON(
-          source.replace(PrefixName.ByteCode, '')
+          stripPrefix(source, PrefixName.ByteCode)
         );
         break;
       case KeyTypeID.Message:
@@ -776,32 +869,30 @@ export class Key {
         break;
       case KeyTypeID.NamedKey:
         result.namedKey = NamedKeyAddr.fromString(
-          source.replace(PrefixName.NamedKey, '')
+          stripPrefix(source, PrefixName.NamedKey)
         );
         break;
       case KeyTypeID.BlockGlobal:
-        result.blockGlobal = BlockGlobalAddr.fromString(
-          source.replace(PrefixName.BlockGlobal, '')
-        );
+        result.blockGlobal = BlockGlobalAddr.fromString(source);
         break;
       case KeyTypeID.BalanceHold:
         result.balanceHold = BalanceHoldAddr.fromString(
-          source.replace(PrefixName.BalanceHold, '')
+          stripPrefix(source, PrefixName.BalanceHold)
         );
         break;
       case KeyTypeID.EntryPoint:
         result.entryPoint = EntryPointAddr.fromString(
-          source.replace(PrefixName.EntryPoint, '')
+          stripPrefix(source, PrefixName.EntryPoint)
         );
         break;
       case KeyTypeID.State:
         result.state = EntityAddr.fromPrefixedString(
-          source.replace(PrefixName.State, '')
+          stripPrefix(source, PrefixName.State)
         );
         break;
       case KeyTypeID.RewardsHandling: {
         // No address of its own — the node writes zero padding in its place.
-        const padding = source.replace(PrefixName.RewardsHandling, '');
+        const padding = stripPrefix(source, PrefixName.RewardsHandling);
         if (padding !== Key.paddingHex()) {
           throw new Error(`invalid RewardsHandling key -> source: ${source}`);
         }
@@ -821,7 +912,11 @@ export class Key {
    */
   static parseTypeByString(source: string): Key {
     const openBracketIndex = source.indexOf('(');
-    if (openBracketIndex === -1) {
+    if (
+      openBracketIndex === -1 ||
+      !source.startsWith('Key::') ||
+      !source.endsWith(')')
+    ) {
       throw new Error('invalid key format');
     }
 

@@ -52,7 +52,7 @@ export class CLTypeResult implements CLType {
    * @returns A string in the format "(Result: Ok(okType), Err(errType))".
    */
   public toString(): string {
-    return `(${this.getName()}: Ok(${this.innerOk.getName()}), Err(${this.innerErr.getName()}))`;
+    return `(${this.getName()}: Ok(${this.innerOk.toString()}), Err(${this.innerErr.toString()}))`;
   }
 
   /**

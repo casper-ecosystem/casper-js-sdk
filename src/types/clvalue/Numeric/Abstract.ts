@@ -1,5 +1,15 @@
 import { BigNumber, BigNumberish } from '@ethersproject/bignumber';
 
+const encodesValue = (bytes: Uint8Array, value: BigNumber): boolean => {
+  const n = bytes[0];
+  return (
+    bytes.length === n + 1 &&
+    BigNumber.from(
+      n === 0 ? [0] : Uint8Array.from(bytes.subarray(1)).reverse()
+    ).eq(value)
+  );
+};
+
 /**
  * Abstract class representing a numeric value in the Casper type system.
  * Provides common methods and properties for numeric types.
@@ -11,10 +21,18 @@ export abstract class CLValueNumeric {
   /**
    * The constructor is protected to ensure this class cannot be instantiated directly.
    * Subclasses can call this constructor using `super`.
+   * `originalBytes` is kept, as a copy, only when it is a length-prefixed encoding of `value`;
+   * otherwise `bytes()` encodes `value`, so the bytes written always carry the value shown.
    */
   protected constructor(value: BigNumberish, originalBytes?: Uint8Array) {
     this.value = BigNumber.from(value);
-    this.originalBytes = originalBytes;
+    if (
+      originalBytes !== undefined &&
+      encodesValue(originalBytes, this.value)
+    ) {
+      // `Uint8Array.from`, not `slice`: a Buffer's `slice` is a view of the caller's bytes.
+      this.originalBytes = Uint8Array.from(originalBytes);
+    }
   }
 
   /**

@@ -89,3 +89,27 @@ describe('CLValueOption', () => {
     expect(CLValueParser.fromJSON(expectedJson)).to.deep.equal(nested);
   });
 });
+
+describe('CLValueOption tags', () => {
+  it('rejects a tag other than 0 or 1', () => {
+    expect(() =>
+      CLValueParser.fromJSON({ cl_type: { Option: 'U8' }, bytes: '0205' })
+    ).to.throw('CLValueOption.fromBytes: invalid tag 2');
+  });
+
+  it('decodes Some and None and round-trips their bytes', () => {
+    const some = CLValueParser.fromJSON({
+      cl_type: { Option: 'U8' },
+      bytes: '0105'
+    });
+    const none = CLValueParser.fromJSON({
+      cl_type: { Option: 'U8' },
+      bytes: '00'
+    });
+
+    expect(some.option?.isEmpty()).to.be.false;
+    expect(none.option?.isEmpty()).to.be.true;
+    expect(CLValueParser.toJSON(some).bytes).to.eq('0105');
+    expect(CLValueParser.toJSON(none).bytes).to.eq('00');
+  });
+});

@@ -308,3 +308,66 @@ describe('CLValue Parser', () => {
     });
   });
 });
+
+describe('CLValueParser leftover bytes', () => {
+  const u32le = (n: number) => [n, 0, 0, 0];
+  const hex = (s: string) => Conversions.decodeBase16(s);
+  const frame = (length: number, ...rest: string[]) =>
+    Uint8Array.from([...u32le(length), ...hex(rest.join(''))]);
+
+  it('fromJSON rejects trailing bytes', () => {
+    expect(() =>
+      CLValueParser.fromJSON({ cl_type: 'U512', bytes: '0105ff' })
+    ).toThrow('CLValueParser.fromJSON:');
+  });
+
+  it('fromJSON accepts an exact value', () => {
+    const value = CLValueParser.fromJSON({ cl_type: 'U8', bytes: '05' });
+    expect(value.ui8?.toNumber()).toBe(5);
+  });
+
+  it('fromJSON accepts Unit with no bytes and rejects Unit with junk', () => {
+    expect(
+      CLValueParser.fromJSON({ cl_type: 'Unit', bytes: '' })
+        .getType()
+        .toString()
+    ).toBe('Unit');
+    expect(() =>
+      CLValueParser.fromJSON({ cl_type: 'Unit', bytes: '05' })
+    ).toThrow('CLValueParser.fromJSON:');
+  });
+
+  it('fromBytesWithType decodes an exact frame', () => {
+    const { result, bytes } = CLValueParser.fromBytesWithType(
+      frame(2, '0105', '08')
+    );
+    expect(result.ui512?.toString()).toBe('5');
+    expect(bytes.length).toBe(0);
+  });
+
+  it('fromBytesWithType rejects an under-consumed frame', () => {
+    expect(() =>
+      CLValueParser.fromBytesWithType(frame(3, '0105ff', '08'))
+    ).toThrow('CLValueParser.fromBytesWithType:');
+  });
+
+  it('fromBytesWithType rejects a frame longer than the input', () => {
+    expect(() =>
+      CLValueParser.fromBytesWithType(frame(5, '0105', '08'))
+    ).toThrow('CLValueParser.fromBytesWithType:');
+  });
+
+  it('fromBytesWithType decodes a zero-length Unit frame', () => {
+    const { result, bytes } = CLValueParser.fromBytesWithType(frame(0, '09'));
+    expect(result.getType().toString()).toBe('Unit');
+    expect(bytes.length).toBe(0);
+  });
+
+  it('fromBytesWithType returns the bytes after the type', () => {
+    const { result, bytes } = CLValueParser.fromBytesWithType(
+      frame(1, '05', '03', 'aa')
+    );
+    expect(result.ui8?.toNumber()).toBe(5);
+    expect(Array.from(bytes)).toEqual([0xaa]);
+  });
+});

@@ -4,7 +4,8 @@ import { fromBytesUInt512 } from '../UintBig';
 import { IResultWithBytes } from '../CLValue';
 import { toBytesU512 } from '../../ByteConverters';
 import { CLValueNumeric } from './Abstract';
-import { arrayEquals } from '../../../utils';
+
+const MAX_U512 = BigNumber.from(2).pow(512).sub(1);
 
 /**
  * Represents a 512-bit unsigned integer value in the Casper type system.
@@ -19,14 +20,7 @@ export class CLValueUInt512 extends CLValueNumeric {
    * @returns A Uint8Array representing the bytes of the UInt512 value.
    */
   public bytes(): Uint8Array {
-    if (
-      this.originalBytes &&
-      arrayEquals(this.originalBytes, Uint8Array.from([1, 0]))
-    ) {
-      return this.originalBytes;
-    }
-
-    return toBytesU512(this.value);
+    return this.originalBytes?.slice() ?? toBytesU512(this.value);
   }
 
   /**
@@ -40,6 +34,10 @@ export class CLValueUInt512 extends CLValueNumeric {
 
     if (!num.mod(1).isZero() || num.isNegative()) {
       throw new Error(`Invalid integer string: ${json}`);
+    }
+
+    if (num.gt(MAX_U512)) {
+      throw new Error(`CLValueUInt512.fromJSON: ${json} exceeds 512 bits`);
     }
 
     return new CLValueUInt512(num);

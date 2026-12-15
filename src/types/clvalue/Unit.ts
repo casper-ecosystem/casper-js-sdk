@@ -56,13 +56,8 @@ export class CLValueUnit {
    *
    * @param source - The source Uint8Array.
    * @returns A new CLValueUnit instance.
-   * @throws Will throw an error if the source is not empty.
    */
   public static fromBytes(source: Uint8Array): IResultWithBytes<CLValueUnit> {
-    if (source.byteLength > 0) {
-      throw new Error('Byte source for Unit type should be empty');
-    }
-
     return { result: new CLValueUnit(), bytes: source };
   }
 }

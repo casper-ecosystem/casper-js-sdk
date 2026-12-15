@@ -187,7 +187,9 @@ describe('compatibility with casper-js-sdk@5.1.0', () => {
       'eraSummary/example':
         'cdf048fa84310f4e669fcc0c3b7a09c36e874c417ce18b2a786f2f0d27e280d0',
       'eraSummary/v2DelegatorKind':
-        '9ad998e81dcc45d7fcc6e014da0cc1e9fcd2e1e9b93705f631ed3828f992efb9',
+        '2ed19077730b0845b58f7e1d506ff9215a91da575b54bf36e3d421987a2a35f1',
+      'rpc/transactionWithKeys':
+        '8838dd1b23e2488ae7110f2ddbdd5df0335b27bd42eb07f27e43b896d0c95d5d',
       'rpc/transactionWithListU8':
         'e9b5f3955a6ed3342e72e85e262d7933c41ba51b9e12b772986dbe18b584bf34'
     };
@@ -445,7 +447,9 @@ describe('compatibility with casper-js-sdk@5.1.0', () => {
     it('still exports NamedKeyKind from its original module path', async () => {
       const fromTransformModule = await import('../../types/Transform');
       const fromOwnModule = await import('../../types/NamedKeyKind');
+      // eslint-disable-next-line @typescript-eslint/no-deprecated
       expect(fromTransformModule.NamedKeyKind).to.equal(
+        // eslint-disable-next-line @typescript-eslint/no-deprecated
         fromOwnModule.NamedKeyKind
       );
     });

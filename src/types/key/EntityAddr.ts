@@ -4,6 +4,7 @@ import { concat } from '@ethersproject/bytes';
 import { Hash } from './Hash';
 import { IResultWithBytes } from '../clvalue';
 import { PrefixName } from './PrefixName';
+import { stripPrefix } from './strict';
 
 /**
  * Enum representing the types of entities within the system.
@@ -74,16 +75,19 @@ export class EntityAddr {
    * @throws {ErrInvalidEntityAddrFormat} If the format is invalid.
    */
   static fromPrefixedString(source: string): EntityAddr {
-    const remaining = source.replace(PrefixName.Entity, '');
+    if (!source.startsWith(PrefixName.Entity)) {
+      throw ErrInvalidEntityAddrFormat;
+    }
+    const remaining = stripPrefix(source, PrefixName.Entity);
 
     if (remaining.startsWith('system-')) {
-      const hash = Hash.fromHex(remaining.replace('system-', ''));
+      const hash = Hash.fromHex(stripPrefix(remaining, 'system-'));
       return new EntityAddr(hash, undefined, undefined);
     } else if (remaining.startsWith('account-')) {
-      const hash = Hash.fromHex(remaining.replace('account-', ''));
+      const hash = Hash.fromHex(stripPrefix(remaining, 'account-'));
       return new EntityAddr(undefined, hash, undefined);
     } else if (remaining.startsWith('contract-')) {
-      const hash = Hash.fromHex(remaining.replace('contract-', ''));
+      const hash = Hash.fromHex(stripPrefix(remaining, 'contract-'));
       return new EntityAddr(undefined, undefined, hash);
     }
     throw ErrInvalidEntityAddrFormat;

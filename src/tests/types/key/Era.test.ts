@@ -86,4 +86,43 @@ describe('Era', () => {
       parsed.list?.elements.map(e => e.key?.toPrefixedString())
     ).to.deep.equal(['era-42', 'era-43']);
   });
+
+  describe('strict string parsing', () => {
+    it('parses a canonical era key', () => {
+      const key = Key.newKey('era-42');
+
+      expect(key.era?.value).to.equal(42);
+      expect(key.toPrefixedString()).to.equal('era-42');
+    });
+
+    it('accepts leading zeros', () => {
+      expect(Key.newKey('era-007').era?.value).to.equal(7);
+    });
+
+    it('accepts the largest safe integer', () => {
+      expect(Era.fromJSON('9007199254740991').value).to.equal(
+        Number.MAX_SAFE_INTEGER
+      );
+    });
+
+    it.each(['era-12abc', 'era-1e9', 'era-0x10'])(
+      'rejects trailing garbage in %s',
+      str => {
+        expect(() => Key.newKey(str)).to.throw('Invalid Era value');
+      }
+    );
+
+    it.each(['era--5', 'era-+5', 'era- 5', 'era-'])(
+      'rejects sign, space or empty in %s',
+      str => {
+        expect(() => Key.newKey(str)).to.throw('Invalid Era value');
+      }
+    );
+
+    it('rejects a value above the largest safe integer', () => {
+      expect(() => Era.fromJSON('9007199254740992')).to.throw(
+        'Invalid Era value'
+      );
+    });
+  });
 });

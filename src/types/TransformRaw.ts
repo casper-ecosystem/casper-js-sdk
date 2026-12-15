@@ -230,6 +230,7 @@ class WriteNamedKey {
    * The named key in the write operation.
    */
   @jsonMember(() => NamedKeyKind, { name: 'NamedKey' })
+  // eslint-disable-next-line @typescript-eslint/no-deprecated
   NamedKey?: NamedKeyKind;
 }
 

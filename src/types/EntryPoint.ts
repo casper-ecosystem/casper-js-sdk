@@ -84,9 +84,14 @@ export class EntryPointAccess {
       }
     } else if (typeof json === 'object') {
       const keys = Object.keys(json);
-      if (keys.length > 0 && keys[0].toLowerCase() === 'groups') {
+      if (keys.length === 1 && keys[0].toLowerCase() === 'groups') {
         const groups = json[keys[0]];
-        return new EntryPointAccess(false, groups, false);
+        if (
+          Array.isArray(groups) &&
+          groups.every(group => typeof group === 'string')
+        ) {
+          return new EntryPointAccess(false, groups, false);
+        }
       }
     }
 
@@ -115,7 +120,7 @@ export class EntryPointAccess {
       return { Groups: this.groups };
     }
 
-    return 'Public'; // Default to Public if nothing is set
+    throw new Error('EntryPointAccess has no access set');
   }
 }
 

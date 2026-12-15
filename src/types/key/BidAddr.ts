@@ -1,6 +1,7 @@
 import { jsonMember, jsonObject } from 'typedjson';
 import { Hash } from './Hash';
 import { IResultWithBytes } from '../clvalue';
+import { decodeHexExact } from './strict';
 import { HexBytes } from '../HexBytes';
 import { fromBytesU64, toBytesU64 } from '../ByteConverters';
 
@@ -36,6 +37,7 @@ export const ErrInvalidBidAddrFormat = new Error('Invalid BidAddr format');
 const UnifiedOrValidatorAddrLen = 33; // BidAddrTag(1) + Hash(32)
 const CreditAddrLen = 41; // BidAddrTag(1) + Hash(32) + EraId(8)
 const ValidatorHashDelegatorAddrLen = 65; // BidAddrTag(1) + Hash(32) + Hash(32)
+const PurseAddrLen = 32;
 
 /**
  * Represents a bid address, which stores information such as unified, validator, delegator, or credit data types.
@@ -89,6 +91,24 @@ export class BidAddr {
     return this.tag;
   }
 
+  private static hexByteLength(tag: BidAddrTag): number {
+    switch (tag) {
+      case BidAddrTag.UnifiedTag:
+      case BidAddrTag.ValidatorTag:
+      case BidAddrTag.ValidatorRevTag:
+        return UnifiedOrValidatorAddrLen;
+      case BidAddrTag.CreditTag:
+        return CreditAddrLen;
+      case BidAddrTag.DelegatedAccountTag:
+      case BidAddrTag.DelegatedPurseTag:
+      case BidAddrTag.ReservedDelegationAccountTag:
+      case BidAddrTag.ReservedDelegationPurseTag:
+      case BidAddrTag.UnbondAccountTag:
+      case BidAddrTag.UnbondPurseTag:
+        return ValidatorHashDelegatorAddrLen;
+    }
+  }
+
   /**
    * Creates a BidAddr from a hexadecimal string.
    * @param source - The hexadecimal string representation of the BidAddr.
@@ -97,13 +117,22 @@ export class BidAddr {
    * @throws {ErrUnexpectedBidAddrTagInBidAddr} If an unexpected tag is encountered.
    */
   static fromHex(source: string): BidAddr {
-    const hexBytes = Buffer.from(source, 'hex');
-
-    if (hexBytes.length === 0) {
+    if (source.length === 0) {
       throw new Error('Wrong key length.');
     }
 
-    const bidAddrTag = BidAddr.bidAddrTag(hexBytes[0]);
+    const bidAddrTag = BidAddr.bidAddrTag(parseInt(source.slice(0, 2), 16));
+    const expectedLen = BidAddr.hexByteLength(bidAddrTag);
+    if (source.length !== expectedLen * 2) {
+      const name =
+        bidAddrTag === BidAddrTag.CreditTag ? 'Credit' : BidAddrTag[bidAddrTag];
+      throw new Error(
+        `Wrong key length for ${name} BidAddr. Expected ${expectedLen} bytes.`
+      );
+    }
+    const hexBytes = Buffer.from(
+      decodeHexExact(source, expectedLen, 'BidAddr.fromHex')
+    );
     const bidAddr = new BidAddr();
     bidAddr.tag = bidAddrTag;
 
@@ -111,11 +140,6 @@ export class BidAddr {
       case BidAddrTag.UnifiedTag:
       case BidAddrTag.ValidatorTag:
       case BidAddrTag.ValidatorRevTag:
-        if (hexBytes.length !== UnifiedOrValidatorAddrLen) {
-          throw new Error(
-            `Wrong key length for ${BidAddrTag[bidAddrTag]} BidAddr. Expected 33 bytes.`
-          );
-        }
         if (bidAddrTag === BidAddrTag.UnifiedTag) {
           bidAddr.unified = Hash.fromBytes(hexBytes.subarray(1, 33))?.result;
         } else {
@@ -126,11 +150,6 @@ export class BidAddr {
       case BidAddrTag.DelegatedAccountTag:
       case BidAddrTag.ReservedDelegationAccountTag:
       case BidAddrTag.UnbondAccountTag:
-        if (hexBytes.length !== ValidatorHashDelegatorAddrLen) {
-          throw new Error(
-            `Wrong key length for ${BidAddrTag[bidAddrTag]} BidAddr. Expected 65 bytes.`
-          );
-        }
         bidAddr.validator = Hash.fromBytes(hexBytes.subarray(1, 33))?.result;
         bidAddr.delegatorAccount = Hash.fromBytes(
           hexBytes.subarray(33)
@@ -140,12 +159,6 @@ export class BidAddr {
       case BidAddrTag.DelegatedPurseTag:
       case BidAddrTag.ReservedDelegationPurseTag:
       case BidAddrTag.UnbondPurseTag:
-        if (hexBytes.length !== ValidatorHashDelegatorAddrLen) {
-          throw new Error(
-            `Wrong key length for ${BidAddrTag[bidAddrTag]} BidAddr. Expected 65 bytes.`
-          );
-        }
-
         bidAddr.validator = Hash.fromBytes(hexBytes.subarray(1, 33))?.result;
         bidAddr.delegatorPurseAddress = new HexBytes(
           hexBytes.subarray(33)
@@ -153,11 +166,6 @@ export class BidAddr {
         break;
 
       case BidAddrTag.CreditTag:
-        if (hexBytes.length !== CreditAddrLen) {
-          throw new Error(
-            'Wrong key length for Credit BidAddr. Expected 41 bytes.'
-          );
-        }
         bidAddr.validator = Hash.fromBytes(hexBytes.subarray(1, 33))?.result;
         bidAddr.eraId = fromBytesU64(hexBytes.subarray(33, 41)).toNumber();
         break;
@@ -198,8 +206,13 @@ export class BidAddr {
       input: Uint8Array
     ): { validator: Hash; delegator: string; bytes: Uint8Array } => {
       const { result: validator, bytes: nextBytes } = Hash.fromBytes(input);
-      const hexBytes = new HexBytes(nextBytes!);
-      return { validator, delegator: hexBytes.toHex(), bytes: hexBytes.bytes };
+      if (nextBytes!.length < PurseAddrLen) throw ErrInvalidBidAddrFormat;
+      const purse = new HexBytes(nextBytes!.subarray(0, PurseAddrLen));
+      return {
+        validator,
+        delegator: purse.toHex(),
+        bytes: nextBytes!.subarray(PurseAddrLen)
+      };
     };
 
     switch (bidAddrTag) {

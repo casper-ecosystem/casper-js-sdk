@@ -166,4 +166,136 @@ describe('Key.fromBytes() at the end of the input', () => {
     expect(result.type).to.equal(KeyTypeID.ChainspecRegistry);
     expect(bytes.length).to.equal(0);
   });
+
+  it('parses chainspec-registry bytes that end the input', () => {
+    const bytes = Uint8Array.from(Buffer.from('0d' + '00'.repeat(32), 'hex'));
+
+    const { result, bytes: rest } = Key.fromBytes(bytes);
+    expect(result.type).to.equal(KeyTypeID.ChainspecRegistry);
+    expect(rest.length).to.equal(0);
+  });
+});
+
+describe('Key padded and half-built keys', () => {
+  const fromHex = (hex: string) => Uint8Array.from(Buffer.from(hex, 'hex'));
+  const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
+  const zeros = (n: number) => '00'.repeat(n);
+
+  it('RewardsHandling accepts zero padding', () => {
+    const { result, bytes } = Key.fromBytes(fromHex(`19${zeros(32)}`));
+
+    expect(result.type).to.equal(KeyTypeID.RewardsHandling);
+    expect(bytes).to.have.lengthOf(0);
+  });
+
+  it('RewardsHandling accepts nonzero padding and re-encodes the bytes it read', () => {
+    const { result, bytes } = Key.fromBytes(fromHex(`19${zeros(31)}01`));
+
+    expect(result.type).to.equal(KeyTypeID.RewardsHandling);
+    expect(bytes).to.have.lengthOf(0);
+    expect(hex(result.bytes())).to.equal(`19${zeros(31)}01`);
+  });
+
+  [`15${zeros(31)}01`, `19${zeros(31)}01`].forEach(input => {
+    it(`keeps the padding of ${input.slice(0, 2)} when the source Buffer is reused`, () => {
+      const source = Buffer.from(input, 'hex');
+      const { result } = Key.fromBytes(source);
+
+      source.fill(0);
+
+      expect(hex(result.bytes())).to.equal(input);
+    });
+  });
+
+  it('RewardsHandling bytes(false) returns a copy of the padding', () => {
+    const input = `19${zeros(31)}01`;
+    const { result } = Key.fromBytes(fromHex(input));
+
+    result.bytes(false).fill(0);
+
+    expect(hex(result.bytes())).to.equal(input);
+  });
+
+  it('bytes() throws when the payload for the type is missing', () => {
+    const key = new Key();
+    key.type = KeyTypeID.Hash;
+
+    expect(() => key.bytes()).to.throw('Key.bytes:');
+  });
+
+  it('bytes() throws for an unknown type', () => {
+    const key = new Key();
+    key.type = 99 as KeyTypeID;
+
+    expect(() => key.bytes()).to.throw('Key.bytes:');
+  });
+});
+
+describe('Key anchored prefixes and canonical strings', () => {
+  const H = 'cc'.repeat(32);
+
+  it('parses the debug form', () => {
+    expect(Key.newKey(`Key::Hash(${H})`).hash?.toHex()).to.equal(H);
+    expect(Key.newKey(`Key::Hash(hash-${H})`).hash?.toHex()).to.equal(H);
+    expect(Key.newKey('Key::Era(42)').era?.toJSON()).to.equal('42');
+  });
+
+  it.each([`Key::Hash(${H}`, `Key::Hash(${H})x`])('rejects %s', source => {
+    expect(() => Key.newKey(source)).to.throw('invalid key format');
+  });
+
+  it.each([`Xxx::Hash(${H})`, `Hash(${H})`])(
+    'parseTypeByString() rejects %s without the Key:: head',
+    source => {
+      expect(() => Key.parseTypeByString(source)).to.throw(
+        'invalid key format'
+      );
+    }
+  );
+
+  it('rejects a prefix in the middle of the value', () => {
+    expect(() =>
+      Key.newKey(`Key::Hash(${H.slice(0, 32)}hash-${H.slice(32)})`)
+    ).to.throw(Error);
+  });
+
+  it('prints a debug-form Transfer key with its prefix', () => {
+    const key = Key.newKey(`Key::Transfer(${H})`);
+
+    expect(key.toPrefixedString()).to.equal(`transfer-${H}`);
+    expect(Key.newKey(key.toPrefixedString()).type).to.equal(
+      KeyTypeID.Transfer
+    );
+    expect(key.toJSON()).to.equal(H);
+  });
+
+  it('reads both SystemContractRegistry spellings', () => {
+    const zeros = '0'.repeat(64);
+
+    for (const head of [
+      'system-entity-registry-',
+      'system-contract-registry-'
+    ]) {
+      expect(Key.newKey(`${head}${zeros}`).toPrefixedString()).to.equal(
+        `system-entity-registry-${zeros}`
+      );
+    }
+  });
+
+  it('rejects both SystemContractRegistry spellings together', () => {
+    expect(() =>
+      Key.newKey(`system-entity-registry-system-contract-registry-${H}`)
+    ).to.throw(Error);
+  });
+
+  it('reads RewardsHandling only with the exact padding', () => {
+    const zeros = '0'.repeat(64);
+
+    expect(Key.newKey(`rewards-handling-${zeros}`).type).to.equal(
+      KeyTypeID.RewardsHandling
+    );
+    expect(() => Key.newKey(`rewards-handling-x${zeros}`)).to.throw(
+      'invalid RewardsHandling key'
+    );
+  });
 });

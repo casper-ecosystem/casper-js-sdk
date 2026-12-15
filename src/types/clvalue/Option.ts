@@ -91,6 +91,10 @@ export class CLValueOption {
       return { result: new CLValueOption(null, clType), bytes: u8Bytes };
     }
 
+    if (optionTag !== 1) {
+      throw new Error(`CLValueOption.fromBytes: invalid tag ${optionTag}`);
+    }
+
     const inner = CLValueParser.fromBytesByType(u8Bytes, clType.inner);
 
     return {

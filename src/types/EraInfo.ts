@@ -73,7 +73,6 @@ export class ValidatorAllocation {
     name: 'validator_public_key',
     constructor: PublicKey,
     deserializer: json => {
-      if (!json) return;
       return PublicKey.fromJSON(json);
     },
     serializer: value => value.toJSON()
@@ -87,7 +86,6 @@ export class ValidatorAllocation {
     name: 'amount',
     constructor: CLValueUInt512,
     deserializer: json => {
-      if (!json) return;
       return CLValueUInt512.fromJSON(json);
     },
     serializer: value => value.toJSON()
@@ -115,7 +113,6 @@ export class DelegatorData {
     name: 'delegator_public_key',
     constructor: PublicKey,
     deserializer: json => {
-      if (!json) return;
       return PublicKey.fromJSON(json);
     },
     serializer: value => value.toJSON()
@@ -126,7 +123,6 @@ export class DelegatorData {
     name: 'validator_public_key',
     constructor: PublicKey,
     deserializer: json => {
-      if (!json) return;
       return PublicKey.fromJSON(json);
     },
     serializer: value => {
@@ -210,6 +206,13 @@ export class SeigniorageAllocation {
   public static fromJSON(json: any): SeigniorageAllocation {
     if (!json) {
       throw new Error(`Invalid JSON for SeigniorageAllocation: ${json}`);
+    }
+
+    const variants = ['Validator', 'Delegator', 'DelegatorKind'].filter(
+      key => json[key] !== undefined && json[key] !== null
+    );
+    if (variants.length > 1) {
+      throw new Error('SeigniorageAllocation must have exactly one variant');
     }
 
     const allocation = new SeigniorageAllocation();

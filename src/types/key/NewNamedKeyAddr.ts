@@ -2,6 +2,7 @@ import { jsonMember, jsonObject } from 'typedjson';
 import { EntityAddr } from './EntityAddr';
 import { PrefixName } from './PrefixName';
 import { IResultWithBytes } from '../clvalue';
+import { decodeHexExact, stripPrefix } from './strict';
 
 /**
  * Represents a named key address, which is identified by a base entity address and a unique name.
@@ -41,14 +42,21 @@ export class NamedKeyAddr {
    */
   static fromString(source: string): NamedKeyAddr {
     const nameBytesData = source.substring(source.lastIndexOf('-') + 1);
-    const baseAddrSource = source
-      .substring(0, source.lastIndexOf('-'))
-      .replace(PrefixName.AddressableEntity, '');
+    const baseAddrSource = stripPrefix(
+      source.substring(0, source.lastIndexOf('-')),
+      PrefixName.AddressableEntity
+    );
 
-    const nameBytes = Buffer.from(nameBytesData, 'hex');
-    if (nameBytes.length !== 32) {
-      throw new Error('Invalid NameBytes length, expected 32 bytes.');
+    if (nameBytesData.length !== 64) {
+      throw new Error(
+        'NamedKeyAddr.fromString: Invalid NameBytes length, expected 32 bytes.'
+      );
     }
+    const nameBytes = decodeHexExact(
+      nameBytesData,
+      32,
+      'NamedKeyAddr.fromString'
+    );
 
     const baseAddr = EntityAddr.fromPrefixedString(baseAddrSource);
     return new NamedKeyAddr(baseAddr, nameBytes);

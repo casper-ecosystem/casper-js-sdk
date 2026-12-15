@@ -1,12 +1,15 @@
 import { jsonMember, jsonObject } from 'typedjson';
 import { IResultWithBytes } from '../clvalue';
+import { stripPrefix } from './strict';
 
 /**
  * Enum representing the types of block global addresses.
  */
 export enum BlockGlobalAddrTag {
   BlockTime = 0,
-  MessageCount = 1
+  MessageCount = 1,
+  ProtocolVersion = 2,
+  AddressableEntity = 3
 }
 
 /**
@@ -34,10 +37,20 @@ export function getBlockGlobalAddrTag(tag: number): BlockGlobalAddrTag {
 
 const BlockTimePrefix = 'time-';
 const MessageCountPrefix = 'message-count-';
-const PrefixNameBlockGlobal = 'block-global-';
+const ProtocolVersionPrefix = 'protocol-version-';
+const AddressableEntityPrefix = 'addressable-entity-';
+const LegacyPrefixNameBlockGlobal = 'block-global-';
+const PrefixNameBlockGlobal = 'block-';
+
+const tagPrefixes: Array<[BlockGlobalAddrTag, string]> = [
+  [BlockGlobalAddrTag.BlockTime, BlockTimePrefix],
+  [BlockGlobalAddrTag.MessageCount, MessageCountPrefix],
+  [BlockGlobalAddrTag.ProtocolVersion, ProtocolVersionPrefix],
+  [BlockGlobalAddrTag.AddressableEntity, AddressableEntityPrefix]
+];
 
 /**
- * Represents a block global address within the system, supporting both block time and message count addresses.
+ * Represents a block global address within the system: block time, message count, protocol version or addressable entity.
  */
 @jsonObject
 export class BlockGlobalAddr {
@@ -54,13 +67,58 @@ export class BlockGlobalAddr {
   messageCount?: object;
 
   /**
+   * The protocol version object, if this is a protocol version address.
+   */
+  @jsonMember({ name: 'ProtocolVersion', constructor: Object })
+  protocolVersion?: object;
+
+  /**
+   * The addressable entity object, if this is an addressable entity address.
+   */
+  @jsonMember({ name: 'AddressableEntity', constructor: Object })
+  addressableEntity?: object;
+
+  /**
    * Constructs a new BlockGlobalAddr instance.
    * @param blockTime - Optional parameter for the block time object.
    * @param messageCount - Optional parameter for the message count object.
+   * @param protocolVersion - Optional parameter for the protocol version object.
+   * @param addressableEntity - Optional parameter for the addressable entity object.
    */
-  constructor(blockTime?: object, messageCount?: object) {
+  constructor(
+    blockTime?: object,
+    messageCount?: object,
+    protocolVersion?: object,
+    addressableEntity?: object
+  ) {
     this.blockTime = blockTime;
     this.messageCount = messageCount;
+    this.protocolVersion = protocolVersion;
+    this.addressableEntity = addressableEntity;
+  }
+
+  private static fromTag(tag: BlockGlobalAddrTag): BlockGlobalAddr {
+    return new BlockGlobalAddr(
+      tag === BlockGlobalAddrTag.BlockTime ? {} : undefined,
+      tag === BlockGlobalAddrTag.MessageCount ? {} : undefined,
+      tag === BlockGlobalAddrTag.ProtocolVersion ? {} : undefined,
+      tag === BlockGlobalAddrTag.AddressableEntity ? {} : undefined
+    );
+  }
+
+  private tag(): BlockGlobalAddrTag {
+    const set = [
+      [BlockGlobalAddrTag.BlockTime, this.blockTime],
+      [BlockGlobalAddrTag.MessageCount, this.messageCount],
+      [BlockGlobalAddrTag.ProtocolVersion, this.protocolVersion],
+      [BlockGlobalAddrTag.AddressableEntity, this.addressableEntity]
+    ].filter(([, value]) => value !== undefined);
+    if (set.length !== 1) {
+      throw new Error(
+        `BlockGlobalAddr: exactly one variant must be set, got ${set.length}`
+      );
+    }
+    return set[0][0] as BlockGlobalAddrTag;
   }
 
   /**
@@ -70,26 +128,27 @@ export class BlockGlobalAddr {
    * @throws Error if the format does not match known block global address types.
    */
   static fromString(source: string): BlockGlobalAddr {
-    const body = source.startsWith(PrefixNameBlockGlobal)
-      ? source.substring(PrefixNameBlockGlobal.length)
-      : source;
+    const body = source.startsWith(LegacyPrefixNameBlockGlobal)
+      ? stripPrefix(source, LegacyPrefixNameBlockGlobal)
+      : stripPrefix(source, PrefixNameBlockGlobal);
+    const match = tagPrefixes.find(([, prefix]) => body.startsWith(prefix));
+    const padding = match ? body.slice(match[1].length) : '';
 
-    if (body.startsWith(BlockTimePrefix)) {
-      return new BlockGlobalAddr({}, undefined);
-    } else if (body.startsWith(MessageCountPrefix)) {
-      return new BlockGlobalAddr(undefined, {});
+    // The node ignores the padding value, so any hex of either width is read.
+    if (!match || !/^([0-9a-fA-F]{62}|[0-9a-fA-F]{64})$/.test(padding)) {
+      throw new Error('Invalid BlockGlobalAddr format');
     }
-    throw new Error('Invalid BlockGlobalAddr format');
+    return BlockGlobalAddr.fromTag(match[0]);
   }
 
   /**
-   * Returns a prefixed string representation of the BlockGlobalAddr.
-   * @returns A prefixed string that includes the block global address type and a default hash value.
+   * Returns the node's string form, `block-` plus the kind (`time-`, `message-count-`, `protocol-version-` or `addressable-entity-`) and 62 zero hex characters.
+   * @returns The prefixed string of the block global address.
    */
   toPrefixedString(): string {
-    const prefix = this.blockTime ? BlockTimePrefix : MessageCountPrefix;
-    const emptyHash = '0'.repeat(64);
-    return `${PrefixNameBlockGlobal}${prefix}${emptyHash}`;
+    const tag = this.tag();
+    const kind = tagPrefixes.find(([t]) => t === tag)![1];
+    return `${PrefixNameBlockGlobal}${kind}${'0'.repeat(62)}`;
   }
 
   /**
@@ -102,13 +161,10 @@ export class BlockGlobalAddr {
     const tagByte = bytes[0];
     const tag = getBlockGlobalAddrTag(tagByte);
 
-    if (tag === BlockGlobalAddrTag.BlockTime) {
-      return { result: new BlockGlobalAddr({}, undefined), bytes };
-    } else if (tag === BlockGlobalAddrTag.MessageCount) {
-      return { result: new BlockGlobalAddr(undefined, {}), bytes };
-    }
-
-    throw new Error('Unexpected BlockGlobalAddr type');
+    return {
+      result: BlockGlobalAddr.fromTag(tag),
+      bytes: bytes.subarray(1)
+    };
   }
 
   /**
@@ -116,10 +172,7 @@ export class BlockGlobalAddr {
    * @returns A Uint8Array containing the byte tag representing the block global address type.
    */
   toBytes(): Uint8Array {
-    const tag = this.messageCount
-      ? BlockGlobalAddrTag.MessageCount
-      : BlockGlobalAddrTag.BlockTime;
-    return Uint8Array.of(tag);
+    return Uint8Array.of(this.tag());
   }
 
   /**

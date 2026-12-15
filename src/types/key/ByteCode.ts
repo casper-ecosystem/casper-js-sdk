@@ -1,6 +1,7 @@
 import { concat } from '@ethersproject/bytes';
 import { Hash } from './Hash';
 import { PrefixName } from './PrefixName';
+import { decodeHexExact, stripPrefix } from './strict';
 import { IResultWithBytes } from '../clvalue';
 
 /**
@@ -10,11 +11,14 @@ enum ByteCodeKind {
   /** Represents an empty byte code type. */
   EmptyKind = 0,
   /** Represents a V1 Casper WASM byte code type. */
-  V1CasperWasmKind = 1
+  V1CasperWasmKind = 1,
+  /** Represents a V2 Casper WASM byte code type. */
+  V2CasperWasmKind = 2
 }
 
 const EmptyPrefix = 'empty-';
 const V1WasmPrefix = 'v1-wasm-';
+const V2WasmPrefix = 'v2-wasm-';
 
 /**
  * Custom error class for ByteCode-related errors.
@@ -34,20 +38,27 @@ class ByteCodeError extends Error {
 }
 
 /**
- * Represents a byte code in the system, providing support for V1 Casper WASM or an empty byte code.
+ * Represents a byte code in the system, providing support for V1 or V2 Casper WASM or an empty byte code.
  */
 export class ByteCode {
   private V1CasperWasm?: Hash;
   private isEmpty: boolean;
+  private V2CasperWasm?: Hash;
 
   /**
    * Constructs a new ByteCode instance.
    * @param V1CasperWasm - The hash representing V1 Casper WASM byte code.
    * @param isEmpty - Whether the byte code is empty. Default is `false`.
+   * @param V2CasperWasm - The hash representing V2 Casper WASM byte code.
+   * @throws Error if both `V1CasperWasm` and `V2CasperWasm` are given.
    */
-  constructor(V1CasperWasm?: Hash, isEmpty = false) {
+  constructor(V1CasperWasm?: Hash, isEmpty = false, V2CasperWasm?: Hash) {
+    if (V1CasperWasm && V2CasperWasm) {
+      throw new Error('ByteCode: give either a V1 or a V2 Wasm hash, not both');
+    }
     this.V1CasperWasm = V1CasperWasm;
     this.isEmpty = isEmpty;
+    this.V2CasperWasm = V2CasperWasm;
   }
 
   /**
@@ -58,7 +69,11 @@ export class ByteCode {
    */
   static fromJSON(data: string): ByteCode {
     if (data.startsWith(V1WasmPrefix)) {
-      return new ByteCode(Hash.fromHex(data.replace(V1WasmPrefix, '')));
+      return new ByteCode(Hash.fromHex(stripPrefix(data, V1WasmPrefix)));
+    } else if (data.startsWith(V2WasmPrefix)) {
+      const hex = stripPrefix(data, V2WasmPrefix);
+      decodeHexExact(hex, 32, 'ByteCode.fromJSON');
+      return new ByteCode(undefined, false, Hash.fromHex(hex));
     } else if (data.startsWith(EmptyPrefix)) {
       return new ByteCode(undefined, true);
     } else {
@@ -79,7 +94,7 @@ export class ByteCode {
    * @returns True if the byte code is empty; otherwise, false.
    */
   isEmptyCode(): boolean {
-    return this.isEmpty;
+    return this.isEmpty && !this.V1CasperWasm && !this.V2CasperWasm;
   }
 
   /**
@@ -90,9 +105,12 @@ export class ByteCode {
   toPrefixedString(): string {
     if (this.V1CasperWasm) {
       return PrefixName.ByteCode + V1WasmPrefix + this.V1CasperWasm.toHex();
+    } else if (this.V2CasperWasm) {
+      return PrefixName.ByteCode + V2WasmPrefix + this.V2CasperWasm.toHex();
     } else if (this.isEmpty) {
-      const emptyHash = Hash.fromBytes(new Uint8Array(Hash.ByteHashLen).fill(0))
-        ?.result;
+      const emptyHash = Hash.fromBytes(
+        new Uint8Array(Hash.ByteHashLen).fill(0)
+      )?.result;
       return PrefixName.ByteCode + EmptyPrefix + emptyHash.toHex();
     } else {
       throw new Error('Unexpected ByteCode type');
@@ -110,14 +128,22 @@ export class ByteCode {
     const kind = this.newByteCodeKindFromByte(tag);
     switch (kind) {
       case ByteCodeKind.EmptyKind:
-        return { result: new ByteCode(undefined, true), bytes };
-      case ByteCodeKind.V1CasperWasmKind: {
-        const wasmHash = Hash.fromBytes(
-          bytes.subarray(1, Hash.ByteHashLen + 1)
-        );
         return {
-          result: new ByteCode(wasmHash?.result),
-          bytes: wasmHash?.bytes
+          result: new ByteCode(undefined, true),
+          bytes: bytes.subarray(1)
+        };
+      case ByteCodeKind.V1CasperWasmKind: {
+        const wasmHash = Hash.fromBytes(bytes.subarray(1));
+        return {
+          result: new ByteCode(wasmHash.result),
+          bytes: wasmHash.bytes
+        };
+      }
+      case ByteCodeKind.V2CasperWasmKind: {
+        const wasmHash = Hash.fromBytes(bytes.subarray(1));
+        return {
+          result: new ByteCode(undefined, false, wasmHash.result),
+          bytes: wasmHash.bytes
         };
       }
       default:
@@ -148,6 +174,9 @@ export class ByteCode {
       const kindBytes = new Uint8Array([ByteCodeKind.V1CasperWasmKind]);
       const wasmBytes = this.V1CasperWasm.toBytes();
       return concat([kindBytes, wasmBytes]);
+    } else if (this.V2CasperWasm) {
+      const kindBytes = new Uint8Array([ByteCodeKind.V2CasperWasmKind]);
+      return concat([kindBytes, this.V2CasperWasm.toBytes()]);
     } else if (this.isEmpty) {
       return new Uint8Array([ByteCodeKind.EmptyKind]);
     } else {

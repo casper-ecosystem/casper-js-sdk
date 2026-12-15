@@ -91,9 +91,9 @@ const fromBytesBigIntBase = (
   const uintBytes = rawBytes.subarray(1 + n);
 
   return {
-    result: BigNumber.from(bigIntBytes.slice().reverse()),
+    result: BigNumber.from(Uint8Array.from(bigIntBytes).reverse()),
     bytes: uintBytes,
-    originalBytes: rawBytes
+    originalBytes: Uint8Array.from(rawBytes.subarray(0, 1 + n))
   };
 };
 

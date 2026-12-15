@@ -33,14 +33,13 @@ export class Era {
    * Creates an Era instance from its JSON representation.
    * @param json - The JSON string representation of the Era.
    * @returns A new Era instance.
-   * @throws Error if the JSON string cannot be parsed as a valid number.
+   * @throws Error if the string is not a decimal integer up to `Number.MAX_SAFE_INTEGER`.
    */
   static fromJSON(json: string): Era {
-    const value = parseInt(json, 10);
-    if (isNaN(value)) {
+    if (!/^\d+$/.test(json) || !Number.isSafeInteger(Number(json))) {
       throw new Error(`Invalid Era value: ${json}`);
     }
-    return new Era(value);
+    return new Era(Number(json));
   }
 
   /**

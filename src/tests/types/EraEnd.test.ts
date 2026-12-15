@@ -80,6 +80,38 @@ describe('EraEnd', () => {
       ]);
     });
 
+    const nodeEraEndV2Json = {
+      ...eraEndV2Json,
+      rewards: {
+        [validator1]: ['45900966383797', '39983420194'],
+        [validator2]: ['1']
+      }
+    };
+
+    it('reads rewards in the node object form', () => {
+      const parsed = new TypedJSON(EraEndV2).parse(nodeEraEndV2Json)!;
+      expect(parsed.rewards.size).to.equal(2);
+      expect(
+        parsed.rewards.get(validator1)?.map(r => r.toString())
+      ).to.deep.equal(['45900966383797', '39983420194']);
+    });
+
+    it('writes rewards read from the node form as pairs that read back equal', () => {
+      const serializer = new TypedJSON(EraEndV2);
+      const written = serializer.toPlainJson(
+        serializer.parse(nodeEraEndV2Json)!
+      ) as any;
+      expect(Array.isArray(written.rewards)).to.equal(true);
+      const original = serializer.parse(nodeEraEndV2Json)!;
+      const reread = serializer.parse(written)!;
+      expect(reread.rewards.size).to.equal(original.rewards.size);
+      for (const [key, values] of original.rewards) {
+        expect(reread.rewards.get(key)?.map(r => r.toString())).to.deep.equal(
+          values.map(r => r.toString())
+        );
+      }
+    });
+
     it('EraEnd.fromV2(null) returns null', () => {
       expect(EraEnd.fromV2(null)).to.be.null;
     });

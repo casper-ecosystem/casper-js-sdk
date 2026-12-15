@@ -34,7 +34,7 @@ export class CLTypeOption implements CLType {
    * @returns A string in the format "(Option: innerType)".
    */
   public toString(): string {
-    return `(${this.getName()}: ${this.inner.getName()})`;
+    return `(${this.getName()}: ${this.inner.toString()})`;
   }
 
   /**

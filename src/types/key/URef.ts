@@ -2,6 +2,7 @@ import { jsonObject, jsonMember } from 'typedjson';
 import { IResultWithBytes } from '../clvalue';
 import { Conversions } from '../Conversions';
 import { concat } from '@ethersproject/bytes';
+import { decodeHexExact } from './strict';
 
 /**
  * Enum representing the access permissions of a URef.
@@ -26,6 +27,17 @@ export const PrefixNameURef = 'uref-';
 
 /** Length of a URef hash in bytes. */
 export const ByteHashLen = 32;
+
+function assertAccess(access: unknown): asserts access is UrefAccess {
+  const value = access as number;
+  if (
+    !Number.isInteger(value) ||
+    value < (UrefAccess.None as number) ||
+    value > (UrefAccess.ReadAddWrite as number)
+  ) {
+    throw new Error('Unsupported AccessRights');
+  }
+}
 
 /**
  * Represents an Unforgeable Reference (URef) in the system, identified by a unique hash and associated with specific access permissions.
@@ -52,9 +64,7 @@ export class URef {
       throw new Error(`Invalid URef data length; expected ${ByteHashLen}`);
     }
 
-    if (!Object.values(UrefAccess).includes(access)) {
-      throw new Error('Unsupported AccessRights');
-    }
+    assertAccess(access);
 
     this.data = data;
     this.access = access;
@@ -96,6 +106,7 @@ export class URef {
    * @param access - The new access permission to set, defined by the `UrefAccess` enum.
    */
   setAccess(access: UrefAccess) {
+    assertAccess(access);
     this.access = access;
   }
 
@@ -127,27 +138,29 @@ export class URef {
       throw new Error("Prefix is not 'uref-'");
     }
 
-    const parts = source.substring(`${PrefixNameURef}`.length).split('-', 2);
+    const match = /^([0-9a-fA-F]{64})-([0-7]{1,3})$/.exec(
+      source.substring(PrefixNameURef.length)
+    );
 
-    if (parts.length !== 2) {
+    if (!match) {
       throw ErrIncorrectUrefFormat;
     }
-    const data = Conversions.decodeBase16(parts[0]);
-    const access = parseInt(parts[1], 8);
-    return new URef(data, access as UrefAccess);
+
+    const data = decodeHexExact(match[1], ByteHashLen, 'URef.fromString');
+    return new URef(data, parseInt(match[2], 8) as UrefAccess);
   }
 
   /**
    * Creates a URef from a byte array representation, expecting the hash data and access byte.
    * @param bytes - The byte array containing the URef data and access byte.
-   * @returns A new URef instance wrapped in an `IResultWithBytes` object.
-   * @throws Error if the byte array length does not match the expected URef structure.
+   * @returns The URef, with the bytes after its 33 bytes as the remainder.
+   * @throws Error if fewer than 33 bytes are given.
    */
   static fromBytes(bytes: Uint8Array): IResultWithBytes<URef> {
-    if (bytes.length !== ByteHashLen + 1) {
+    if (bytes.length < ByteHashLen + 1) {
       throw new Error('Invalid URef bytes length');
     }
-    const data = bytes.subarray(0, ByteHashLen);
+    const data = Uint8Array.from(bytes.subarray(0, ByteHashLen));
     const access = bytes[ByteHashLen];
     return {
       result: new URef(data, access as UrefAccess),

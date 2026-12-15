@@ -13,8 +13,14 @@ export class CLTypeByteArray implements CLType {
   /**
    * Initializes a new instance of the CLTypeByteArray class.
    * @param size - Specifies the fixed size of the byte array.
+   * @throws Will throw an error if size is not an integer in [0, 2^32-1].
    */
   constructor(size: number) {
+    if (!Number.isInteger(size) || size < 0 || size > 0xffffffff) {
+      throw new Error(
+        `CLTypeByteArray: size must be an integer in [0, 2^32-1], got ${size}`
+      );
+    }
     this.size = size;
   }
 
