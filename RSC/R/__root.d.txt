@@ -1,0 +1,10 @@
+1:I["a649994c24a6",[],"Head",1]
+2:I["4cd9b2542026",[],"Root_client",1]
+3:"Children_UNSTABLE"
+4:I["cf187f3afe9a",[],"$3",1]
+5:"ScrollRestoration"
+6:I["9b5d422c5822",[],"$5",1]
+7:I["cf187f3afe9a",[],"Slot_UNSTABLE",1]
+:HL["/casper-js-sdk/assets/index-BodQptvw.css","style"]
+:HL["/casper-js-sdk/assets/vocs-group-icons-c53b0a5b6852.css","style"]
+0:{"root":[["$undefined"],["$","html",null,{"data-vocs":true,"lang":"en","style":{"colorScheme":"light dark","--vocs-color-accent":"light-dark(#FF0012, #FF4D55)"},"suppressHydrationWarning":true,"children":[["$","head",null,{"children":[["$","meta",null,{"charSet":"utf-8"}],["$","meta",null,{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","link",null,{"rel":"stylesheet","href":"/casper-js-sdk/assets/index-BodQptvw.css"}],"$undefined",["$","link",null,{"rel":"stylesheet","href":"/casper-js-sdk/assets/vocs-group-icons-c53b0a5b6852.css"}],["$","$L1",null,{"includeJsonLd":false}]]}],["$","body",null,{"data-version":"1.0","children":[["$","$L2",null,{"children":["$","$L4",null,{}]}],["$","$L6",null,{}]]}]]}]],"route:/_root.d":["$","$L7",null,{"id":"page:/_root.d"}],"page:/_root.d":[["$undefined"],["$","html",null,{"data-vocs":true,"lang":"en","style":{"colorScheme":"light dark","--vocs-color-accent":"light-dark(#FF0012, #FF4D55)"},"suppressHydrationWarning":true,"children":[["$","head",null,{"children":[["$","meta",null,{"charSet":"utf-8"}],["$","meta",null,{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","link",null,{"rel":"stylesheet","href":"/casper-js-sdk/assets/index-BodQptvw.css"}],"$undefined",["$","link",null,{"rel":"stylesheet","href":"/casper-js-sdk/assets/vocs-group-icons-c53b0a5b6852.css"}],["$","$L1",null,{"includeJsonLd":false}]]}],["$","body",null,{"data-version":"1.0","children":[["$","$L2",null,{"children":["$","$L4",null,{}]}],["$","$L6",null,{}]]}]]}]],"ROUTE":["/_root.d",""],"HAS404":true,"IS_STATIC":true,"INTENT":null,"_buildId":"DxDV4g_2","_etags":{"root":1,"route:/_root.d":1,"page:/_root.d":1}}

@@ -14,7 +14,7 @@
 <div class="tsd-comment tsd-typography"><p>Client for managing Server-Sent Events (SSE) connections.</p>
 </div></section><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/4a4575aa94bc5333453c116c20fcc2b393c58831/src/sse/client.ts#L68">src/sse/client.ts:68</a></li></ul></aside>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/sse/client.ts#L87">src/sse/client.ts:87</a></li></ul></aside>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -50,7 +50,7 @@
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <a href="" class="tsd-signature-type tsd-kind-class">SseClient</a></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/4a4575aa94bc5333453c116c20fcc2b393c58831/src/sse/client.ts#L78">src/sse/client.ts:78</a></li></ul></aside></div></li></ul></section></section></details>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/sse/client.ts#L101">src/sse/client.ts:101</a></li></ul></aside></div></li></ul></section></section></details>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="methods-1">Methods<a href="#methods-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
@@ -60,7 +60,9 @@
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="start-1"><span class="tsd-kind-call-signature">start</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">eventId</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">onError</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">error</span><span class="tsd-signature-symbol">:</span> <a href="SseError.html" class="tsd-signature-type tsd-kind-class">SseError</a><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#start-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Starts the SSE connection.</p>
+<div class="tsd-comment tsd-typography"><p>Starts the SSE connection. Calling it again replaces the current stream.
+After a transport error the client reconnects on its own, resuming from
+the last event it saw; HTTP errors are reported and not retried.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -69,25 +71,25 @@
 <div class="tsd-comment tsd-typography"><p>(Optional) The event ID to start streaming from.</p>
 </div></li>
 <li><span><code class="tsd-tag">Optional</code><span class="tsd-kind-parameter">onError</span>: <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">error</span><span class="tsd-signature-symbol">:</span> <a href="SseError.html" class="tsd-signature-type tsd-kind-class">SseError</a><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span></span>
-<div class="tsd-comment tsd-typography"><p>(Optional) Invoked when the stream reports an error, with
-the HTTP status attached when the failure was an HTTP one. When omitted,
-the error is logged and the stream is left to reconnect. Throwing from
-the callback never reaches the caller of <code>start</code>.</p>
+<div class="tsd-comment tsd-typography"><p>(Optional) Invoked when the stream or an event handler
+fails, with the HTTP status attached when the failure was an HTTP one.
+When omitted, the error is logged. Throwing from the callback never
+reaches the caller of <code>start</code>.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/4a4575aa94bc5333453c116c20fcc2b393c58831/src/sse/client.ts#L143">src/sse/client.ts:143</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/sse/client.ts#L225">src/sse/client.ts:225</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="stop"><span>stop</span><a href="#stop" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="stop-1"><span class="tsd-kind-call-signature">stop</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#stop-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Stops the SSE connection.</p>
+<div class="tsd-comment tsd-typography"><p>Stops the SSE connection and cancels any pending reconnect.</p>
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/4a4575aa94bc5333453c116c20fcc2b393c58831/src/sse/client.ts#L175">src/sse/client.ts:175</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/sse/client.ts#L281">src/sse/client.ts:281</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="subscribe"><span>subscribe</span><a href="#subscribe" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -108,7 +110,7 @@ the callback never reaches the caller of <code>start</code>.</p>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Result</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span></h4><p>A Result indicating success (Ok(true)) or failure (Err with an error message).</p>
 <aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/4a4575aa94bc5333453c116c20fcc2b393c58831/src/sse/client.ts#L89">src/sse/client.ts:89</a></li></ul></aside></div></li></ul></section>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/sse/client.ts#L112">src/sse/client.ts:112</a></li></ul></aside></div></li></ul></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="unsubscribe"><span>unsubscribe</span><a href="#unsubscribe" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <ul class="tsd-signatures">
@@ -126,7 +128,7 @@ the callback never reaches the caller of <code>start</code>.</p>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Result</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span></h4><p>A Result indicating success (Ok(true)) or failure (Err with an error message).</p>
 <aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/4a4575aa94bc5333453c116c20fcc2b393c58831/src/sse/client.ts#L106">src/sse/client.ts:106</a></li></ul></aside></div></li></ul></section></section></details></div>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/sse/client.ts#L129">src/sse/client.ts:129</a></li></ul></aside></div></li></ul></section></section></details></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

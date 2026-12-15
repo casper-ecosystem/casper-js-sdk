@@ -1,0 +1,1 @@
+import{c as e,m as t,u as n}from"./index-CgT1ichZ.js";var r=e(),i=t(n(),1),a=i.createContext({frontmatter:void 0});function o(e){let{children:t,frontmatter:n}=e;return(0,r.jsx)(a.Provider,{value:{frontmatter:n},children:t})}function s(){return i.useContext(a)}export{s as n,o as t};

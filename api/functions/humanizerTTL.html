@@ -15,18 +15,23 @@
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="humanizerttl"><span class="tsd-kind-call-signature">humanizerTTL</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">ttl</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><a href="#humanizerttl" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Returns a human-readable time duration for a given time-to-live (TTL) in milliseconds.</p>
+<div class="tsd-comment tsd-typography"><p>Formats a time-to-live in milliseconds the way the node does (Rust <code>humantime</code>),
+e.g. <code>&quot;1month 13h 26m 24s&quot;</code>, <code>&quot;2days&quot;</code>, <code>&quot;1s 1ms&quot;</code>.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
 <li><span><span class="tsd-kind-parameter">ttl</span>: <span class="tsd-signature-type">number</span></span>
-<div class="tsd-comment tsd-typography"><p>The TTL in milliseconds.</p>
+<div class="tsd-comment tsd-typography"><p>The TTL in milliseconds, a non-negative safe integer.</p>
 </div></li></ul></div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">string</span></h4><p>A human-readable string representation of the TTL, such as &quot;1d 2h 3m 4s&quot;.</p>
-<aside class="tsd-sources">
+<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">string</span></h4><p>The human-readable TTL, <code>&quot;0s&quot;</code> for zero.</p>
+
+<div class="tsd-comment tsd-typography">
+<div class="tsd-tag-throws">
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>Error if <code>ttl</code> is not a non-negative safe integer.</p>
+</div></div><aside class="tsd-sources">
 <ul>
-<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/4a4575aa94bc5333453c116c20fcc2b393c58831/src/types/SerializationUtils.ts#L91">src/types/SerializationUtils.ts:91</a></li></ul></aside></div></li></ul></section></div>
+<li>Defined in <a href="https://github.com/casper-ecosystem/casper-js-sdk/blob/a579d92cd9c72932de2ddae3ef585e30649c927d/src/types/SerializationUtils.ts#L76">src/types/SerializationUtils.ts:76</a></li></ul></aside></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">
