@@ -1,7 +1,7 @@
 import * as secp256k1 from '@noble/secp256k1';
 import { sha256 } from '@noble/hashes/sha2';
 import { Conversions } from '../../Conversions';
-import { readBase64WithPEM } from '../utils';
+import { readPemBody } from '../utils';
 import { encodePublic } from './encoders';
 
 /** The expected size of a secp256k1 public key in bytes. */
@@ -44,28 +44,19 @@ export class PublicKey {
    * Uses the secp256k1 algorithm to validate if the provided signature matches
    * the public key for the given message.
    * @param message - The original message that was signed.
-   * @param signature - The signature to verify. Supports both raw (64-byte R || S) and DER formats.
+   * @param signature - The signature to verify, compact 64-byte R || S.
    * @returns `true` if the signature is valid, or `false` otherwise.
    */
   verifySignature(message: Uint8Array, signature: Uint8Array): boolean {
-    let compactSignature: Uint8Array;
-
-    if (signature.length === 64) {
-      // Use raw (R || S) format
-      compactSignature = signature;
-    } else {
-      try {
-        const parsedSig = secp256k1.Signature.fromDER(signature);
-        compactSignature = parsedSig.toCompactRawBytes();
-      } catch (error) {
-        console.error('Failed to parse DER signature:', error);
-        return false;
-      }
+    // Parsed as compact up front: noble's verify tries DER first on raw bytes.
+    let compact: secp256k1.Signature;
+    try {
+      compact = secp256k1.Signature.fromCompact(signature);
+    } catch {
+      return false;
     }
 
-    const hash = sha256(message);
-
-    return secp256k1.verify(compactSignature, hash, this.key);
+    return secp256k1.verify(compact, sha256(message), this.key);
   }
 
   /**
@@ -75,33 +66,47 @@ export class PublicKey {
    * @throws Error if the content cannot be properly parsed.
    */
   static fromPem(content: string): PublicKey {
-    const publicKeyBytes = readBase64WithPEM(content);
+    const der = readPemBody(content, 'PUBLIC KEY');
+    const rawHex = encodePublic(Buffer.from(der), 'der', 'raw');
 
-    const rawKeyHex = encodePublic(Buffer.from(publicKeyBytes), 'der', 'raw');
-
-    return new PublicKey(new Uint8Array(Buffer.from(rawKeyHex, 'hex')));
+    let compressed: Uint8Array;
+    try {
+      compressed = secp256k1.Point.fromHex(rawHex).toRawBytes(true);
+    } catch (error) {
+      throw new Error('Invalid secp256k1 public key', { cause: error });
+    }
+    return PublicKey.fromBytes(compressed);
   }
 
   /**
-   * Creates a PublicKey instance from a byte array, validating the size and format.
+   * Creates a PublicKey instance from a byte array, validating the size and curve membership.
    * @param data - The byte array representing the public key in compressed format.
-   * @returns A promise that resolves to a new PublicKey instance.
+   * @returns A new PublicKey instance holding a copy of the key.
    * @throws Error if the public key size is incorrect or if the key is invalid.
    */
-  static async fromBytes(data: Uint8Array): Promise<PublicKey> {
-    if (data.length !== PublicKeySize) {
-      throw new Error(`Can't parse public key with wrong size: ${data.length}`);
-    }
-
-    let key;
+  static fromBytes(data: Uint8Array): PublicKey {
+    const key = PublicKey.fromBytesUnchecked(data);
     try {
-      const point = secp256k1.Point.fromHex(data);
-      const compressedKey = point.toRawBytes(true);
-      key = compressedKey;
+      secp256k1.Point.fromHex(key.key);
     } catch (error) {
-      throw new Error('Invalid public key', { cause: error });
+      throw new Error('Invalid secp256k1 public key', { cause: error });
     }
+    return key;
+  }
 
-    return new PublicKey(key);
+  /**
+   * Like `fromBytes` but without the curve-point decode, for keys read from node data.
+   * @throws Error if the size is incorrect or the prefix byte is not 0x02 or 0x03.
+   */
+  static fromBytesUnchecked(data: Uint8Array): PublicKey {
+    if (data.length !== PublicKeySize) {
+      throw new Error(
+        `Invalid public key length: expected ${PublicKeySize} bytes, got ${data.length}`
+      );
+    }
+    if (data[0] !== 0x02 && data[0] !== 0x03) {
+      throw new Error('Invalid secp256k1 public key');
+    }
+    return new PublicKey(Uint8Array.from(data));
   }
 }

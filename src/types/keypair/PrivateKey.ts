@@ -55,6 +55,11 @@ export class PrivateKey {
     return this.priv.toBytes();
   }
 
+  /** Public metadata only; the key bytes are never serialised. */
+  toJSON(): { alg: KeyAlgorithm; pub: string } {
+    return { alg: this.alg, pub: this.pub.toHex() };
+  }
+
   /**
    * Gets the public key associated with this private key.
    * @returns The associated PublicKey instance.
@@ -141,6 +146,17 @@ export class PrivateKey {
     return new PrivateKey(algorithm, pub, priv);
   }
 }
+
+Object.defineProperty(
+  PrivateKey.prototype,
+  Symbol.for('nodejs.util.inspect.custom'),
+  {
+    value(this: PrivateKey) {
+      const { alg, pub } = this.toJSON();
+      return `PrivateKey { alg: ${alg}, pub: '${pub}' }`;
+    }
+  }
+);
 
 /**
  * Factory class for creating instances of PrivateKeyInternal using different formats and algorithms.

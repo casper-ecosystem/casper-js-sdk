@@ -1,59 +1,47 @@
+import { equalBytes } from '@noble/curves/utils';
 import { Conversions } from '../Conversions';
 
+export const ED25519_PKCS8_PREFIX = Uint8Array.from([
+  48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32
+]);
+export const ED25519_SPKI_PREFIX = Uint8Array.from([
+  48, 42, 48, 5, 6, 3, 43, 101, 112, 3, 33, 0
+]);
+/** PKCS#8 and SPKI with explicit NULL algorithm parameters, which RFC 8410 forbids but older tools wrote. */
+export const ED25519_PKCS8_NULL_PARAMS_PREFIX = Uint8Array.from([
+  48, 48, 2, 1, 0, 48, 7, 6, 3, 43, 101, 112, 5, 0, 4, 34, 4, 32
+]);
+export const ED25519_SPKI_NULL_PARAMS_PREFIX = Uint8Array.from([
+  48, 44, 48, 7, 6, 3, 43, 101, 112, 5, 0, 3, 33, 0
+]);
+/** The bare `CurvePrivateKey` OCTET STRING inside a PKCS#8 body. */
+export const ED25519_CURVE_PRIVATE_KEY_PREFIX = Uint8Array.from([4, 32]);
+
 /**
- * Reads in a base64 private key, ignoring the header: `-----BEGIN PUBLIC KEY-----`
- * and footer: `-----END PUBLIC KEY-----`
- * @param {string} content A .pem private key string with a header and footer
- * @returns A base64 private key as a `Uint8Array`
- * @remarks
- * If the provided base64 `content` string does not include a header/footer,
- * it will pass through this function unaffected
- * @example
- * Example PEM:
- *
- * ```
- * -----BEGIN PUBLIC KEY-----\r\n
- * MFYwEAYHKoZIzj0CAQYFK4EEAAoDQgAEj1fgdbpNbt06EY/8C+wbBXq6VvG+vCVD\r\n
- * Nl74LvVAmXfpdzCWFKbdrnIlX3EFDxkd9qpk35F/kLcqV3rDn/u3dg==\r\n
- * -----END PUBLIC KEY-----\r\n
- * ```
+ * True for a 32-byte body that is a truncated PKCS#8 or SPKI file rather than a raw key.
+ * The 2-byte `CurvePrivateKey` prefix is left out: real raw seeds start with it.
  */
-export function readBase64WithPEM(content: string): Uint8Array {
-  const base64 = content
-    // there are two kinks of line-endings, CRLF(\r\n) and LF(\n)
-    // we need handle both
-    .split(/\r?\n/)
-    .map(line => line.trim())
-    .filter(x => !x.startsWith('---'))
-    .join('');
-  return Conversions.decodeBase64(base64);
+export function startsWithDerPrefix(body: Uint8Array): boolean {
+  return [
+    ED25519_PKCS8_PREFIX,
+    ED25519_SPKI_PREFIX,
+    ED25519_PKCS8_NULL_PARAMS_PREFIX,
+    ED25519_SPKI_NULL_PARAMS_PREFIX
+  ].some(prefix => equalBytes(body.subarray(0, prefix.length), prefix));
 }
 
 /**
- * Parses and validates a key in a certain range "from" to "to"
- * @param {Uint8Array} bytes The key to be parsed and validated
- * @param {number} from The starting index from which to parse the key
- * @param {number} to The ending index from which to parse the key
- * @returns The parsed key
- * @throws `Error` if the key is of an unexpected length
+ * Body of the PEM block labelled `label` if there is one; otherwise every non-`---` line,
+ * joined and base64-decoded, which is how headerless legacy key files are read.
  */
-export const parseKey = (
-  bytes: Uint8Array,
-  from: number,
-  to: number
-): Uint8Array => {
-  const len = bytes.length;
-
-  const key =
-    len === 32
-      ? bytes
-      : len === 64
-        ? Buffer.from(bytes).subarray(from, to)
-        : len > 32 && len < 64
-          ? Buffer.from(bytes).subarray(len % 32)
-          : null;
-  if (key == null || key.length !== 32) {
-    throw Error(`Unexpected key length: ${len}`);
-  }
-  return key;
-};
+export function readPemBody(content: string, label: string): Uint8Array {
+  const lines = content.split(/\r?\n/).map(line => line.trim());
+  const start = lines.indexOf(`-----BEGIN ${label}-----`);
+  const stop =
+    start === -1 ? -1 : lines.indexOf(`-----END ${label}-----`, start + 1);
+  const bodyLines =
+    stop === -1
+      ? lines.filter(line => !line.startsWith('---'))
+      : lines.slice(start + 1, stop);
+  return Conversions.decodeBase64(bodyLines.join(''));
+}
