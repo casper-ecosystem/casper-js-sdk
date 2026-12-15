@@ -301,7 +301,9 @@ describe('Transfer', () => {
     });
 
     it('writes the edited sender and hash of a Version1 transfer', () => {
-      const key = PublicKey.fromHex('01' + 'ab'.repeat(32));
+      const key = PublicKey.fromHex(
+        '01197f6b23e16c8532c6abc838facd5ea789be0c76b2920334039bfa8b3d368d61'
+      );
       const v1 = Transfer.fromJSON({ Version1: v1Flat });
       v1.from = new InitiatorAddr(key);
       v1.transactionHash = TransactionHash.fromDeployHash(
