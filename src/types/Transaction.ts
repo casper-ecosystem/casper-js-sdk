@@ -642,9 +642,10 @@ export class Transaction {
   }
 
   /**
-   * Whether the network runs code other than the standard payment to pay for this transaction:
-   * a Deploy's own payment item (see `getPayment()`), or a TransactionV1's session code run in
-   * the payment phase. That code runs with the sender's full authority.
+   * Whether the body pays with custom code, which runs with the sender's full authority: a
+   * Deploy's payment item (see `getPayment()`), or a TransactionV1's session code run in the
+   * payment phase. The answer matches the signed hash only if `validate()` passes: call it first
+   * on a transaction that was edited or not built by `fromJSON`.
    */
   public hasCustomPayment(): boolean {
     if (this.originDeployV1) {
