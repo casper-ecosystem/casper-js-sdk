@@ -642,10 +642,10 @@ export class Transaction {
   }
 
   /**
-   * Whether the body pays with custom code, which runs with the sender's full authority: a
-   * Deploy's payment item (see `getPayment()`), or a TransactionV1's payment-phase session code.
-   * Before signing a transaction you edited or assembled, check and sign
-   * `Transaction.fromJSON(tx.toJSON())` instead: its hash is taken from the validated body.
+   * Whether the body pays with custom code, run with the sender's full authority: a Deploy's
+   * payment item (see `getPayment()`), or a TransactionV1's payment-phase session code.
+   * If you did not get `tx` straight from a builder or parser, check and sign
+   * `Transaction.fromJSON(tx.toJSON())`: it drops field edits and throws on a body/hash mismatch.
    */
   public hasCustomPayment(): boolean {
     if (this.originDeployV1) {
