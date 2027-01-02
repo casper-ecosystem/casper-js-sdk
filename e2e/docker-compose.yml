@@ -1,6 +1,6 @@
 services:
   casper-nctl:
-    image: makesoftware/casper-nctl:${CASPER_IMAGE_TAG:-v222}
+    image: makesoftware/casper-nctl:${CASPER_IMAGE_TAG:-v224}
     container_name: casper-nctl
     environment:
       PREDEFINED_ACCOUNTS: 'true'
