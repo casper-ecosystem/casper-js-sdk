@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Fixed
 
 - `RpcClient.waitForTransaction()` looked up a Deploy by a `Version1` hash
+- `RpcClient.getBlockByHeight()` and other block reads threw on the genesis block
 
 ### [5.4.1] - 2026-12-15
 

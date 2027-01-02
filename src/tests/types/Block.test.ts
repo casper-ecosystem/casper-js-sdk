@@ -52,6 +52,21 @@ describe('Block', () => {
       });
     });
 
+    it('round-trips the null last_switch_block_hash of a genesis block', () => {
+      const serializer = new TypedJSON(BlockWrapper);
+      const header = { ...block.Version2.header, last_switch_block_hash: null };
+      const wrapper = serializer.parse({
+        Version2: { ...block.Version2, header }
+      })!;
+
+      expect(
+        Block.newBlockFromBlockWrapper(wrapper, []).lastSwitchBlockHash
+      ).toBeNull();
+      expect(
+        JSON.parse(serializer.stringify(wrapper)).Version2.header
+      ).toHaveProperty('last_switch_block_hash', null);
+    });
+
     it('newBlockFromBlockWrapper builds a Block exposing the origin BlockV2', () => {
       const wrapper = new TypedJSON(BlockWrapper).parse(block)!;
       const parsedProofs = TypedJSON.parseAsArray(proofs, Proof);
