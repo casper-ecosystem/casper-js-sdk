@@ -1623,12 +1623,10 @@ describe('RpcClient — waitForTransaction', () => {
   it('rejects once the retry budget on transient errors is exhausted, without waiting in real time', async () => {
     vi.useFakeTimers();
     const transaction = buildSignedTransfer();
-    const handler: IHandler = {
-      processCall: vi.fn(async () => {
-        throw new Error('network down');
-      })
-    };
-    const client = new RpcClient(handler);
+    const processCall = vi.fn(async () => {
+      throw new Error('network down');
+    });
+    const client = new RpcClient({ processCall });
 
     const resultPromise = client.waitForTransaction(transaction, 60_000);
     const assertion = expect(resultPromise).rejects.toThrow(
@@ -1636,6 +1634,50 @@ describe('RpcClient — waitForTransaction', () => {
     );
     await vi.advanceTimersByTimeAsync(5000);
     await assertion;
+    expect(processCall).toHaveBeenCalledTimes(4);
+  });
+
+  it('retries after a transient error and resolves once the transaction executed', async () => {
+    vi.useFakeTimers();
+    const transaction = buildSignedTransfer();
+    const executedResult = {
+      api_version: '2.0.0',
+      transaction: {
+        Version1: TransactionV1.toJSON(transaction.getTransactionV1()!)
+      },
+      execution_info: {
+        block_hash: HASH_HEX,
+        block_height: 1,
+        execution_result: {
+          Version1: {
+            Success: {
+              cost: '1',
+              effect: { operations: [], transforms: [] },
+              transfers: []
+            }
+          }
+        }
+      }
+    };
+    const processCall = vi
+      .fn<IHandler['processCall']>()
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockImplementation(
+        async request =>
+          ({
+            version: '2.0',
+            id: request.id,
+            result: executedResult
+          }) as unknown as RpcResponse
+      );
+    const client = new RpcClient({ processCall });
+
+    const resultPromise = client.waitForTransaction(transaction, 60_000);
+    await vi.advanceTimersByTimeAsync(5000);
+    const result = await resultPromise;
+
+    expect(processCall).toHaveBeenCalledTimes(2);
+    expect(result.executionInfo?.executionResult.cost).to.equal(1);
   });
 
   it('rejects with a timeout once the deadline passes while the transaction stays unconfirmed', async () => {
