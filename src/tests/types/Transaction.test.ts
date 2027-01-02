@@ -10,6 +10,7 @@ import {
   InitiatorAddr,
   FixedMode,
   PricingMode,
+  PaymentLimitedMode,
   KeyAlgorithm,
   PrivateKey,
   PublicKey,
@@ -516,10 +517,23 @@ describe('Transaction custom payment', () => {
   });
 
   it('reports custom payment on a PaymentLimited TransactionV1 without standard payment', () => {
-    const tx = v1Transfer();
-    tx.getTransactionV1()!.payload.pricingMode.paymentLimited!.standardPayment = false;
+    const payload = v1Transfer().getTransactionV1()!.payload;
+    payload.pricingMode.paymentLimited!.standardPayment = false;
+    const tx = Transaction.fromJSON(
+      TransactionV1.toJSON(TransactionV1.makeTransactionV1(payload))
+    );
     expect(tx.hasCustomPayment()).toBe(true);
     expect(tx.getPayment()).toBeUndefined();
+  });
+
+  it('reads the origin TransactionV1, not the mutable pricing mode', () => {
+    const tx = v1Transfer();
+    tx.getTransactionV1()!.payload.pricingMode.paymentLimited!.standardPayment = false;
+    const replacement = new PricingMode();
+    replacement.paymentLimited = new PaymentLimitedMode();
+    replacement.paymentLimited.standardPayment = true;
+    tx.pricingMode = replacement;
+    expect(tx.hasCustomPayment()).toBe(true);
   });
 
   it('reports no custom payment on a TransactionV1 that is not PaymentLimited', () => {
