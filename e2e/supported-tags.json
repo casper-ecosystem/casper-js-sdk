@@ -14,7 +14,6 @@
   ],
   "image": "makesoftware/casper-nctl",
   "tags": [
-    { "tag": "v212", "buildVersion": "2.1.1-4bb15d5e0" },
     { "tag": "v222", "buildVersion": "2.2.2-bbb2890df" },
     { "tag": "v224", "buildVersion": "2.2.4-3d49693de" }
   ]

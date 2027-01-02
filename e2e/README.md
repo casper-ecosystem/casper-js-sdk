@@ -48,7 +48,7 @@ Checked by hand against `makesoftware/casper-nctl:v224`, `:v222`, `:v212` and `:
 
 ## Pinning a different node version
 
-`CASPER_IMAGE_TAG=v212 ./e2e/run.sh` runs against another tag. The tags the weekly matrix covers live in `e2e/supported-tags.json`, alongside the `build_version` each one actually reports.
+`CASPER_IMAGE_TAG=v222 ./e2e/run.sh` runs against another tag. The tags the weekly matrix covers live in `e2e/supported-tags.json`, alongside the `build_version` each one actually reports.
 
 **A tag does not reliably report its own version.** `v212` serves `build_version` 2.1.1 and `v210` serves 2.1.0 — one patch below the tag name — but `v222` serves 2.2.2 and `v224` serves 2.2.4, the tag exactly. The offset is not a rule, so nothing should derive a version from a tag string; boot the image and read `info_get_status` instead. `scripts/check-node-version-drift.js` compares live mainnet/testnet against the recorded numbers and is run weekly by `.github/workflows/node-version-drift.yml`.
 
