@@ -4,6 +4,7 @@ import { concat } from '@ethersproject/bytes';
 import { toError } from '../utils/errors';
 import { Hash } from './key';
 import { Deploy } from './Deploy';
+import type { ExecutableDeployItem } from './ExecutableDeployItem';
 import { readNodeDeploy } from './NodeDeploy';
 import { Duration, Timestamp } from './Time';
 import { InitiatorAddr } from './InitiatorAddr';
@@ -629,6 +630,29 @@ export class Transaction {
    */
   public getTransactionV1(): TransactionV1 | undefined {
     return this.originTransactionV1;
+  }
+
+  /**
+   * The payment item of the original Deploy; `undefined` for a TransactionV1, which has none.
+   * Unless it is the standard payment (empty module bytes), it is code that runs with the
+   * sender's authority.
+   */
+  public getPayment(): ExecutableDeployItem | undefined {
+    return this.originDeployV1?.payment;
+  }
+
+  /**
+   * Whether the network runs code other than the standard payment to pay for this transaction:
+   * a Deploy's own payment item (see `getPayment()`), or a TransactionV1's session code run in
+   * the payment phase. That code runs with the sender's full authority.
+   */
+  public hasCustomPayment(): boolean {
+    if (this.originDeployV1) {
+      return !this.originDeployV1.isStandardPayment();
+    }
+    const paymentLimited =
+      this.originTransactionV1?.payload.pricingMode.paymentLimited;
+    return paymentLimited !== undefined && !paymentLimited.standardPayment;
   }
 
   public getTransactionWrapper(): TransactionWrapper {
