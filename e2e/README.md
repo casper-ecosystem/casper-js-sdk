@@ -33,24 +33,24 @@ Every variable has a default pointing at the compose network, so a local run nee
 | `EVENT_STREAM_URL` | `http://127.0.0.1:18101/events` | SSE endpoint |
 | `FAUCET_KEY_PATH` | `e2e/faucet_secret_key.pem` | Faucet secret key, PEM |
 | `FAUCET_PRIV_KEY` | — | Base64 key body, accepted instead of the PEM path |
-| `CASPER_IMAGE_TAG` | `v222` | Image tag `docker compose` boots |
+| `CASPER_IMAGE_TAG` | `v224` | Image tag `docker compose` boots |
 
 ## Verified against the image
 
-Checked by hand against `makesoftware/casper-nctl:v222`, `:v212` and `:v210`, because the port and path layout differs from the 1.x images:
+Checked by hand against `makesoftware/casper-nctl:v224`, `:v222`, `:v212` and `:v210`, because the port and path layout differs from the 1.x images:
 
 - **JSON-RPC is `:11101/rpc`.** `:25101` does not serve it.
 - **SSE is `:18101/events`.** `:14101` does not serve it.
 - **The faucet key is at `/home/casper/casper-nctl/assets/net-1/faucet/secret_key.pem`** inside the container — _not_ the 1.x `casper-node/utils/nctl/assets/...` path. Sibling directories: `assets/net-1/{bin,chainspec,daemon,faucet,nodes,users}`.
 - **The faucet account is Ed25519.** The Secp256K1 write-path case therefore funds a fresh secp256k1 account from it rather than re-signing with it.
 - The image ships a `HEALTHCHECK`, so `docker compose up -d --wait` blocks until the node is up — about 50s from cold. No fixed sleeps needed.
-- Network shape the suite asserts against: `chainspec_name` `casper-net-1`, 4 peers, `protocol_version` 2.0.0. Unchanged on `v222`, whose node reports `build_version` 2.2.2 while still running the 2.0.0 protocol.
+- Network shape the suite asserts against: `chainspec_name` `casper-net-1`, 4 peers, `protocol_version` 2.0.0. Unchanged on `v222` and `v224`, whose nodes report `build_version` 2.2.2 and 2.2.4 while still running the 2.0.0 protocol.
 
 ## Pinning a different node version
 
-`CASPER_IMAGE_TAG=v212 ./e2e/run.sh` runs against another tag. The tags the weekly matrix covers live in `e2e/supported-tags.json`, alongside the `build_version` each one actually reports.
+`CASPER_IMAGE_TAG=v222 ./e2e/run.sh` runs against another tag. The tags the weekly matrix covers live in `e2e/supported-tags.json`, alongside the `build_version` each one actually reports.
 
-**A tag does not reliably report its own version.** `v212` serves `build_version` 2.1.1 and `v210` serves 2.1.0 — one patch below the tag name — but `v222` serves 2.2.2, the tag exactly. The offset is not a rule, so nothing should derive a version from a tag string; boot the image and read `info_get_status` instead. `scripts/check-node-version-drift.js` compares live mainnet/testnet against the recorded numbers and is run weekly by `.github/workflows/node-version-drift.yml`.
+**A tag does not reliably report its own version.** `v212` serves `build_version` 2.1.1 and `v210` serves 2.1.0 — one patch below the tag name — but `v222` serves 2.2.2 and `v224` serves 2.2.4, the tag exactly. The offset is not a rule, so nothing should derive a version from a tag string; boot the image and read `info_get_status` instead. `scripts/check-node-version-drift.js` compares live mainnet/testnet against the recorded numbers and is run weekly by `.github/workflows/node-version-drift.yml`.
 
 ## Not covered, and why
 

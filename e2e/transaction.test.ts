@@ -83,6 +83,30 @@ describe('transaction write path', () => {
     expect(fetched.deploy.hash.toHex()).toBe(deploy.hash.toHex());
   }, 150_000);
 
+  it('Deploy built by buildFor1_5 resolves through waitForTransaction', async () => {
+    const recipient = PrivateKey.generate(KeyAlgorithm.ED25519);
+    const amount = '2500000000';
+
+    const transaction = new NativeTransferBuilder()
+      .from(faucetKey.publicKey)
+      .target(recipient.publicKey)
+      .amount(amount)
+      .id(Date.now())
+      .chainName(NETWORK_NAME)
+      .payment(100_000_000)
+      .buildFor1_5();
+    transaction.sign(faucetKey);
+
+    await client.putTransaction(transaction);
+    const result = await client.waitForTransaction(transaction, 120_000);
+    assertTransactionSucceeded(result, 'Deploy via waitForTransaction');
+
+    const balance = await client.queryLatestBalance(
+      PurseIdentifier.fromPublicKey(recipient.publicKey)
+    );
+    expect(balance.balance.toString()).toBe(amount);
+  }, 150_000);
+
   it('rejects a transaction payload larger than 1 megabyte', async () => {
     // RpcClient does no client-side size check, so the rejection has to come
     // back from the node rather than from a pre-send guard.

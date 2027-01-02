@@ -164,7 +164,7 @@ jobs:
       casper-nctl:
         # Newest pinned image: the digest pins it, the tag is a label. Move both together,
         # with the scheduled-e2e matrix and `e2e/supported-tags.json`.
-        image: makesoftware/casper-nctl:v222@sha256:4bd25680fe4170dc645939ce0e71675b661a7e28ec84a1d0ab29a255d987c305
+        image: makesoftware/casper-nctl:v224@sha256:9f478f66bcee1f0c98913c33dd0f1ad2beb23ebb20d5dddaa90c6e7573f40171
         # Named so the faucet-key step below can `docker exec` into it.
         options: --name casper-nctl
         env:

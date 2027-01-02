@@ -1700,7 +1700,7 @@ export class RpcClient implements IClient {
   }
 
   /**
-   * Waits for a transaction to be confirmed on-chain.
+   * Waits for a Deploy or TransactionV1 to be executed, looking it up by the kind of its hash.
    * @param transaction - The transaction instance.
    * @param timeout - Optional timeout in milliseconds (default: 6000ms).
    * @returns A promise that resolves to `InfoGetTransactionResult` if successful.
@@ -1710,8 +1710,12 @@ export class RpcClient implements IClient {
     transaction: Transaction,
     timeout = 6000
   ): Promise<InfoGetTransactionResult> {
+    const getInfo = transaction?.hash?.deploy
+      ? this.getTransactionByDeployHash.bind(this)
+      : this.getTransactionByTransactionHash.bind(this);
+
     return await this.waitForConfirmation(
-      this.getTransactionByTransactionHash.bind(this),
+      getInfo,
       transaction?.hash?.toHex(),
       timeout
     );

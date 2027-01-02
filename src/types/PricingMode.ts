@@ -29,7 +29,9 @@ export class PaymentLimitedMode {
   paymentAmount: number;
 
   /**
-   * Whether the payment is a standard payment.
+   * `true` when the network's standard payment pays the fee. `false` means code carried by the
+   * transaction pays it, with the sender's full authority: a Deploy's payment item, or a
+   * TransactionV1's session code. See `Transaction.hasCustomPayment()`.
    */
   @jsonMember({
     name: 'standard_payment',

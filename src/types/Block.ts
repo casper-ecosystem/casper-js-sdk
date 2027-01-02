@@ -814,12 +814,14 @@ export class BlockHeaderV2 {
 
   /**
    * The hash of the block that switched the state, marking the end of an era or other significant event.
+   * `null` at runtime on the genesis block.
    */
   @jsonMember({
     name: 'last_switch_block_hash',
     constructor: Hash,
-    deserializer: (json: string) => Hash.fromJSON(json),
-    serializer: (value: Hash) => value.toJSON()
+    deserializer: (json: string) => (json ? Hash.fromJSON(json) : null),
+    serializer: (value: Hash) => (value ? value.toJSON() : null),
+    preserveNull: true
   })
   public lastSwitchBlockHash: Hash;
 

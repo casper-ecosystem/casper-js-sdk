@@ -1,6 +1,6 @@
 # waitForTransaction
 
-Polls the node until a `TransactionV1` is finalized, then returns the result.
+Polls the node until a Deploy or `TransactionV1` is finalized, then returns the result.
 
 ## Import
 
@@ -67,6 +67,6 @@ if (!execution?.errorMessage) {
 
 ## Related
 
-- [`waitForDeploy`](/actions/transactions/waitForTransaction) - legacy Deploy equivalent
+- [`waitForDeploy`](/actions/transactions/waitForTransaction) - variant that takes a raw `Deploy`
 - [`putTransaction`](/actions/transactions/putTransaction)
 - [SSE: TransactionProcessed](/sse/transaction-processed) - event-based alternative to polling

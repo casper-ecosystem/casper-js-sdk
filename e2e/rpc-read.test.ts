@@ -35,6 +35,13 @@ describe('RPC read surface', () => {
     expect(byHash.block.height).toBe(latest.block.height);
   });
 
+  it('getBlockByHeight reads the genesis block, which has no last switch block', async () => {
+    const genesis = await client.getBlockByHeight(0);
+
+    expect(genesis.block.height).toBe(0);
+    expect(genesis.block.lastSwitchBlockHash).toBeNull();
+  });
+
   it('getStateRootHashByHash, getStateRootHashByHeight and getStateRootHashLatest agree', async () => {
     const latestBlock = await client.getLatestBlock();
     const latestRoot = await client.getStateRootHashLatest();

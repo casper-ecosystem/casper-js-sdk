@@ -25,14 +25,14 @@ jobs:
       fail-fast: false
       matrix:
         node-version: [22.x, 24.x]
-        # ≈ current mainnet + latest. Keep in step with `e2e/supported-tags.json`; the
+        # Current mainnet + the release before it. Keep in step with `e2e/supported-tags.json`; the
         # digest in `include` pins each image, so a tag change needs its digest too.
-        casper-image-tag: [v212, v222]
+        casper-image-tag: [v222, v224]
         include:
-          - casper-image-tag: v212
-            casper-image-digest: sha256:64f2c3f75a3c8133db59ffbc0e61a3c0599ed369813cae72c00a01924a3b7255
           - casper-image-tag: v222
             casper-image-digest: sha256:4bd25680fe4170dc645939ce0e71675b661a7e28ec84a1d0ab29a255d987c305
+          - casper-image-tag: v224
+            casper-image-digest: sha256:9f478f66bcee1f0c98913c33dd0f1ad2beb23ebb20d5dddaa90c6e7573f40171
     services:
       casper-nctl:
         image: makesoftware/casper-nctl:${{ matrix.casper-image-tag }}@${{ matrix.casper-image-digest }}

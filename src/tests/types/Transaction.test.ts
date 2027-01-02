@@ -10,6 +10,7 @@ import {
   InitiatorAddr,
   FixedMode,
   PricingMode,
+  PaymentLimitedMode,
   KeyAlgorithm,
   PrivateKey,
   PublicKey,
@@ -24,7 +25,12 @@ import {
   TransactionV1Payload,
   NativeTransferBuilder,
   Hash,
-  TransactionHash
+  TransactionHash,
+  ContractHash,
+  Deploy,
+  ExecutableDeployItem,
+  NativeUndelegateBuilder,
+  StoredContractByHash
 } from '../../types';
 import txWithKeys from '../data/transaction/transaction_with_keys.json';
 
@@ -428,4 +434,136 @@ describe('TransactionV1.fromJSON timestamp', () => {
       );
     }
   );
+});
+
+describe('Transaction custom payment', () => {
+  const sender = PrivateKey.generate(KeyAlgorithm.ED25519);
+  const validator = PrivateKey.generate(KeyAlgorithm.ED25519);
+  const paymentWasm = new Uint8Array(484).fill(7);
+  const amountArgs = () =>
+    Args.fromMap({ amount: CLValue.newCLUInt512('5000000000') });
+
+  const undelegateDeploy = (payment?: ExecutableDeployItem): Deploy => {
+    const base = new NativeUndelegateBuilder()
+      .from(sender.publicKey)
+      .validator(validator.publicKey)
+      .amount('50000000000')
+      .chainName('casper-net-1')
+      .payment(5_000_000_000)
+      .contractHash('cd'.repeat(32))
+      .buildFor1_5()
+      .getDeploy()!;
+    return payment
+      ? Deploy.makeDeploy(base.header, payment, base.session)
+      : base;
+  };
+  const wasmPayment = () =>
+    ExecutableDeployItem.newModuleBytes(paymentWasm, amountArgs());
+  const v1Transfer = () =>
+    new NativeTransferBuilder()
+      .from(sender.publicKey)
+      .target(validator.publicKey)
+      .amount('2500000000')
+      .id(1)
+      .chainName('casper-net-1')
+      .payment(100_000_000)
+      .build();
+
+  it('reports standard payment on a Deploy and returns its payment item', () => {
+    const tx = Transaction.fromDeploy(undelegateDeploy());
+    expect(tx.hasCustomPayment()).toBe(false);
+    expect(tx.getPayment()!.moduleBytes!.moduleBytes.length).toBe(0);
+    expect(tx.getPayment()!.getArgByName('amount')!.toString()).toBe(
+      '5000000000'
+    );
+  });
+
+  it('reports Wasm payment code on a Deploy', () => {
+    const tx = Transaction.fromDeploy(undelegateDeploy(wasmPayment()));
+    expect(tx.hasCustomPayment()).toBe(true);
+    expect(tx.getPayment()!.moduleBytes!.moduleBytes).toEqual(paymentWasm);
+  });
+
+  it('reports a stored-contract payment on a Deploy', () => {
+    const payment = new ExecutableDeployItem();
+    payment.storedContractByHash = new StoredContractByHash(
+      ContractHash.newContract('ab'.repeat(32)),
+      'pay',
+      amountArgs()
+    );
+    const tx = Transaction.fromDeploy(undelegateDeploy(payment));
+    expect(tx.hasCustomPayment()).toBe(true);
+    expect(tx.getPayment()!.storedContractByHash!.entryPoint).toBe('pay');
+  });
+
+  it('reports custom payment on a Deploy parsed from JSON', () => {
+    const tx = Transaction.fromJSON(
+      Deploy.toJSON(undelegateDeploy(wasmPayment()))
+    );
+    expect(tx.hasCustomPayment()).toBe(true);
+    expect(tx.getPayment()!.moduleBytes!.moduleBytes).toEqual(paymentWasm);
+  });
+
+  it('reads the origin Deploy, not the mutable pricing mode', () => {
+    const tx = Transaction.fromDeploy(undelegateDeploy(wasmPayment()));
+    tx.pricingMode.paymentLimited!.standardPayment = true;
+    expect(tx.hasCustomPayment()).toBe(true);
+  });
+
+  it('reports standard payment on a TransactionV1 and no payment item', () => {
+    const tx = v1Transfer();
+    expect(tx.hasCustomPayment()).toBe(false);
+    expect(tx.getPayment()).toBeUndefined();
+  });
+
+  it('reports custom payment on a PaymentLimited TransactionV1 without standard payment', () => {
+    const payload = v1Transfer().getTransactionV1()!.payload;
+    payload.pricingMode.paymentLimited!.standardPayment = false;
+    const tx = Transaction.fromJSON(
+      TransactionV1.toJSON(TransactionV1.makeTransactionV1(payload))
+    );
+    expect(tx.hasCustomPayment()).toBe(true);
+    expect(tx.getPayment()).toBeUndefined();
+  });
+
+  it('reads the origin TransactionV1, not the mutable pricing mode', () => {
+    const tx = v1Transfer();
+    tx.getTransactionV1()!.payload.pricingMode.paymentLimited!.standardPayment = false;
+    const replacement = new PricingMode();
+    replacement.paymentLimited = new PaymentLimitedMode();
+    replacement.paymentLimited.standardPayment = true;
+    tx.pricingMode = replacement;
+    expect(tx.hasCustomPayment()).toBe(true);
+  });
+
+  it('reports no custom payment on a TransactionV1 that is not PaymentLimited', () => {
+    const tx = v1Transfer();
+    const pricingMode = tx.getTransactionV1()!.payload.pricingMode;
+    pricingMode.paymentLimited = undefined;
+    pricingMode.fixed = new FixedMode();
+    expect(tx.hasCustomPayment()).toBe(false);
+  });
+
+  it('fails validation when a TransactionV1 body is edited under its hash', () => {
+    const tx = v1Transfer();
+    tx.pricingMode.paymentLimited!.standardPayment = false;
+    expect(() => tx.validate()).toThrow('invalid transaction hash');
+  });
+
+  it('rejects a TransactionV1 JSON whose standard_payment was flipped under its hash', () => {
+    const json: any = TransactionV1.toJSON(v1Transfer().getTransactionV1()!);
+    const paymentLimited = json.payload.pricing_mode.PaymentLimited;
+    expect(paymentLimited.standard_payment).toBe(true);
+    paymentLimited.standard_payment = false;
+    expect(() => TransactionV1.fromJSON(json)).toThrow(
+      'invalid transaction hash'
+    );
+  });
+
+  it('still signs a Deploy with custom payment', () => {
+    const tx = Transaction.fromDeploy(undelegateDeploy(wasmPayment()));
+    tx.sign(sender);
+    expect(tx.approvals.length).toBe(1);
+    expect(tx.validate()).toBe(true);
+  });
 });
