@@ -4280,9 +4280,11 @@ export class Transaction {
     static fromJSON(json: any): Transaction;
     static fromTransactionV1(v1: TransactionV1): Transaction;
     getDeploy(): Deploy | undefined;
+    getPayment(): ExecutableDeployItem | undefined;
     getTransactionV1(): TransactionV1 | undefined;
     // (undocumented)
     getTransactionWrapper(): TransactionWrapper;
+    hasCustomPayment(): boolean;
     hash: TransactionHash;
     initiatorAddr: InitiatorAddr;
     pricingMode: PricingMode;

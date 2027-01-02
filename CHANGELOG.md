@@ -13,6 +13,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   ### Removed
  -->
 
+### [Unreleased]
+
+### Added
+
+- `Transaction.getPayment()` and `Transaction.hasCustomPayment()`
+
+### Fixed
+
+- `RpcClient.waitForTransaction()` looked up a Deploy by a `Version1` hash
+
 ### [5.4.1] - 2026-12-15
 
 ### Added
