@@ -544,6 +544,22 @@ describe('Transaction custom payment', () => {
     expect(tx.hasCustomPayment()).toBe(false);
   });
 
+  it('fails validation when a TransactionV1 body is edited under its hash', () => {
+    const tx = v1Transfer();
+    tx.pricingMode.paymentLimited!.standardPayment = false;
+    expect(() => tx.validate()).toThrow('invalid transaction hash');
+  });
+
+  it('rejects a TransactionV1 JSON whose standard_payment was flipped under its hash', () => {
+    const json: any = TransactionV1.toJSON(v1Transfer().getTransactionV1()!);
+    const paymentLimited = json.payload.pricing_mode.PaymentLimited;
+    expect(paymentLimited.standard_payment).toBe(true);
+    paymentLimited.standard_payment = false;
+    expect(() => TransactionV1.fromJSON(json)).toThrow(
+      'invalid transaction hash'
+    );
+  });
+
   it('still signs a Deploy with custom payment', () => {
     const tx = Transaction.fromDeploy(undelegateDeploy(wasmPayment()));
     tx.sign(sender);
