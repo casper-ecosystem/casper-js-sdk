@@ -1590,12 +1590,14 @@ describe('RpcClient — waitForTransaction', () => {
     };
 
     let call = 0;
+    const params: any[] = [];
     const handler: IHandler = {
       processCall: vi.fn(async request => {
         if (request.method !== Method.GetTransaction) {
           throw new Error('unexpected method ' + request.method);
         }
         call += 1;
+        params.push(request.params);
         return {
           version: '2.0',
           id: request.id,
@@ -1610,6 +1612,11 @@ describe('RpcClient — waitForTransaction', () => {
     const result = await resultPromise;
 
     expect(call).to.equal(3);
+    for (const p of params) {
+      expect(p.transaction_hash).to.deep.equal({
+        Version1: transaction.hash.toHex()
+      });
+    }
     expect(result.executionInfo?.executionResult.cost).to.equal(1);
   });
 
@@ -1702,6 +1709,96 @@ describe('RpcClient — waitForTransaction', () => {
     const callsAtTimeout = calls;
     await vi.advanceTimersByTimeAsync(10_000);
     expect(calls).to.equal(callsAtTimeout);
+  });
+
+  const buildSignedDeployTransfer = () => {
+    const tx = new NativeTransferBuilder()
+      .from(PK)
+      .target(PK)
+      .amount('2500000000')
+      .id(1)
+      .chainName('casper-net-1')
+      .payment(100_000_000)
+      .buildFor1_5();
+    tx.sign(senderKey);
+    return tx;
+  };
+
+  const deployHandler = (
+    transaction: ReturnType<typeof buildSignedDeployTransfer>,
+    executedFromCall: number
+  ) => {
+    const params: any[] = [];
+    const pendingResult = {
+      api_version: '2.0.0',
+      transaction: { Deploy: Deploy.toJSON(transaction.getDeploy()!) }
+    };
+    const confirmedResult = {
+      ...pendingResult,
+      execution_info: {
+        block_hash: HASH_HEX,
+        block_height: 1,
+        execution_result: {
+          Version1: {
+            Success: {
+              cost: '1',
+              effect: { operations: [], transforms: [] },
+              transfers: []
+            }
+          }
+        }
+      }
+    };
+    const handler: IHandler = {
+      processCall: vi.fn(async request => {
+        params.push(request.params);
+        return {
+          version: '2.0',
+          id: request.id,
+          result:
+            params.length >= executedFromCall ? confirmedResult : pendingResult
+        } as unknown as RpcResponse;
+      })
+    };
+    return { handler, params };
+  };
+
+  it('looks up a Deploy-backed transaction by its Deploy hash', async () => {
+    vi.useFakeTimers();
+    const transaction = buildSignedDeployTransfer();
+    const { handler, params } = deployHandler(transaction, 3);
+    const client = new RpcClient(handler);
+
+    const resultPromise = client.waitForTransaction(transaction, 60_000);
+    await vi.advanceTimersByTimeAsync(2000);
+    const result = await resultPromise;
+
+    expect(params.length).to.equal(3);
+    for (const p of params) {
+      expect(p.transaction_hash).to.deep.equal({
+        Deploy: transaction.hash.toHex()
+      });
+    }
+    expect(result.executionInfo?.executionResult).toBeDefined();
+  });
+
+  it('times out on a Deploy-backed transaction that never executes, still asking by Deploy hash', async () => {
+    vi.useFakeTimers();
+    const transaction = buildSignedDeployTransfer();
+    const { handler, params } = deployHandler(transaction, Infinity);
+    const client = new RpcClient(handler);
+
+    const resultPromise = client.waitForTransaction(transaction, 1000);
+    const assertion = expect(resultPromise).rejects.toThrow('Timeout');
+    await vi.advanceTimersByTimeAsync(5000);
+    await assertion;
+
+    expect(params.length).toBeGreaterThan(0);
+    for (const p of params) {
+      expect(p.transaction_hash).to.deep.equal({
+        Deploy: transaction.hash.toHex()
+      });
+    }
   });
 });
 
